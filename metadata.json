@@ -1,0 +1,8 @@
+{
+  "name": "Solution All People",
+  "description": "Enterprise product catalog, K3 & APAR procurement, cargo shipping coordination (land, air, sea) from Tangerang Raya across Indonesia, and admin dashboard.",
+  "capabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ],
+  "requestFramePermissions": []
+}
