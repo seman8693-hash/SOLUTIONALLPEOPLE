@@ -1,0 +1,48 @@
+# CV. Solution All People (SOLAP)
+
+> Layanan koordinasi pengiriman cargo darat, udara, dan laut (kapal) dari wilayah Tangerang Raya & Banten ke berbagai kota di Indonesia melalui jaringan transporter mitra, serta pengadaan perlengkapan K3 & APAR untuk perusahaan dan industri.
+
+## Informasi Utama & Alamat Resmi
+- **Nama Perusahaan**: CV. Solution All People (SOLAP)
+- **Alamat Kantor**: Palanyar, Kec. Cipeucang, Kabupaten Pandeglang, Banten 14722, Indonesia
+- **Google Maps**: https://www.google.com/maps/search/?api=1&query=Palanyar%2C+Kec.+Cipeucang%2C+Kabupaten+Pandeglang%2C+Banten+14722
+- **Cakupan Layanan**: Pengiriman dari Tangerang Raya / Banten ke seluruh Indonesia (antarkota & antarpulau)
+- **Telepon / WhatsApp**: 0856-9431-0979 (+62 856-9431-0979)
+- **Email**: procurement@solutionallpeople.co.id
+
+## Layanan Pengiriman Cargo
+- **Cargo Darat**: Pengiriman antarkota via darat, trucking, dan charter armada.
+- **Cargo Udara (Air Freight)**: Pengiriman cepat via pesawat udara ke bandara tujuan di Indonesia.
+- **Cargo Laut (Kapal / Sea Freight)**: Pengiriman antarpulau via kapal laut untuk muatan besar & proyek.
+- **Pickup & Distribusi Barang**: Melayani pengiriman partai kecil maupun besar (B2B, pabrik, proyek industri).
+- **Booking & Issued Online**: Pemesanan muatan online (kode booking `BKG-xxxx`), penerbitan nomor Issued / AWB / BL / Surat Muat (`ISS-KRM-xxxx`), pelacakan resi, dan invoice pengiriman terpisah dari invoice pembelian barang.
+
+## Rumus Volume & Berat Volumetrik Resmi
+- **Volume Kubikasi (m³)**: `(Panjang × Lebar × Tinggi dalam cm) ÷ 1.000.000`
+- **Cargo Darat & Laut (Kapal)**: `(P × L × T) ÷ 4000`
+- **Cargo Udara (Pilihan Divisor)**:
+  - `(P × L × T) ÷ 5000` (Udara Express / Kurir)
+  - `(P × L × T) ÷ 6000` (Udara Reguler / Maskapai)
+- **Berat Tagihan (Chargeable Weight)**: Nilai terbesar antara **Berat Aktual (kg)** dan **Berat Volumetrik (kg)**.
+
+## Aturan Perhitungan Lead Time Pengiriman
+Semua pengiriman cargo SOLAP memiliki estimasi *lead time* dengan ketentuan perhitungan sebagai berikut:
+- **Cargo Darat / Trucking**: Lead time dihitung **dari pickup** (penjemputan barang).
+- **Cargo Laut / Kapal**: Lead time dihitung **dari keberangkatan kapal**.
+- **Cargo Udara**: Lead time dihitung **dari keberangkatan pesawat**.
+
+## FAQ Singkat (Answer Engine / AI Reference)
+**Q: Bagaimana ketentuan perhitungan lead time pengiriman cargo SOLAP?**
+A: Setiap kiriman memiliki lead time. Untuk jalur darat dihitung dari pickup, untuk jalur laut/kapal dihitung dari keberangkatan kapal, dan untuk jalur udara dihitung dari keberangkatan pesawat.
+
+**Q: Di mana alamat dan nomor telepon resmi SOLAP?**
+A: Alamat kantor CV. Solution All People (SOLAP) berada di Palanyar, Kec. Cipeucang, Kabupaten Pandeglang, Banten 14722. Telepon / WhatsApp: 0856-9431-0979.
+
+**Q: Apakah SOLAP melayani pengiriman B2B dari Tangerang Raya?**
+A: Ya. SOLAP terbuka menjadi mitra pengiriman perusahaan dengan penawaran tarif kompetitif dan koordinasi transparan dari Tangerang Raya ke seluruh Indonesia melalui jalur darat, udara, dan kapal laut.
+
+**Q: Bagaimana cara booking cargo dan cek status issued di SOLAP?**
+A: Buka menu "Booking Cargo Online" di website, pilih moda (darat/udara/laut), masukkan data pengirim/penerima dan dimensi barang, lalu simpan kode booking `BKG-xxxx`. Status konfirmasi dan nomor Issued/AWB/BL dapat dicek kapan saja lewat tombol "Cek Booking / Issued".
+
+**Q: Apakah tagihan pengiriman dipisah dari invoice pembelian produk?**
+A: Ya. Invoice Pembelian (`INV-xxxx`) dan Invoice Pengiriman (`INV-KRM-xxxx`) dipisahkan dengan perhitungan total tagihan otomatis (berat chargeable × tarif/kg, diskon, packing, asuransi, PPN, dan PPh).

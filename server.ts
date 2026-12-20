@@ -30,9 +30,9 @@ const INITIAL_AUTH = {
 
 const INITIAL_COMPANY = {
   nama: 'CV. SOLUTION ALL PEOPLE',
-  slogan: 'Distributor & Procurement Perlengkapan K3 & Alat Pemadam Terpercaya',
-  alamat: 'Kawasan Industri & Pergudangan Blok A4 No. 12, Cikarang - Bekasi',
-  hp: '6285694310979',
+  slogan: 'Cargo Darat, Udara, Laut & Pengadaan Perlengkapan K3 Terpercaya',
+  alamat: 'Palanyar, Kec. Cipeucang, Kabupaten Pandeglang, Banten 14722',
+  hp: '0856-9431-0979',
   wa: '6285694310979',
   email: 'procurement@solutionallpeople.co.id',
   bank: 'BCA 8830192831 a/n CV. Solution All People'
@@ -42,6 +42,36 @@ const INITIAL_SHIPMENTS: any[] = [];
 
 const INITIAL_SHIPPING_RATES: any[] = [];
 
+const INITIAL_VENDOR_RATES: any[] = [];
+
+const INITIAL_BOOKINGS: any[] = [];
+
+function computeBookingWeights(beratKgRaw: any, pRaw: any, lRaw: any, tRaw: any, modaRaw: any, divisorRaw?: any) {
+  const beratKg = Math.max(0, Number(beratKgRaw) || 0);
+  const p = Math.max(0, Number(pRaw) || 0);
+  const l = Math.max(0, Number(lRaw) || 0);
+  const t = Math.max(0, Number(tRaw) || 0);
+  const moda = String(modaRaw || "darat").toLowerCase();
+  const parsedDiv = Number(divisorRaw);
+  const divisor =
+    parsedDiv === 4000 || parsedDiv === 5000 || parsedDiv === 6000
+      ? parsedDiv
+      : moda === "udara"
+      ? 6000
+      : 4000;
+  const volumeM3 = p > 0 && l > 0 && t > 0 ? Number(((p * l * t) / 1000000).toFixed(4)) : 0;
+  const beratVolumetrik = p > 0 && l > 0 && t > 0 ? Math.round(((p * l * t) / divisor) * 100) / 100 : 0;
+  const beratChargeable = Math.max(beratKg, beratVolumetrik);
+  return { beratKg, p, l, t, divisor, volumeM3, beratVolumetrik, beratChargeable };
+}
+
+function getLeadTimeBasis(modaRaw: any) {
+  const moda = String(modaRaw || "darat").toLowerCase();
+  if (moda === "udara") return "Dihitung dari keberangkatan pesawat";
+  if (moda === "laut" || moda === "kapal") return "Dihitung dari keberangkatan kapal";
+  return "Dihitung dari pickup";
+}
+
 function getInitialDb() {
   return {
     products: INITIAL_PRODUCTS,
@@ -50,6 +80,8 @@ function getInitialDb() {
     chats: INITIAL_CHATS,
     shipments: INITIAL_SHIPMENTS,
     shippingRates: INITIAL_SHIPPING_RATES,
+    vendorRates: INITIAL_VENDOR_RATES,
+    bookings: INITIAL_BOOKINGS,
     auth: INITIAL_AUTH,
     company: INITIAL_COMPANY,
     kpiTarget: 100,
@@ -73,6 +105,14 @@ function readDb() {
       }
       if (!Array.isArray(parsed.shippingRates)) {
         parsed.shippingRates = INITIAL_SHIPPING_RATES;
+        changed = true;
+      }
+      if (!Array.isArray(parsed.vendorRates)) {
+        parsed.vendorRates = INITIAL_VENDOR_RATES;
+        changed = true;
+      }
+      if (!Array.isArray(parsed.bookings)) {
+        parsed.bookings = INITIAL_BOOKINGS;
         changed = true;
       }
       if (typeof parsed.kpiTarget !== "number") {
@@ -135,6 +175,14 @@ function sanitizeStorePatch(body: any) {
     if (!Array.isArray(body.shippingRates)) return null;
     patch.shippingRates = body.shippingRates;
   }
+  if ("vendorRates" in body) {
+    if (!Array.isArray(body.vendorRates)) return null;
+    patch.vendorRates = body.vendorRates;
+  }
+  if ("bookings" in body) {
+    if (!Array.isArray(body.bookings)) return null;
+    patch.bookings = body.bookings;
+  }
   if ("chats" in body) {
     if (!body.chats || typeof body.chats !== "object" || Array.isArray(body.chats)) return null;
     patch.chats = body.chats;
@@ -196,6 +244,134 @@ app.post("/api/reset-data", (req, res) => {
   const defaultDb = getInitialDb();
   writeDb(defaultDb);
   res.json({ success: true, db: defaultDb });
+});
+
+app.post("/api/bookings", (req, res) => {
+  const body = req.body || {};
+  const pengirim = String(body.pengirim || "").trim().slice(0, 120);
+  const hp = String(body.hp || "").trim().slice(0, 40);
+  const asal = String(body.asal || "Tangerang Raya").trim().slice(0, 120);
+  const tujuan = String(body.tujuan || "").trim().slice(0, 120);
+  if (!pengirim || !hp || !tujuan) {
+    return res.status(400).json({ error: "Nama pengirim, No. WA/HP, dan kota tujuan wajib diisi." });
+  }
+  const modaRaw = String(body.moda || "darat").toLowerCase();
+  const moda = modaRaw === "udara" ? "udara" : modaRaw === "laut" ? "laut" : "darat";
+  const w = computeBookingWeights(body.beratKg, body.panjangCm, body.lebarCm, body.tinggiCm, moda, body.divisorVolumetrik);
+  const tarifPerKg = Math.max(0, Number(body.tarifPerKg) || 0);
+  const ongkirBorongan = Math.max(0, Number(body.ongkirBorongan) || 0);
+  const baseOngkir = tarifPerKg > 0 && w.beratChargeable > 0 ? Math.round(tarifPerKg * w.beratChargeable) : ongkirBorongan;
+  const biayaPacking = Math.max(0, Number(body.biayaPacking) || 0);
+  const asuransi = Math.max(0, Number(body.asuransi) || 0);
+  const diskonNominal = Math.max(0, Number(body.diskonNominal) || 0);
+  const totalTagihan = Math.max(0, Number(body.totalTagihan) || (baseOngkir + biayaPacking + asuransi - diskonNominal));
+  const db = readDb();
+  const bookings = Array.isArray(db.bookings) ? db.bookings : [];
+  let code = String(body.id || "").trim().toUpperCase();
+  if (!code || bookings.some((b: any) => b.id === code)) {
+    const tag = moda === "udara" ? "UDR" : moda === "laut" ? "LUT" : "DRT";
+    code = `BKG-${tag}-${Math.floor(1000 + Math.random() * 9000)}`;
+  }
+  const nowStr = new Date().toLocaleString("id-ID");
+  const booking = {
+    id: code,
+    noIssued: "",
+    status: body.status === "confirmed" ? "confirmed" : "pending",
+    moda,
+    pengirim,
+    hp,
+    email: String(body.email || "").trim().slice(0, 120),
+    penerima: String(body.penerima || "").trim().slice(0, 120),
+    hpPenerima: String(body.hpPenerima || "").trim().slice(0, 40),
+    asal,
+    tujuan,
+    alamatPickup: String(body.alamatPickup || "").trim().slice(0, 300),
+    jenisBarang: String(body.jenisBarang || "Barang Cargo").trim().slice(0, 160),
+    koli: Math.max(1, Number(body.koli) || 1),
+    beratKg: w.beratKg,
+    panjangCm: w.p,
+    lebarCm: w.l,
+    tinggiCm: w.t,
+    divisorVolumetrik: w.divisor,
+    volumeM3: w.volumeM3,
+    beratVolumetrik: w.beratVolumetrik,
+    beratChargeable: w.beratChargeable,
+    tglKirim: String(body.tglKirim || "").trim().slice(0, 40),
+    catatan: String(body.catatan || "").trim().slice(0, 500),
+    transporter: String(body.transporter || "").trim().slice(0, 120),
+    driverArmada: String(body.driverArmada || "").trim().slice(0, 120),
+    estimasiTiba: String(body.estimasiTiba || "").trim().slice(0, 60),
+    leadTime: String(body.leadTime || "").trim().slice(0, 80),
+    leadTimeNote: getLeadTimeBasis(moda),
+    tarifPerKg,
+    ongkirBorongan,
+    biayaPacking,
+    asuransi,
+    diskonNominal,
+    usePpn: Boolean(body.usePpn),
+    ppnPercent: Number(body.ppnPercent) || 12,
+    usePph: Boolean(body.usePph),
+    pphPercent: Number(body.pphPercent) || 2,
+    totalTagihan,
+    createdAt: nowStr,
+    updatedAt: nowStr,
+    issuedAt: "",
+    issuedBy: "",
+    shipmentId: "",
+    invoiceId: "",
+    sumber: body.sumber === "admin" ? "admin" : "web"
+  };
+  db.bookings = [booking, ...bookings];
+  db.updatedAt = new Date().toISOString();
+  writeDb(db);
+  res.json({ success: true, booking });
+});
+
+app.get("/api/bookings/track/:code", (req, res) => {
+  res.setHeader("Cache-Control", "no-store");
+  const code = String(req.params.code || "").trim().toUpperCase();
+  if (!code) {
+    return res.status(400).json({ error: "Kode booking wajib diisi." });
+  }
+  const db = readDb();
+  const bookings = Array.isArray(db.bookings) ? db.bookings : [];
+  const found = bookings.find(
+    (b: any) =>
+      String(b.id || "").toUpperCase() === code ||
+      String(b.noIssued || "").toUpperCase() === code
+  );
+  if (!found) {
+    return res.status(404).json({ error: `Booking atau No. Issued "${code}" tidak ditemukan.` });
+  }
+  res.json({
+    success: true,
+    booking: {
+      id: found.id,
+      noIssued: found.noIssued || "",
+      status: found.status,
+      moda: found.moda,
+      pengirim: found.pengirim,
+      asal: found.asal,
+      tujuan: found.tujuan,
+      jenisBarang: found.jenisBarang,
+      koli: found.koli,
+      beratKg: found.beratKg,
+      volumeM3: found.volumeM3 || 0,
+      divisorVolumetrik: found.divisorVolumetrik || (found.moda === "udara" ? 6000 : 4000),
+      beratVolumetrik: found.beratVolumetrik,
+      beratChargeable: found.beratChargeable,
+      tglKirim: found.tglKirim,
+      transporter: found.transporter || "",
+      driverArmada: found.driverArmada || "",
+      estimasiTiba: found.estimasiTiba || "",
+      leadTime: found.leadTime || "",
+      leadTimeNote: found.leadTimeNote || getLeadTimeBasis(found.moda),
+      totalTagihan: Number(found.totalTagihan) || 0,
+      createdAt: found.createdAt,
+      issuedAt: found.issuedAt || "",
+      shipmentId: found.shipmentId || ""
+    }
+  });
 });
 
 function createGeminiClient() {
@@ -321,6 +497,113 @@ ${serializedContext}`;
       error: "Terjadi gangguan saat menghubungi Asisten AI. Silakan coba beberapa saat lagi.",
     });
   }
+});
+
+function getPublicBaseUrl(req: express.Request) {
+  const envUrl = process.env.APP_URL?.trim();
+  if (envUrl) return envUrl.replace(/\/+$/, "");
+  const proto = String(req.headers["x-forwarded-proto"] || req.protocol || "https").split(",")[0].trim();
+  const host = String(req.headers["x-forwarded-host"] || req.get("host") || "").split(",")[0].trim();
+  return host ? `${proto}://${host}` : "";
+}
+
+app.get("/robots.txt", (req, res) => {
+  const baseUrl = getPublicBaseUrl(req);
+  const sitemapLine = baseUrl ? `Sitemap: ${baseUrl}/sitemap.xml` : `Sitemap: /sitemap.xml`;
+  res.type("text/plain; charset=utf-8").send(
+    [
+      "User-agent: *",
+      "Allow: /",
+      "Disallow: /api/",
+      "",
+      "User-agent: GPTBot",
+      "Allow: /",
+      "Disallow: /api/",
+      "",
+      "User-agent: OAI-SearchBot",
+      "Allow: /",
+      "Disallow: /api/",
+      "",
+      "User-agent: ClaudeBot",
+      "Allow: /",
+      "Disallow: /api/",
+      "",
+      "User-agent: PerplexityBot",
+      "Allow: /",
+      "Disallow: /api/",
+      "",
+      "User-agent: Google-Extended",
+      "Allow: /",
+      "Disallow: /api/",
+      "",
+      "User-agent: Applebot-Extended",
+      "Allow: /",
+      "Disallow: /api/",
+      "",
+      sitemapLine,
+    ].join("\n")
+  );
+});
+
+app.get("/sitemap.xml", (req, res) => {
+  const baseUrl = getPublicBaseUrl(req);
+  const loc = baseUrl ? `${baseUrl}/` : "/";
+  const today = new Date().toISOString().slice(0, 10);
+  res.type("application/xml; charset=utf-8").send(
+    `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url>\n    <loc>${loc}</loc>\n    <lastmod>${today}</lastmod>\n    <changefreq>daily</changefreq>\n    <priority>1.0</priority>\n  </url>\n</urlset>\n`
+  );
+});
+
+app.get("/llms.txt", (req, res) => {
+  const candidates = [
+    path.join(process.cwd(), "dist", "llms.txt"),
+    path.join(process.cwd(), "prebuilt", "llms.txt"),
+  ];
+  for (const file of candidates) {
+    if (fs.existsSync(file)) {
+      return res.type("text/plain; charset=utf-8").sendFile(file);
+    }
+  }
+  return res.status(404).type("text/plain").send("Not found");
+});
+
+app.get("/api/maps-embed-url", (req, res) => {
+  res.setHeader("Cache-Control", "no-store");
+  const db = readDb();
+  const defaultAddress =
+    (db.company && typeof db.company.alamat === "string" && db.company.alamat.trim()) ||
+    "Palanyar, Kec. Cipeucang, Kabupaten Pandeglang, Banten 14722";
+  const query = String(req.query.q || defaultAddress).trim().slice(0, 300);
+  const encodedQuery = encodeURIComponent(query);
+  const mapsLink = `https://www.google.com/maps/search/?api=1&query=${encodedQuery}`;
+  const directionsLink = `https://www.google.com/maps/dir/?api=1&destination=${encodedQuery}`;
+  const apiKey = (process.env.VITE_GOOGLE_MAPS_API_KEY || process.env.GOOGLE_MAPS_API_KEY || "").trim();
+
+  if (apiKey) {
+    const params = new URLSearchParams({
+      key: apiKey,
+      q: query,
+      language: "id",
+      region: "ID",
+      zoom: "15",
+      solution_id: "gmp_mcp_codeassist_v1_aistudio",
+    });
+    return res.json({
+      address: query,
+      provider: "embed_v1",
+      embedUrl: `https://www.google.com/maps/embed/v1/place?${params.toString()}`,
+      mapsLink,
+      directionsLink,
+    });
+  }
+
+  return res.json({
+    address: query,
+    provider: "standard_embed",
+    embedUrl: `https://maps.google.com/maps?q=${encodedQuery}&t=&z=15&ie=UTF8&iwloc=&output=embed`,
+    mapsLink,
+    directionsLink,
+  });
 });
 
 async function startServer() {

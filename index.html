@@ -3,10 +3,117 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
-    <title>Solution All People - Enterprise Catalog &amp; Admin</title>
-    <meta name="description" content="Enterprise product catalog, K3 &amp; APAR procurement, cargo shipping coordination (land, air, sea) from Tangerang Raya across Indonesia, and admin dashboard." />
-    <meta property="og:title" content="Solution All People - Enterprise Catalog &amp; Admin" />
-    <meta property="og:description" content="Enterprise product catalog, K3 &amp; APAR procurement, cargo shipping coordination (land, air, sea) from Tangerang Raya across Indonesia, and admin dashboard." />
+    <title>Solution All People (SOLAP) – Cargo Darat, Udara, Laut &amp; K3</title>
+    <meta
+      name="description"
+      content="Layanan koordinasi cargo darat, udara, dan laut (kapal) dari Tangerang Raya ke seluruh Indonesia. Booking online, cek issued, hitung volume &amp; pengadaan K3/APAR."
+    />
+    <meta
+      name="keywords"
+      content="cargo tangerang raya, jasa pengiriman cargo, cargo darat, cargo udara, cargo laut, kapal cargo, trucking charter, booking cargo online, cek issued awb bl, kalkulator volume cargo, volumetrik 4000 5000 6000, pengadaan K3 APAR, Solution All People, SOLAP"
+    />
+    <meta name="author" content="CV. Solution All People (SOLAP)" />
+    <meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1" />
+    <meta name="googlebot" content="index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1" />
+    <meta name="language" content="Indonesian" />
+    <meta name="geo.region" content="ID-BT" />
+    <meta name="geo.placename" content="Palanyar, Kec. Cipeucang, Kabupaten Pandeglang, Banten 14722, Indonesia" />
+    <meta name="theme-color" content="#172554" />
+
+    <!-- OpenGraph Social Cards -->
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="id_ID" />
+    <meta property="og:site_name" content="Solution All People (SOLAP)" />
+    <meta property="og:title" content="Solution All People (SOLAP) – Cargo Darat, Udara, Laut &amp; K3" />
+    <meta
+      property="og:description"
+      content="Koordinasi pengiriman cargo darat, udara, dan laut dari Tangerang Raya ke seluruh Indonesia. Hitung volume otomatis (÷4000, ÷5000, ÷6000), booking online &amp; cek issued."
+    />
+    <meta property="og:image" content="/assets/solap_emblem_1797612779851-DkB2JRb9.jpg" />
+    <meta property="og:image:alt" content="Logo Resmi CV. Solution All People (SOLAP)" />
+
+    <!-- Twitter / X Cards -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Solution All People (SOLAP) – Cargo Darat, Udara, Laut &amp; K3" />
+    <meta
+      name="twitter:description"
+      content="Koordinasi pengiriman cargo darat, udara, dan laut dari Tangerang Raya ke seluruh Indonesia. Booking online, cek status issued &amp; kalkulator volumetrik."
+    />
+    <meta name="twitter:image" content="/assets/solap_emblem_1797612779851-DkB2JRb9.jpg" />
+
+    <!-- AEO / GEO & Canonical Discovery -->
+    <link id="canonical-link" rel="canonical" href="/" />
+    <link rel="alternate" type="text/plain" title="LLMs.txt Guide" href="/llms.txt" />
+    <link rel="sitemap" type="application/xml" title="Sitemap" href="/sitemap.xml" />
+
+    <script>
+      (function () {
+        try {
+          var url = window.location.origin + window.location.pathname;
+          var canonical = document.getElementById("canonical-link");
+          if (canonical) canonical.setAttribute("href", url);
+          var ogUrl = document.createElement("meta");
+          ogUrl.setAttribute("property", "og:url");
+          ogUrl.setAttribute("content", url);
+          document.head.appendChild(ogUrl);
+        } catch (e) {}
+      })();
+    </script>
+
+    <!-- Schema.org Structured Data (SEO, AEO & GEO) -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": ["Organization", "LocalBusiness"],
+            "@id": "#solap-organization",
+            "name": "CV. Solution All People (SOLAP)",
+            "alternateName": "SOLAP Cargo & Procurement",
+            "description": "Penyedia layanan koordinasi pengiriman cargo darat, udara, dan laut (kapal) dari wilayah Tangerang Raya ke berbagai kota di Indonesia melalui jaringan transporter mitra, serta pengadaan perlengkapan K3 dan APAR.",
+            "telephone": "+62-856-9431-0979",
+            "email": "procurement@solutionallpeople.co.id",
+            "logo": "/assets/solap_emblem_1797612779851-DkB2JRb9.jpg",
+            "image": "/assets/solap_emblem_1797612779851-DkB2JRb9.jpg",
+            "hasMap": "https://www.google.com/maps/search/?api=1&query=Palanyar%2C+Kec.+Cipeucang%2C+Kabupaten+Pandeglang%2C+Banten+14722",
+            "address": {
+              "@type": "PostalAddress",
+              "streetAddress": "Palanyar, Kec. Cipeucang",
+              "addressLocality": "Kabupaten Pandeglang",
+              "addressRegion": "Banten",
+              "postalCode": "14722",
+              "addressCountry": "ID"
+            },
+            "areaServed": {
+              "@type": "Country",
+              "name": "Indonesia"
+            }
+          },
+          {
+            "@type": "FAQPage",
+            "@id": "#solap-faq",
+            "mainEntity": [
+              {
+                "@type": "Question",
+                "name": "Bagaimana rumus menghitung berat volume (volumetrik) cargo darat, laut, dan udara?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Darat dan laut (kapal): Panjang × Lebar × Tinggi (cm) ÷ 4000. Cargo udara: ÷ 5000 (express) atau ÷ 6000 (reguler/maskapai). Chargeable weight adalah nilai terbesar antara berat aktual dan berat volumetrik."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Apakah SOLAP menyediakan booking cargo online dan penerbitan issued?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Ya, pelanggan dapat membuat booking online untuk mendapatkan kode BKG-xxxx dan memantau status hingga nomor Issued / AWB / BL / Surat Muat diterbitkan."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    </script>
   </head>
   <body>
     <div id="root"></div>

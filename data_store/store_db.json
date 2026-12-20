@@ -1,0 +1,27 @@
+{
+  "products": [],
+  "customers": [],
+  "sales": [],
+  "chats": {},
+  "shipments": [],
+  "shippingRates": [],
+  "auth": {
+    "name": "MASTER ADMIN",
+    "user": "admin",
+    "pass": "123"
+  },
+  "company": {
+    "nama": "CV. SOLUTION ALL PEOPLE",
+    "slogan": "Cargo Darat, Udara, Laut & Pengadaan Perlengkapan K3 Terpercaya",
+    "alamat": "Palanyar, Kec. Cipeucang, Kabupaten Pandeglang, Banten 14722",
+    "hp": "0856-9431-0979",
+    "wa": "6285694310979",
+    "email": "procurement@solutionallpeople.co.id",
+    "bank": "BCA 8830192831 a/n CV. Solution All People"
+  },
+  "kpiTarget": 100,
+  "kriLimit": 5,
+  "updatedAt": "2026-12-20T12:13:17.242Z",
+  "bookings": [],
+  "vendorRates": []
+}

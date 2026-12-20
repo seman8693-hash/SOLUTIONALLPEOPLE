@@ -3,12 +3,263 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
-    <title>Solution All People - Enterprise Catalog & Admin</title>
+    <title>Solution All People (SOLAP) – Cargo Darat, Udara, Laut &amp; K3</title>
+    <meta
+      name="description"
+      content="Layanan koordinasi cargo darat, udara, dan laut (kapal) dari Tangerang Raya ke seluruh Indonesia. Booking online, cek issued, hitung volume &amp; pengadaan K3/APAR."
+    />
+    <meta
+      name="keywords"
+      content="cargo tangerang raya, jasa pengiriman cargo, cargo darat, cargo udara, cargo laut, kapal cargo, trucking charter, booking cargo online, cek issued awb bl, kalkulator volume cargo, volumetrik 4000 5000 6000, pengadaan K3 APAR, Solution All People, SOLAP"
+    />
+    <meta name="author" content="CV. Solution All People (SOLAP)" />
+    <meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1" />
+    <meta name="googlebot" content="index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1" />
+    <meta name="language" content="Indonesian" />
+    <meta name="geo.region" content="ID-BT" />
+    <meta name="geo.placename" content="Palanyar, Kec. Cipeucang, Kabupaten Pandeglang, Banten 14722, Indonesia" />
+    <meta name="theme-color" content="#172554" />
+
+    <!-- OpenGraph Social Cards -->
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="id_ID" />
+    <meta property="og:site_name" content="Solution All People (SOLAP)" />
+    <meta property="og:title" content="Solution All People (SOLAP) – Cargo Darat, Udara, Laut &amp; K3" />
+    <meta
+      property="og:description"
+      content="Koordinasi pengiriman cargo darat, udara, dan laut dari Tangerang Raya ke seluruh Indonesia. Hitung volume otomatis (÷4000, ÷5000, ÷6000), booking online &amp; cek issued."
+    />
+    <meta property="og:image" content="/assets/solap_emblem_1797612779851-DkB2JRb9.jpg" />
+    <meta property="og:image:alt" content="Logo Resmi CV. Solution All People (SOLAP)" />
+
+    <!-- Twitter / X Cards -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Solution All People (SOLAP) – Cargo Darat, Udara, Laut &amp; K3" />
+    <meta
+      name="twitter:description"
+      content="Koordinasi pengiriman cargo darat, udara, dan laut dari Tangerang Raya ke seluruh Indonesia. Booking online, cek status issued &amp; kalkulator volumetrik."
+    />
+    <meta name="twitter:image" content="/assets/solap_emblem_1797612779851-DkB2JRb9.jpg" />
+
+    <!-- AEO / GEO & Canonical Discovery -->
+    <link id="canonical-link" rel="canonical" href="/" />
+    <link rel="alternate" type="text/plain" title="LLMs.txt Guide" href="/llms.txt" />
+    <link rel="sitemap" type="application/xml" title="Sitemap" href="/sitemap.xml" />
+
+    <!-- Dynamic Canonical & og:url Resolution -->
+    <script>
+      (function () {
+        try {
+          var url = window.location.origin + window.location.pathname;
+          var canonical = document.getElementById("canonical-link");
+          if (canonical) canonical.setAttribute("href", url);
+          var ogUrl = document.createElement("meta");
+          ogUrl.setAttribute("property", "og:url");
+          ogUrl.setAttribute("content", url);
+          document.head.appendChild(ogUrl);
+        } catch (e) {}
+      })();
+    </script>
+
+    <!-- Schema.org Structured Data (SEO, AEO & GEO) -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": ["Organization", "LocalBusiness"],
+            "@id": "#solap-organization",
+            "name": "CV. Solution All People (SOLAP)",
+            "alternateName": "SOLAP Cargo & Procurement",
+            "description": "Penyedia layanan koordinasi pengiriman cargo darat, udara, dan laut (kapal) dari wilayah Tangerang Raya ke berbagai kota di Indonesia melalui jaringan transporter mitra, serta pengadaan perlengkapan K3 dan APAR.",
+            "telephone": "+62-856-9431-0979",
+            "email": "procurement@solutionallpeople.co.id",
+            "logo": "/assets/solap_emblem_1797612779851-DkB2JRb9.jpg",
+            "image": "/assets/solap_emblem_1797612779851-DkB2JRb9.jpg",
+            "hasMap": "https://www.google.com/maps/search/?api=1&query=Palanyar%2C+Kec.+Cipeucang%2C+Kabupaten+Pandeglang%2C+Banten+14722",
+            "address": {
+              "@type": "PostalAddress",
+              "streetAddress": "Palanyar, Kec. Cipeucang",
+              "addressLocality": "Kabupaten Pandeglang",
+              "addressRegion": "Banten",
+              "postalCode": "14722",
+              "addressCountry": "ID"
+            },
+            "areaServed": {
+              "@type": "Country",
+              "name": "Indonesia"
+            },
+            "contactPoint": {
+              "@type": "ContactPoint",
+              "telephone": "+62-856-9431-0979",
+              "contactType": "sales",
+              "areaServed": "ID",
+              "availableLanguage": ["Indonesian"]
+            }
+          },
+          {
+            "@type": "Service",
+            "@id": "#solap-cargo-service",
+            "name": "Layanan Pengiriman Cargo Darat, Udara & Laut (Kapal) SOLAP",
+            "serviceType": "Freight Forwarding & Cargo Coordination",
+            "provider": { "@id": "#solap-organization" },
+            "areaServed": {
+              "@type": "Country",
+              "name": "Indonesia"
+            },
+            "hasOfferCatalog": {
+              "@type": "OfferCatalog",
+              "name": "Layanan Logistik & Cargo SOLAP",
+              "itemListElement": [
+                {
+                  "@type": "Offer",
+                  "itemOffered": {
+                    "@type": "Service",
+                    "name": "Cargo Darat, Trucking & Charter",
+                    "description": "Pengiriman antarkota via darat, trucking, dan charter armada untuk partai kecil maupun besar dengan pembagi volumetrik 4000."
+                  }
+                },
+                {
+                  "@type": "Offer",
+                  "itemOffered": {
+                    "@type": "Service",
+                    "name": "Cargo Udara (Air Freight)",
+                    "description": "Pengiriman barang cepat melalui jalur udara ke bandara seluruh Indonesia dengan pembagi volumetrik 5000 (express) atau 6000 (reguler/airline)."
+                  }
+                },
+                {
+                  "@type": "Offer",
+                  "itemOffered": {
+                    "@type": "Service",
+                    "name": "Cargo Laut (Kapal / Sea Freight)",
+                    "description": "Pengiriman antarpulau via kapal laut untuk muatan volume besar dan proyek dengan pembagi volumetrik 4000."
+                  }
+                },
+                {
+                  "@type": "Offer",
+                  "itemOffered": {
+                    "@type": "Service",
+                    "name": "Booking Cargo Online & Penerbitan Issued (AWB/BL/Surat Muat)",
+                    "description": "Pemesanan pengiriman online dengan kode booking otomatis, konfirmasi transporter, penerbitan nomor issued, pelacakan resi, dan invoice pengiriman."
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "@type": "WebApplication",
+            "@id": "#solap-webapp",
+            "name": "SOLAP – Katalog, Booking Cargo & Kalkulator Ongkir Volumetrik",
+            "applicationCategory": "BusinessApplication",
+            "operatingSystem": "All",
+            "inLanguage": "id",
+            "description": "Platform katalog pengadaan K3/APAR, simulasi kalkulator ongkir volume & berat volumetrik (darat/laut ÷4000, udara ÷5000 atau ÷6000), booking cargo online, cek status issued, dan pelacakan resi.",
+            "provider": { "@id": "#solap-organization" },
+            "offers": {
+              "@type": "Offer",
+              "price": "0",
+              "priceCurrency": "IDR"
+            }
+          },
+          {
+            "@type": "FAQPage",
+            "@id": "#solap-faq",
+            "mainEntity": [
+              {
+                "@type": "Question",
+                "name": "Layanan pengiriman cargo apa saja yang tersedia di SOLAP?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "CV. Solution All People (SOLAP) menyediakan koordinasi pengiriman cargo darat, trucking dan charter, cargo udara (air freight), cargo laut (kapal / sea freight), pickup dan distribusi barang, serta pengiriman partai kecil maupun besar dari Tangerang Raya ke berbagai kota di Indonesia."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Bagaimana rumus menghitung berat volume (volumetrik) cargo darat, laut, dan udara?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Rumus berat volumetrik adalah Panjang × Lebar × Tinggi (cm) dibagi divisor moda pengiriman. Untuk cargo darat dan laut (kapal) dibagi 4000. Untuk cargo udara dapat dibagi 5000 (express/kurir) atau 6000 (reguler/maskapai). Berat yang ditagihkan (chargeable weight) adalah nilai terbesar antara berat aktual dan berat volumetrik."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Apakah bisa melakukan booking cargo online dan cek status issued?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Ya. Pelanggan dapat mengisi formulir Booking Cargo Online langsung di website untuk mendapatkan kode booking (BKG-xxxx), lalu memantau status konfirmasi hingga nomor Issued / AWB / BL / Surat Muat diterbitkan melalui fitur Cek Booking / Issued."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Dari wilayah mana asal pengiriman cargo SOLAP?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Pengiriman cargo dan distribusi barang SOLAP beroperasi dari wilayah Tangerang Raya (Banten) menuju berbagai kota dan pulau di seluruh Indonesia melalui jaringan transporter mitra."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Bagaimana cara menghitung lead time pengiriman cargo darat, kapal laut, dan udara?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Setiap kiriman SOLAP memiliki lead time: untuk cargo darat dihitung dari pickup (penjemputan barang), untuk cargo kapal laut dihitung dari keberangkatan kapal, dan untuk cargo udara dihitung dari keberangkatan pesawat."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Di mana alamat dan nomor telepon resmi SOLAP?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Alamat kantor CV. Solution All People (SOLAP) adalah Palanyar, Kec. Cipeucang, Kabupaten Pandeglang, Banten 14722. Telepon & WhatsApp: 0856-9431-0979."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Bagaimana cara meminta penawaran tarif cargo B2B atau pengadaan barang K3?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Perusahaan dapat menghubungi tim SOLAP langsung melalui tombol Minta Penawaran Cargo, formulir Booking Cargo Online, email procurement@solutionallpeople.co.id, atau Telepon/WhatsApp 0856-9431-0979."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    </script>
+    <script>
+      (function () {
+        window.gm_authFailure = function () {
+          window.dispatchEvent(new CustomEvent("gmp-quota-exceeded"));
+        };
+        var origErr = console.error;
+        console.error = function () {
+          var args = Array.prototype.slice.call(arguments);
+          origErr.apply(console, args);
+          var msg = args.map(function (a) { return String(a); }).join(" ");
+          if (msg.indexOf("OverQuotaMapError") !== -1 || msg.indexOf("QuotaExceededError") !== -1) {
+            window.dispatchEvent(new CustomEvent("gmp-quota-exceeded"));
+          }
+        };
+      })();
+    </script>
     <script type="module" crossorigin src="/assets/index-DpZDASEv.js"></script>
     <link rel="stylesheet" crossorigin href="/assets/index-Cd-880RH.css">
   </head>
   <body>
+    <noscript>
+      <div style="font-family: sans-serif; max-width: 760px; margin: 24px auto; padding: 16px;">
+        <h1>CV. Solution All People (SOLAP) – Cargo Darat, Udara, Laut &amp; Pengadaan K3</h1>
+        <p>
+          Alamat: Palanyar, Kec. Cipeucang, Kabupaten Pandeglang, Banten 14722 | Telepon / WhatsApp: 0856-9431-0979 | Email: procurement@solutionallpeople.co.id
+        </p>
+        <p>
+          Layanan koordinasi pengiriman cargo darat, trucking &amp; charter, cargo udara, cargo laut (kapal), pickup &amp; distribusi barang partai kecil maupun besar.
+        </p>
+        <p>
+          Perhitungan berat volumetrik: Darat &amp; Laut (P × L × T ÷ 4000), Udara (P × L × T ÷ 5000 atau ÷ 6000).
+        </p>
+      </div>
+    </noscript>
     <div id="root"></div>
   </body>
 </html>
-
