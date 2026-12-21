@@ -1,0 +1,202 @@
+{
+  "entities": {
+    "Product": {
+      "title": "Product",
+      "description": "Catalog product item managed by admin and publicly readable.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "nama": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "kategori": { "type": "string", "maxLength": 100 },
+        "hargaJual": { "type": "number" },
+        "stok": { "type": "number" },
+        "payload": { "type": "object" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "nama", "updatedAt"]
+    },
+    "ShippingRate": {
+      "title": "ShippingRate",
+      "description": "Public cargo shipping rate entry per route and mode.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "asal": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "tujuan": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "kategoriRute": { "type": "string", "enum": ["darat", "udara", "laut"] },
+        "hargaPerKg": { "type": "number" },
+        "minBerat": { "type": "number" },
+        "leadTime": { "type": "string", "maxLength": 80 },
+        "vendorName": { "type": "string", "maxLength": 120 },
+        "kurir": { "type": "string", "maxLength": 120 },
+        "layanan": { "type": "string", "maxLength": 120 },
+        "catatan": { "type": "string", "maxLength": 400 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "asal", "tujuan", "kategoriRute", "hargaPerKg", "updatedAt"]
+    },
+    "VendorRate": {
+      "title": "VendorRate",
+      "description": "Internal admin multi-vendor cost rate sheet imported from Excel/CSV.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "vendorName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "asal": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "tujuan": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "kategoriRute": { "type": "string", "enum": ["darat", "udara", "laut"] },
+        "hargaPerKg": { "type": "number" },
+        "minBerat": { "type": "number" },
+        "leadTime": { "type": "string", "maxLength": 80 },
+        "layanan": { "type": "string", "maxLength": 120 },
+        "catatan": { "type": "string", "maxLength": 400 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "vendorName", "asal", "tujuan", "kategoriRute", "hargaPerKg", "updatedAt"]
+    },
+    "Booking": {
+      "title": "Booking",
+      "description": "Cargo booking request created by public customer or admin and issued by admin.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "noIssued": { "type": "string", "maxLength": 80 },
+        "status": { "type": "string", "enum": ["pending", "confirmed", "issued", "cancelled"] },
+        "moda": { "type": "string", "enum": ["darat", "udara", "laut"] },
+        "pengirim": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "hp": { "type": "string", "minLength": 5, "maxLength": 40 },
+        "asal": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "tujuan": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "jenisBarang": { "type": "string", "maxLength": 160 },
+        "koli": { "type": "number" },
+        "beratKg": { "type": "number" },
+        "panjangCm": { "type": "number" },
+        "lebarCm": { "type": "number" },
+        "tinggiCm": { "type": "number" },
+        "divisorVolumetrik": { "type": "number" },
+        "volumeM3": { "type": "number" },
+        "beratVolumetrik": { "type": "number" },
+        "beratChargeable": { "type": "number" },
+        "leadTimeNote": { "type": "string", "maxLength": 120 },
+        "totalTagihan": { "type": "number" },
+        "payload": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "status", "moda", "pengirim", "hp", "asal", "tujuan", "createdAt", "updatedAt"]
+    },
+    "Shipment": {
+      "title": "Shipment",
+      "description": "Internal shipment tracking record managed by admin.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "noResi": { "type": "string", "maxLength": 100 },
+        "status": { "type": "string", "maxLength": 60 },
+        "payload": { "type": "object" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "updatedAt"]
+    },
+    "Customer": {
+      "title": "Customer",
+      "description": "Private customer record containing PII, accessible only by admin.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "nama": { "type": "string", "minLength": 1, "maxLength": 150 },
+        "payload": { "type": "object" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "nama", "updatedAt"]
+    },
+    "Sale": {
+      "title": "Sale",
+      "description": "Internal invoice and sales transaction record, accessible only by admin.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "status": { "type": "string", "maxLength": 40 },
+        "payload": { "type": "object" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "updatedAt"]
+    },
+    "CompanySetting": {
+      "title": "CompanySetting",
+      "description": "Public company profile info (name, address, phone, email, slogan).",
+      "type": "object",
+      "properties": {
+        "nama": { "type": "string", "maxLength": 150 },
+        "slogan": { "type": "string", "maxLength": 240 },
+        "alamat": { "type": "string", "maxLength": 300 },
+        "hp": { "type": "string", "maxLength": 40 },
+        "wa": { "type": "string", "maxLength": 40 },
+        "email": { "type": "string", "maxLength": 120 },
+        "bank": { "type": "string", "maxLength": 200 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["nama", "updatedAt"]
+    },
+    "WorkspaceSetting": {
+      "title": "WorkspaceSetting",
+      "description": "Private admin workspace settings (KPI, KRI, chat archive).",
+      "type": "object",
+      "properties": {
+        "kpiTarget": { "type": "number" },
+        "kriLimit": { "type": "number" },
+        "chats": { "type": "object" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["kpiTarget", "kriLimit", "updatedAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Read-only admin membership registry entry.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "maxLength": 120 },
+        "role": { "type": "string", "enum": ["admin"] }
+      },
+      "required": ["email", "role"]
+    }
+  },
+  "firestore": {
+    "/products/{productId}": {
+      "schema": { "$ref": "#/entities/Product" },
+      "description": "Public product catalog managed by verified admins."
+    },
+    "/shipping_rates/{rateId}": {
+      "schema": { "$ref": "#/entities/ShippingRate" },
+      "description": "Public cargo rate table managed by verified admins."
+    },
+    "/vendor_rates/{rateId}": {
+      "schema": { "$ref": "#/entities/VendorRate" },
+      "description": "Internal multi-vendor cost quotes visible and editable only by verified admins."
+    },
+    "/bookings/{bookingId}": {
+      "schema": { "$ref": "#/entities/Booking" },
+      "description": "Cargo bookings created publicly (pending status only) and managed/issued by verified admins."
+    },
+    "/shipments/{shipmentId}": {
+      "schema": { "$ref": "#/entities/Shipment" },
+      "description": "Internal shipment tracking records accessible only by verified admins."
+    },
+    "/customers/{customerId}": {
+      "schema": { "$ref": "#/entities/Customer" },
+      "description": "Private customer PII records accessible only by verified admins."
+    },
+    "/sales/{saleId}": {
+      "schema": { "$ref": "#/entities/Sale" },
+      "description": "Internal invoices and sales records accessible only by verified admins."
+    },
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/CompanySetting" },
+      "description": "Public company profile at settings/company and admin-only settings at settings/workspace."
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Trusted admin role lookup registry (no client writes)."
+    }
+  }
+}

@@ -567,6 +567,31 @@ app.get("/llms.txt", (req, res) => {
   return res.status(404).type("text/plain").send("Not found");
 });
 
+app.get("/firebase-applet-config.json", (req, res) => {
+  res.setHeader("Cache-Control", "no-store");
+  try {
+    const cfgPath = path.join(process.cwd(), "firebase-applet-config.json");
+    if (!fs.existsSync(cfgPath)) {
+      return res.status(404).json({ error: "Firebase config not found" });
+    }
+    const raw = JSON.parse(fs.readFileSync(cfgPath, "utf-8"));
+    return res.json({
+      projectId: String(raw.projectId || ""),
+      appId: String(raw.appId || ""),
+      apiKey: String(raw.apiKey || ""),
+      authDomain: String(raw.authDomain || ""),
+      firestoreDatabaseId: String(raw.firestoreDatabaseId || ""),
+      storageBucket: String(raw.storageBucket || ""),
+      messagingSenderId: String(raw.messagingSenderId || ""),
+      measurementId: String(raw.measurementId || ""),
+      oAuthClientId: String(raw.oAuthClientId || ""),
+    });
+  } catch (err) {
+    console.error("Error reading firebase config:", err);
+    return res.status(500).json({ error: "Failed to read Firebase config" });
+  }
+});
+
 app.get("/api/maps-embed-url", (req, res) => {
   res.setHeader("Cache-Control", "no-store");
   const db = readDb();

@@ -1,0 +1,623 @@
+import { initializeApp, getApps, getApp } from "https://www.gstatic.com/firebasejs/11.4.0/firebase-app.js";
+import {
+  getAuth,
+  GoogleAuthProvider,
+  onAuthStateChanged,
+  signInWithPopup,
+  signOut,
+} from "https://www.gstatic.com/firebasejs/11.4.0/firebase-auth.js";
+import {
+  getFirestore,
+  collection,
+  doc,
+  getDoc,
+  getDocFromServer,
+  getDocs,
+  setDoc,
+  writeBatch,
+  query,
+  limit,
+  serverTimestamp,
+} from "https://www.gstatic.com/firebasejs/11.4.0/firebase-firestore.js";
+
+const OperationType = {
+  CREATE: "create",
+  UPDATE: "update",
+  DELETE: "delete",
+  LIST: "list",
+  GET: "get",
+  WRITE: "write",
+};
+
+const ADMIN_EMAIL = "seman8693@gmail.com";
+const DEFAULT_LIMIT = 300;
+const BATCH_CHUNK = 350;
+
+let app = null;
+let auth = null;
+let db = null;
+let googleProvider = null;
+let currentUser = null;
+let authReady = false;
+let initDone = false;
+let pendingPatch = {};
+let debounceTimer = null;
+const listeners = new Set();
+
+function notify() {
+  const snapshot = getState();
+  listeners.forEach((cb) => {
+    try {
+      cb(snapshot);
+    } catch {
+      // ignore subscriber errors
+    }
+  });
+}
+
+function getState() {
+  const email = currentUser?.email || "";
+  const verified = Boolean(currentUser?.emailVerified);
+  return {
+    ready: initDone && authReady,
+    signedIn: Boolean(currentUser),
+    email,
+    displayName: currentUser?.displayName || "",
+    emailVerified: verified,
+    isAdmin: Boolean(currentUser && verified && email.toLowerCase() === ADMIN_EMAIL),
+  };
+}
+
+function handleFirestoreError(error, operationType, path) {
+  const errInfo = {
+    error: error instanceof Error ? error.message : String(error),
+    authInfo: {
+      userId: auth?.currentUser?.uid,
+      email: auth?.currentUser?.email,
+      emailVerified: auth?.currentUser?.emailVerified,
+      isAnonymous: auth?.currentUser?.isAnonymous,
+      tenantId: auth?.currentUser?.tenantId,
+      providerInfo:
+        auth?.currentUser?.providerData?.map((p) => ({
+          providerId: p.providerId,
+          email: p.email,
+        })) || [],
+    },
+    operationType,
+    path,
+  };
+  console.error("Firestore Error:", JSON.stringify(errInfo));
+  throw new Error(JSON.stringify(errInfo));
+}
+
+function safeId(raw, fallbackPrefix = "ITEM") {
+  const cleaned = String(raw || "")
+    .trim()
+    .replace(/[^a-zA-Z0-9_-]/g, "_")
+    .replace(/_+/g, "_")
+    .slice(0, 120);
+  return cleaned || `${fallbackPrefix}_${Date.now()}_${Math.floor(Math.random() * 999)}`;
+}
+
+function trunc(val, maxLen) {
+  return String(val ?? "").trim().slice(0, maxLen);
+}
+
+function nonNeg(val, fallback = 0) {
+  const n = Number(val);
+  return Number.isFinite(n) && n >= 0 ? n : fallback;
+}
+
+function normModa(val) {
+  const m = String(val || "darat").toLowerCase();
+  if (m === "udara" || m === "air") return "udara";
+  if (m === "laut" || m === "kapal" || m === "sea") return "laut";
+  return "darat";
+}
+
+function normBookingStatus(val) {
+  const st = String(val || "pending").toLowerCase();
+  if (st === "confirmed" || st === "issued" || st === "cancelled") return st;
+  return "pending";
+}
+
+function mapProductDoc(item) {
+  const id = safeId(item?.id, "PRD");
+  return {
+    id,
+    data: {
+      id,
+      nama: trunc(item?.nama || item?.name || "Produk SOLAP", 200) || "Produk SOLAP",
+      kategori: trunc(item?.kategori || "", 100),
+      hargaJual: nonNeg(item?.hargaJual, 0),
+      stok: nonNeg(item?.stok, 0),
+      payload: item && typeof item === "object" ? item : {},
+      updatedAt: serverTimestamp(),
+    },
+  };
+}
+
+function mapShippingRateDoc(item) {
+  const id = safeId(item?.id, "RATE");
+  return {
+    id,
+    data: {
+      id,
+      asal: trunc(item?.asal || "Tangerang Raya", 120) || "Tangerang Raya",
+      tujuan: trunc(item?.tujuan || "Indonesia", 120) || "Indonesia",
+      kategoriRute: normModa(item?.kategoriRute || item?.moda),
+      hargaPerKg: nonNeg(item?.hargaPerKg, 0),
+      minBerat: nonNeg(item?.minBerat, 1),
+      leadTime: trunc(item?.leadTime || "-", 80),
+      vendorName: trunc(item?.vendorName || "", 120),
+      kurir: trunc(item?.kurir || "SOLAP Cargo", 120),
+      layanan: trunc(item?.layanan || "Reguler Cargo", 120),
+      catatan: trunc(item?.catatan || "", 400),
+      updatedAt: serverTimestamp(),
+    },
+  };
+}
+
+function mapVendorRateDoc(item) {
+  const id = safeId(item?.id, "VR");
+  return {
+    id,
+    data: {
+      id,
+      vendorName: trunc(item?.vendorName || "Vendor Umum", 120) || "Vendor Umum",
+      asal: trunc(item?.asal || "Tangerang Raya", 120) || "Tangerang Raya",
+      tujuan: trunc(item?.tujuan || "Indonesia", 120) || "Indonesia",
+      kategoriRute: normModa(item?.kategoriRute || item?.moda),
+      hargaPerKg: nonNeg(item?.hargaPerKg, 0),
+      minBerat: nonNeg(item?.minBerat, 1),
+      leadTime: trunc(item?.leadTime || "-", 80),
+      layanan: trunc(item?.layanan || "Reguler Cargo", 120),
+      catatan: trunc(item?.catatan || "", 400),
+      updatedAt: serverTimestamp(),
+    },
+  };
+}
+
+function mapBookingDoc(item, isPublicCreate = false) {
+  const id = safeId(item?.id, "BKG");
+  const moda = normModa(item?.moda);
+  const leadNote =
+    moda === "udara"
+      ? "Dihitung dari keberangkatan pesawat"
+      : moda === "laut"
+      ? "Dihitung dari keberangkatan kapal"
+      : "Dihitung dari pickup";
+  return {
+    id,
+    data: {
+      id,
+      noIssued: isPublicCreate ? "" : trunc(item?.noIssued || "", 80),
+      status: isPublicCreate ? "pending" : normBookingStatus(item?.status),
+      moda,
+      pengirim: trunc(item?.pengirim || "Pelanggan", 120) || "Pelanggan",
+      hp: trunc(item?.hp || "00000", 40) || "00000",
+      asal: trunc(item?.asal || "Tangerang Raya", 120) || "Tangerang Raya",
+      tujuan: trunc(item?.tujuan || "Indonesia", 120) || "Indonesia",
+      jenisBarang: trunc(item?.jenisBarang || "Barang Cargo", 160),
+      koli: nonNeg(item?.koli, 1),
+      beratKg: nonNeg(item?.beratKg, 0),
+      panjangCm: nonNeg(item?.panjangCm, 0),
+      lebarCm: nonNeg(item?.lebarCm, 0),
+      tinggiCm: nonNeg(item?.tinggiCm, 0),
+      divisorVolumetrik: nonNeg(item?.divisorVolumetrik, moda === "udara" ? 6000 : 4000),
+      volumeM3: nonNeg(item?.volumeM3, 0),
+      beratVolumetrik: nonNeg(item?.beratVolumetrik, 0),
+      beratChargeable: nonNeg(item?.beratChargeable, 0),
+      leadTimeNote: trunc(item?.leadTimeNote || leadNote, 120),
+      totalTagihan: nonNeg(item?.totalTagihan, 0),
+      payload: item && typeof item === "object" ? item : {},
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    },
+  };
+}
+
+function mapShipmentDoc(item) {
+  const id = safeId(item?.id, "SHP");
+  return {
+    id,
+    data: {
+      id,
+      noResi: trunc(item?.noResi || id, 100),
+      status: trunc(item?.status || "diproses", 60),
+      payload: item && typeof item === "object" ? item : {},
+      updatedAt: serverTimestamp(),
+    },
+  };
+}
+
+function mapCustomerDoc(item) {
+  const id = safeId(item?.id, "CUST");
+  return {
+    id,
+    data: {
+      id,
+      nama: trunc(item?.nama || item?.name || "Customer", 150) || "Customer",
+      payload: item && typeof item === "object" ? item : {},
+      updatedAt: serverTimestamp(),
+    },
+  };
+}
+
+function mapSaleDoc(item) {
+  const id = safeId(item?.id, "INV");
+  return {
+    id,
+    data: {
+      id,
+      status: trunc(item?.status || "pending", 40),
+      payload: item && typeof item === "object" ? item : {},
+      updatedAt: serverTimestamp(),
+    },
+  };
+}
+
+async function syncCollectionFull(colName, items, mapper) {
+  if (!db || !Array.isArray(items)) return 0;
+  let existingIds = [];
+  try {
+    const snap = await getDocs(query(collection(db, colName), limit(DEFAULT_LIMIT)));
+    existingIds = snap.docs.map((d) => d.id);
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, colName);
+  }
+
+  const desired = new Map();
+  for (const item of items.slice(0, DEFAULT_LIMIT)) {
+    const mapped = mapper(item);
+    desired.set(mapped.id, mapped.data);
+  }
+
+  const ops = [];
+  for (const [id, data] of desired.entries()) {
+    ops.push({ type: "set", id, data });
+  }
+  for (const oldId of existingIds) {
+    if (!desired.has(oldId)) {
+      ops.push({ type: "delete", id: oldId });
+    }
+  }
+
+  for (let i = 0; i < ops.length; i += BATCH_CHUNK) {
+    const batch = writeBatch(db);
+    const slice = ops.slice(i, i + BATCH_CHUNK);
+    for (const op of slice) {
+      const ref = doc(db, colName, op.id);
+      if (op.type === "set") {
+        batch.set(ref, op.data);
+      } else {
+        batch.delete(ref);
+      }
+    }
+    try {
+      await batch.commit();
+    } catch (err) {
+      handleFirestoreError(err, OperationType.WRITE, colName);
+    }
+  }
+  return desired.size;
+}
+
+async function pushPatchToCloud(patch) {
+  if (!db || !getState().isAdmin) return { synced: false, reason: "not_admin" };
+  if (!patch || typeof patch !== "object") return { synced: false, reason: "empty" };
+
+  const counts = {};
+  if (Array.isArray(patch.products)) {
+    counts.products = await syncCollectionFull("products", patch.products, mapProductDoc);
+  }
+  if (Array.isArray(patch.shippingRates)) {
+    counts.shippingRates = await syncCollectionFull("shipping_rates", patch.shippingRates, mapShippingRateDoc);
+  }
+  if (Array.isArray(patch.vendorRates)) {
+    counts.vendorRates = await syncCollectionFull("vendor_rates", patch.vendorRates, mapVendorRateDoc);
+  }
+  if (Array.isArray(patch.bookings)) {
+    counts.bookings = await syncCollectionFull("bookings", patch.bookings, (b) => mapBookingDoc(b, false));
+  }
+  if (Array.isArray(patch.shipments)) {
+    counts.shipments = await syncCollectionFull("shipments", patch.shipments, mapShipmentDoc);
+  }
+  if (Array.isArray(patch.customers)) {
+    counts.customers = await syncCollectionFull("customers", patch.customers, mapCustomerDoc);
+  }
+  if (Array.isArray(patch.sales)) {
+    counts.sales = await syncCollectionFull("sales", patch.sales, mapSaleDoc);
+  }
+  if (patch.company && typeof patch.company === "object") {
+    try {
+      await setDoc(doc(db, "settings", "company"), {
+        nama: trunc(patch.company.nama || "CV. SOLUTION ALL PEOPLE", 150) || "CV. SOLUTION ALL PEOPLE",
+        slogan: trunc(patch.company.slogan || "", 240),
+        alamat: trunc(patch.company.alamat || "", 300),
+        hp: trunc(patch.company.hp || "", 40),
+        wa: trunc(patch.company.wa || "", 40),
+        email: trunc(patch.company.email || "", 120),
+        bank: trunc(patch.company.bank || "", 200),
+        updatedAt: serverTimestamp(),
+      });
+      counts.company = 1;
+    } catch (err) {
+      handleFirestoreError(err, OperationType.WRITE, "settings/company");
+    }
+  }
+  if (typeof patch.kpiTarget === "number" || typeof patch.kriLimit === "number" || patch.chats) {
+    try {
+      const existingSnap = await getDoc(doc(db, "settings", "workspace"));
+      const prev = existingSnap.exists() ? existingSnap.data() : {};
+      await setDoc(doc(db, "settings", "workspace"), {
+        kpiTarget: nonNeg(patch.kpiTarget ?? prev.kpiTarget, 100),
+        kriLimit: nonNeg(patch.kriLimit ?? prev.kriLimit, 5),
+        chats: patch.chats && typeof patch.chats === "object" ? patch.chats : prev.chats || {},
+        updatedAt: serverTimestamp(),
+      });
+      counts.workspace = 1;
+    } catch (err) {
+      handleFirestoreError(err, OperationType.WRITE, "settings/workspace");
+    }
+  }
+  return { synced: true, counts };
+}
+
+function scheduleAutoPush(patch) {
+  if (!getState().isAdmin) return;
+  pendingPatch = { ...pendingPatch, ...patch };
+  if (debounceTimer) clearTimeout(debounceTimer);
+  debounceTimer = setTimeout(async () => {
+    const toPush = pendingPatch;
+    pendingPatch = {};
+    debounceTimer = null;
+    try {
+      await pushPatchToCloud(toPush);
+    } catch (err) {
+      console.error("Auto cloud push failed:", err);
+    }
+  }, 1200);
+}
+
+async function notifyBookingCreated(booking) {
+  if (!booking || !db) return;
+  try {
+    const isAdm = getState().isAdmin;
+    const mapped = mapBookingDoc(booking, !isAdm);
+    await setDoc(doc(db, "bookings", mapped.id), mapped.data);
+  } catch (err) {
+    console.error("Cloud booking sync skipped:", err);
+  }
+}
+
+const origFetch = (...args) => globalThis.fetch(...args);
+
+async function pullPublicFromCloud() {
+  if (!db) return null;
+  const patch = {};
+  try {
+    const [pSnap, rSnap, cSnap] = await Promise.all([
+      getDocs(query(collection(db, "products"), limit(DEFAULT_LIMIT))),
+      getDocs(query(collection(db, "shipping_rates"), limit(DEFAULT_LIMIT))),
+      getDoc(doc(db, "settings", "company")),
+    ]);
+    if (!pSnap.empty) {
+      patch.products = pSnap.docs.map((d) => {
+        const x = d.data();
+        return x.payload && Object.keys(x.payload).length ? x.payload : { id: d.id, nama: x.nama, kategori: x.kategori, hargaJual: x.hargaJual, stok: x.stok };
+      });
+    }
+    if (!rSnap.empty) {
+      patch.shippingRates = rSnap.docs.map((d) => {
+        const x = d.data();
+        return {
+          id: d.id,
+          asal: x.asal,
+          tujuan: x.tujuan,
+          kategoriRute: x.kategoriRute,
+          hargaPerKg: x.hargaPerKg,
+          minBerat: x.minBerat || 1,
+          leadTime: x.leadTime || "-",
+          vendorName: x.vendorName || "",
+          kurir: x.kurir || "SOLAP Cargo",
+          layanan: x.layanan || "Reguler Cargo",
+          catatan: x.catatan || "",
+          updatedAt: new Date().toLocaleDateString("id-ID"),
+        };
+      });
+    }
+    if (cSnap.exists()) {
+      const c = cSnap.data();
+      patch.company = {
+        nama: c.nama,
+        slogan: c.slogan || "",
+        alamat: c.alamat || "",
+        hp: c.hp || "",
+        wa: c.wa || "",
+        email: c.email || "",
+        bank: c.bank || "",
+      };
+    }
+  } catch (err) {
+    console.error("Public cloud pull skipped:", err);
+    return null;
+  }
+  return Object.keys(patch).length ? patch : null;
+}
+
+async function pullAllFromCloud() {
+  if (!db || !getState().isAdmin) {
+    throw new Error("Silakan hubungkan akun Google Admin terlebih dahulu.");
+  }
+  const patch = {};
+  const listCols = [
+    ["products", "products", (d) => {
+      const x = d.data();
+      return x.payload && Object.keys(x.payload).length ? x.payload : { id: d.id, nama: x.nama, kategori: x.kategori, hargaJual: x.hargaJual, stok: x.stok };
+    }],
+    ["shipping_rates", "shippingRates", (d) => {
+      const x = d.data();
+      return { id: d.id, asal: x.asal, tujuan: x.tujuan, kategoriRute: x.kategoriRute, hargaPerKg: x.hargaPerKg, minBerat: x.minBerat || 1, leadTime: x.leadTime || "-", vendorName: x.vendorName || "", kurir: x.kurir || "SOLAP Cargo", layanan: x.layanan || "Reguler Cargo", catatan: x.catatan || "", updatedAt: new Date().toLocaleDateString("id-ID") };
+    }],
+    ["vendor_rates", "vendorRates", (d) => {
+      const x = d.data();
+      return { id: d.id, vendorName: x.vendorName, asal: x.asal, tujuan: x.tujuan, kategoriRute: x.kategoriRute, hargaPerKg: x.hargaPerKg, minBerat: x.minBerat || 1, leadTime: x.leadTime || "-", layanan: x.layanan || "Reguler Cargo", catatan: x.catatan || "", updatedAt: new Date().toLocaleDateString("id-ID") };
+    }],
+    ["bookings", "bookings", (d) => d.data().payload || d.data()],
+    ["shipments", "shipments", (d) => d.data().payload || d.data()],
+    ["customers", "customers", (d) => d.data().payload || d.data()],
+    ["sales", "sales", (d) => d.data().payload || d.data()],
+  ];
+
+  for (const [colName, key, mapper] of listCols) {
+    try {
+      const snap = await getDocs(query(collection(db, colName), limit(DEFAULT_LIMIT)));
+      if (!snap.empty) {
+        patch[key] = snap.docs.map(mapper);
+      }
+    } catch (err) {
+      handleFirestoreError(err, OperationType.LIST, colName);
+    }
+  }
+
+  try {
+    const cSnap = await getDoc(doc(db, "settings", "company"));
+    if (cSnap.exists()) {
+      const c = cSnap.data();
+      patch.company = { nama: c.nama, slogan: c.slogan || "", alamat: c.alamat || "", hp: c.hp || "", wa: c.wa || "", email: c.email || "", bank: c.bank || "" };
+    }
+  } catch (err) {
+    handleFirestoreError(err, OperationType.GET, "settings/company");
+  }
+
+  try {
+    const wSnap = await getDoc(doc(db, "settings", "workspace"));
+    if (wSnap.exists()) {
+      const w = wSnap.data();
+      patch.kpiTarget = nonNeg(w.kpiTarget, 100);
+      patch.kriLimit = nonNeg(w.kriLimit, 5);
+      if (w.chats && typeof w.chats === "object") patch.chats = w.chats;
+    }
+  } catch (err) {
+    handleFirestoreError(err, OperationType.GET, "settings/workspace");
+  }
+
+  if (Object.keys(patch).length > 0) {
+    await origFetch("/api/store-data", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(patch),
+    });
+  }
+  return patch;
+}
+
+async function syncNow() {
+  if (!getState().isAdmin) {
+    throw new Error("Login Google Admin (" + ADMIN_EMAIL + ") diperlukan untuk sinkronisasi ke cloud.");
+  }
+  const res = await origFetch("/api/store-data", { cache: "no-store" });
+  const dbData = await res.json();
+  return pushPatchToCloud({
+    products: dbData.products || [],
+    shippingRates: dbData.shippingRates || [],
+    vendorRates: dbData.vendorRates || [],
+    bookings: dbData.bookings || [],
+    shipments: dbData.shipments || [],
+    customers: dbData.customers || [],
+    sales: dbData.sales || [],
+    company: dbData.company || {},
+    kpiTarget: typeof dbData.kpiTarget === "number" ? dbData.kpiTarget : 100,
+    kriLimit: typeof dbData.kriLimit === "number" ? dbData.kriLimit : 5,
+    chats: dbData.chats || {},
+  });
+}
+
+async function testConnection() {
+  try {
+    await getDocFromServer(doc(db, "test", "connection"));
+  } catch (error) {
+    if (error instanceof Error && error.message.includes("the client is offline")) {
+      console.error("Please check your Firebase configuration.");
+    }
+  }
+}
+
+async function initFirebase() {
+  try {
+    const cfg = await origFetch("/firebase-applet-config.json", { cache: "no-store" }).then((r) => r.json());
+    if (!cfg || !cfg.projectId || !cfg.firestoreDatabaseId) return;
+    app = getApps().length ? getApp() : initializeApp(cfg);
+    // CRITICAL: always pass explicit firestoreDatabaseId
+    db = getFirestore(app, cfg.firestoreDatabaseId);
+    auth = getAuth(app);
+    googleProvider = new GoogleAuthProvider();
+    initDone = true;
+
+    testConnection();
+
+    onAuthStateChanged(auth, (user) => {
+      currentUser = user || null;
+      authReady = true;
+      notify();
+    });
+
+    // Hydrate empty local store with public catalog/rates from cloud once on boot
+    origFetch("/api/store-data", { cache: "no-store" })
+      .then((r) => r.json())
+      .then(async (local) => {
+        const localEmpty =
+          (!Array.isArray(local.products) || local.products.length === 0) &&
+          (!Array.isArray(local.shippingRates) || local.shippingRates.length === 0);
+        if (localEmpty) {
+          const pubPatch = await pullPublicFromCloud();
+          if (pubPatch && (pubPatch.products?.length || pubPatch.shippingRates?.length)) {
+            await origFetch("/api/store-data", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(pubPatch),
+            });
+            window.dispatchEvent(new CustomEvent("solap-cloud-hydrated", { detail: pubPatch }));
+          }
+        }
+      })
+      .catch(() => {});
+  } catch (err) {
+    console.error("Firebase cloud init error:", err);
+  }
+}
+
+window.__SOLAP_CLOUD = {
+  getState,
+  subscribe(cb) {
+    listeners.add(cb);
+    cb(getState());
+    return () => listeners.delete(cb);
+  },
+  async signInWithGoogle() {
+    if (!auth || !googleProvider) throw new Error("Firebase Cloud belum siap.");
+    const cred = await signInWithPopup(auth, googleProvider);
+    currentUser = cred.user;
+    notify();
+    return getState();
+  },
+  async signOutCloud() {
+    if (!auth) return;
+    await signOut(auth);
+    currentUser = null;
+    notify();
+  },
+  syncNow,
+  pullAllFromCloud,
+  pullPublicFromCloud,
+  pushPatchToCloud,
+  notifyStoreSaved(patch) {
+    if (patch && typeof patch === "object") {
+      scheduleAutoPush(patch);
+    }
+  },
+  notifyBookingCreated,
+};
+
+initFirebase();

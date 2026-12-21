@@ -1,0 +1,295 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---- Shared Hardened Primitives ----
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    function incoming() {
+      return request.resource.data;
+    }
+    function existing() {
+      return resource.data;
+    }
+    function isSignedIn() {
+      return request.auth != null;
+    }
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+    function isAdmin() {
+      return isVerified() && (
+        request.auth.token.email == 'seman8693@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+    function isOptString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+    function isOptNonNegNumber(data, key) {
+      return !(key in data) || ((data[key] is int || data[key] is float) && data[key] >= 0);
+    }
+    function isValidModa(val) {
+      return val in ['darat', 'udara', 'laut'];
+    }
+    function isValidBookingStatus(val) {
+      return val in ['pending', 'confirmed', 'issued', 'cancelled'];
+    }
+
+    // ---- Entity Validation Blueprints (no existing()/diff() inside) ----
+    function isValidProduct(data) {
+      return data.keys().hasAll(['id', 'nama', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'nama', 'kategori', 'hargaJual', 'stok', 'payload', 'updatedAt'])
+        && isValidId(data.id)
+        && data.nama is string && data.nama.size() >= 1 && data.nama.size() <= 200
+        && isOptString(data, 'kategori', 100)
+        && isOptNonNegNumber(data, 'hargaJual')
+        && isOptNonNegNumber(data, 'stok')
+        && (!('payload' in data) || data.payload is map)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidShippingRate(data) {
+      return data.keys().hasAll(['id', 'asal', 'tujuan', 'kategoriRute', 'hargaPerKg', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'asal', 'tujuan', 'kategoriRute', 'hargaPerKg', 'minBerat', 'leadTime', 'vendorName', 'kurir', 'layanan', 'catatan', 'updatedAt'])
+        && isValidId(data.id)
+        && data.asal is string && data.asal.size() >= 1 && data.asal.size() <= 120
+        && data.tujuan is string && data.tujuan.size() >= 1 && data.tujuan.size() <= 120
+        && isValidModa(data.kategoriRute)
+        && (data.hargaPerKg is int || data.hargaPerKg is float) && data.hargaPerKg >= 0
+        && isOptNonNegNumber(data, 'minBerat')
+        && isOptString(data, 'leadTime', 80)
+        && isOptString(data, 'vendorName', 120)
+        && isOptString(data, 'kurir', 120)
+        && isOptString(data, 'layanan', 120)
+        && isOptString(data, 'catatan', 400)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidVendorRate(data) {
+      return data.keys().hasAll(['id', 'vendorName', 'asal', 'tujuan', 'kategoriRute', 'hargaPerKg', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'vendorName', 'asal', 'tujuan', 'kategoriRute', 'hargaPerKg', 'minBerat', 'leadTime', 'layanan', 'catatan', 'updatedAt'])
+        && isValidId(data.id)
+        && data.vendorName is string && data.vendorName.size() >= 1 && data.vendorName.size() <= 120
+        && data.asal is string && data.asal.size() >= 1 && data.asal.size() <= 120
+        && data.tujuan is string && data.tujuan.size() >= 1 && data.tujuan.size() <= 120
+        && isValidModa(data.kategoriRute)
+        && (data.hargaPerKg is int || data.hargaPerKg is float) && data.hargaPerKg >= 0
+        && isOptNonNegNumber(data, 'minBerat')
+        && isOptString(data, 'leadTime', 80)
+        && isOptString(data, 'layanan', 120)
+        && isOptString(data, 'catatan', 400)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBooking(data) {
+      return data.keys().hasAll(['id', 'status', 'moda', 'pengirim', 'hp', 'asal', 'tujuan', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'id', 'noIssued', 'status', 'moda', 'pengirim', 'hp', 'asal', 'tujuan',
+          'jenisBarang', 'koli', 'beratKg', 'panjangCm', 'lebarCm', 'tinggiCm',
+          'divisorVolumetrik', 'volumeM3', 'beratVolumetrik', 'beratChargeable',
+          'leadTimeNote', 'totalTagihan', 'payload', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isOptString(data, 'noIssued', 80)
+        && isValidBookingStatus(data.status)
+        && isValidModa(data.moda)
+        && data.pengirim is string && data.pengirim.size() >= 1 && data.pengirim.size() <= 120
+        && data.hp is string && data.hp.size() >= 5 && data.hp.size() <= 40
+        && data.asal is string && data.asal.size() >= 1 && data.asal.size() <= 120
+        && data.tujuan is string && data.tujuan.size() >= 1 && data.tujuan.size() <= 120
+        && isOptString(data, 'jenisBarang', 160)
+        && isOptNonNegNumber(data, 'koli')
+        && isOptNonNegNumber(data, 'beratKg')
+        && isOptNonNegNumber(data, 'panjangCm')
+        && isOptNonNegNumber(data, 'lebarCm')
+        && isOptNonNegNumber(data, 'tinggiCm')
+        && isOptNonNegNumber(data, 'divisorVolumetrik')
+        && isOptNonNegNumber(data, 'volumeM3')
+        && isOptNonNegNumber(data, 'beratVolumetrik')
+        && isOptNonNegNumber(data, 'beratChargeable')
+        && isOptString(data, 'leadTimeNote', 120)
+        && isOptNonNegNumber(data, 'totalTagihan')
+        && (!('payload' in data) || data.payload is map)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidShipment(data) {
+      return data.keys().hasAll(['id', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'noResi', 'status', 'payload', 'updatedAt'])
+        && isValidId(data.id)
+        && isOptString(data, 'noResi', 100)
+        && isOptString(data, 'status', 60)
+        && (!('payload' in data) || data.payload is map)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCustomer(data) {
+      return data.keys().hasAll(['id', 'nama', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'nama', 'payload', 'updatedAt'])
+        && isValidId(data.id)
+        && data.nama is string && data.nama.size() >= 1 && data.nama.size() <= 150
+        && (!('payload' in data) || data.payload is map)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSale(data) {
+      return data.keys().hasAll(['id', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'status', 'payload', 'updatedAt'])
+        && isValidId(data.id)
+        && isOptString(data, 'status', 40)
+        && (!('payload' in data) || data.payload is map)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCompanySetting(data) {
+      return data.keys().hasAll(['nama', 'updatedAt'])
+        && data.keys().hasOnly(['nama', 'slogan', 'alamat', 'hp', 'wa', 'email', 'bank', 'updatedAt'])
+        && data.nama is string && data.nama.size() >= 1 && data.nama.size() <= 150
+        && isOptString(data, 'slogan', 240)
+        && isOptString(data, 'alamat', 300)
+        && isOptString(data, 'hp', 40)
+        && isOptString(data, 'wa', 40)
+        && isOptString(data, 'email', 120)
+        && isOptString(data, 'bank', 200)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWorkspaceSetting(data) {
+      return data.keys().hasAll(['kpiTarget', 'kriLimit', 'updatedAt'])
+        && data.keys().hasOnly(['kpiTarget', 'kriLimit', 'chats', 'updatedAt'])
+        && (data.kpiTarget is int || data.kpiTarget is float) && data.kpiTarget >= 0
+        && (data.kriLimit is int || data.kriLimit is float) && data.kriLimit >= 0
+        && (!('chats' in data) || data.chats is map)
+        && data.updatedAt is timestamp;
+    }
+
+    // ---- Admin Registry (no client writes) ----
+    match /admins/{adminUid} {
+      allow get: if isSignedIn() && isValidId(adminUid) && request.auth.uid == adminUid;
+      allow list, create, update, delete: if false;
+    }
+
+    // ---- Public Catalog (read-only for public, admin writes) ----
+    match /products/{productId} {
+      allow get: if isValidId(productId);
+      allow list: if resource.data.id is string;
+      allow create: if isValidId(productId) && isValidProduct(incoming()) && incoming().updatedAt == request.time && incoming().id == productId && isAdmin();
+      allow update: if isValidProduct(incoming()) && isValidId(productId) && incoming().updatedAt == request.time && incoming().id == existing().id && (
+        isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['nama', 'kategori', 'hargaJual', 'stok', 'payload', 'updatedAt'])
+      );
+      allow delete: if isValidId(productId) && isAdmin();
+    }
+
+    // ---- Public Shipping Rates (read-only for public, admin writes) ----
+    match /shipping_rates/{rateId} {
+      allow get: if isValidId(rateId);
+      allow list: if resource.data.id is string;
+      allow create: if isValidId(rateId) && isValidShippingRate(incoming()) && incoming().updatedAt == request.time && incoming().id == rateId && isAdmin();
+      allow update: if isValidShippingRate(incoming()) && isValidId(rateId) && incoming().updatedAt == request.time && incoming().id == existing().id && (
+        isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['asal', 'tujuan', 'kategoriRute', 'hargaPerKg', 'minBerat', 'leadTime', 'vendorName', 'kurir', 'layanan', 'catatan', 'updatedAt'])
+      );
+      allow delete: if isValidId(rateId) && isAdmin();
+    }
+
+    // ---- Internal Multi-Vendor Cost Rates (Admin ONLY) ----
+    match /vendor_rates/{rateId} {
+      allow get: if isValidId(rateId) && isAdmin();
+      allow list: if isAdmin() && resource.data.id is string;
+      allow create: if isValidId(rateId) && isValidVendorRate(incoming()) && incoming().updatedAt == request.time && incoming().id == rateId && isAdmin();
+      allow update: if isValidVendorRate(incoming()) && isValidId(rateId) && incoming().updatedAt == request.time && incoming().id == existing().id && (
+        isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['vendorName', 'asal', 'tujuan', 'kategoriRute', 'hargaPerKg', 'minBerat', 'leadTime', 'layanan', 'catatan', 'updatedAt'])
+      );
+      allow delete: if isValidId(rateId) && isAdmin();
+    }
+
+    // ---- Cargo Bookings (Public CREATE pending only; Admin full access) ----
+    match /bookings/{bookingId} {
+      allow get: if isValidId(bookingId) && isAdmin();
+      allow list: if isAdmin() && resource.data.id is string;
+      allow create: if isValidId(bookingId)
+        && isValidBooking(incoming())
+        && incoming().id == bookingId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (incoming().status == 'pending' && (!('noIssued' in incoming()) || incoming().noIssued == ''))
+        );
+      allow update: if isValidBooking(incoming())
+        && isValidId(bookingId)
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().id == existing().id
+        && (
+          isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly([
+            'noIssued', 'status', 'moda', 'pengirim', 'hp', 'asal', 'tujuan',
+            'jenisBarang', 'koli', 'beratKg', 'panjangCm', 'lebarCm', 'tinggiCm',
+            'divisorVolumetrik', 'volumeM3', 'beratVolumetrik', 'beratChargeable',
+            'leadTimeNote', 'totalTagihan', 'payload', 'updatedAt'
+          ])
+        );
+      allow delete: if isValidId(bookingId) && isAdmin();
+    }
+
+    // ---- Internal Shipments (Admin ONLY) ----
+    match /shipments/{shipmentId} {
+      allow get: if isValidId(shipmentId) && isAdmin();
+      allow list: if isAdmin() && resource.data.id is string;
+      allow create: if isValidId(shipmentId) && isValidShipment(incoming()) && incoming().updatedAt == request.time && incoming().id == shipmentId && isAdmin();
+      allow update: if isValidShipment(incoming()) && isValidId(shipmentId) && incoming().updatedAt == request.time && incoming().id == existing().id && (
+        isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['noResi', 'status', 'payload', 'updatedAt'])
+      );
+      allow delete: if isValidId(shipmentId) && isAdmin();
+    }
+
+    // ---- Private Customer PII (Admin ONLY) ----
+    match /customers/{customerId} {
+      allow get: if isValidId(customerId) && isAdmin();
+      allow list: if isAdmin() && resource.data.id is string;
+      allow create: if isValidId(customerId) && isValidCustomer(incoming()) && incoming().updatedAt == request.time && incoming().id == customerId && isAdmin();
+      allow update: if isValidCustomer(incoming()) && isValidId(customerId) && incoming().updatedAt == request.time && incoming().id == existing().id && (
+        isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['nama', 'payload', 'updatedAt'])
+      );
+      allow delete: if isValidId(customerId) && isAdmin();
+    }
+
+    // ---- Internal Sales / Invoices (Admin ONLY) ----
+    match /sales/{saleId} {
+      allow get: if isValidId(saleId) && isAdmin();
+      allow list: if isAdmin() && resource.data.id is string;
+      allow create: if isValidId(saleId) && isValidSale(incoming()) && incoming().updatedAt == request.time && incoming().id == saleId && isAdmin();
+      allow update: if isValidSale(incoming()) && isValidId(saleId) && incoming().updatedAt == request.time && incoming().id == existing().id && (
+        isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'payload', 'updatedAt'])
+      );
+      allow delete: if isValidId(saleId) && isAdmin();
+    }
+
+    // ---- Settings (Public company profile; Admin-only workspace) ----
+    match /settings/company {
+      allow get: if true;
+      allow list: if false;
+      allow create: if isValidCompanySetting(incoming()) && incoming().updatedAt == request.time && isAdmin();
+      allow update: if isValidCompanySetting(incoming()) && incoming().updatedAt == request.time && (
+        isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['nama', 'slogan', 'alamat', 'hp', 'wa', 'email', 'bank', 'updatedAt'])
+      );
+      allow delete: if false;
+    }
+
+    match /settings/workspace {
+      allow get: if isAdmin();
+      allow list: if false;
+      allow create: if isValidWorkspaceSetting(incoming()) && incoming().updatedAt == request.time && isAdmin();
+      allow update: if isValidWorkspaceSetting(incoming()) && incoming().updatedAt == request.time && (
+        isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['kpiTarget', 'kriLimit', 'chats', 'updatedAt'])
+      );
+      allow delete: if false;
+    }
+  }
+}
