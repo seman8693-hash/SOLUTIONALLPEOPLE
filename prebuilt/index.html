@@ -6,11 +6,11 @@
     <title>Solution All People (SOLAP) – Cargo Darat, Udara, Laut &amp; K3</title>
     <meta
       name="description"
-      content="Layanan koordinasi cargo darat, udara, dan laut (kapal) dari Tangerang Raya ke seluruh Indonesia. Booking online, cek issued, hitung volume &amp; pengadaan K3/APAR."
+      content="Layanan koordinasi cargo darat, udara, dan laut (kapal) dari Tangerang Raya, pengadaan K3/APAR, jasa pendampingan pencairan BPJS (JHT), serta jasa tukang bangunan &amp; renovasi."
     />
     <meta
       name="keywords"
-      content="cargo tangerang raya, jasa pengiriman cargo, cargo darat, cargo udara, cargo laut, kapal cargo, trucking charter, booking cargo online, cek issued awb bl, kalkulator volume cargo, volumetrik 4000 5000 6000, pengadaan K3 APAR, Solution All People, SOLAP"
+      content="cargo tangerang raya, jasa pengiriman cargo, cargo darat, cargo udara, cargo laut, booking cargo online, pengadaan K3 APAR, jasa pencairan BPJS, pendampingan klaim JHT, jasa tukang bangunan, renovasi rumah, borongan bangunan, Solution All People, SOLAP"
     />
     <meta name="author" content="CV. Solution All People (SOLAP)" />
     <meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1" />
@@ -142,6 +142,22 @@
                     "name": "Booking Cargo Online & Penerbitan Issued (AWB/BL/Surat Muat)",
                     "description": "Pemesanan pengiriman online dengan kode booking otomatis, konfirmasi transporter, penerbitan nomor issued, pelacakan resi, dan invoice pengiriman."
                   }
+                },
+                {
+                  "@type": "Offer",
+                  "itemOffered": {
+                    "@type": "Service",
+                    "name": "Jasa Pendampingan Pencairan BPJS Ketenagakerjaan (JHT)",
+                    "description": "Layanan pendampingan administrasi independen untuk pengurusan klaim JHT (saldo < 10 juta maupun > 10 juta), penggabungan kartu KPJ, dan pengkinian data BPJS."
+                  }
+                },
+                {
+                  "@type": "Offer",
+                  "itemOffered": {
+                    "@type": "Service",
+                    "name": "Jasa Tukang Bangunan & Renovasi",
+                    "description": "Layanan pembangunan baru, renovasi rumah/ruko/gudang, pasang keramik, pengecatan, plafon, baja ringan, listrik & plumbing (sistem borongan atau harian)."
+                  }
                 }
               ]
             }
@@ -245,6 +261,321 @@
     <script type="module" src="/firebase-cloud.js"></script>
     <script type="module" crossorigin src="/assets/index-DpZDASEv.js"></script>
     <link rel="stylesheet" crossorigin href="/assets/index-Cd-880RH.css">
+    <style id="solap-noncatalog-styles">
+      .solap-nc-shell {
+        position: relative;
+        overflow: hidden;
+        border-radius: 28px;
+        background:
+          radial-gradient(420px 260px at 8% 8%, rgba(16, 185, 129, 0.16), transparent 65%),
+          radial-gradient(340px 220px at 14% 96%, rgba(245, 158, 11, 0.14), transparent 70%),
+          radial-gradient(360px 240px at 90% 92%, rgba(16, 185, 129, 0.15), transparent 70%),
+          linear-gradient(160deg, #0d1a30 0%, #0b1526 55%, #0c172b 100%);
+        color: #f8fafc;
+        border: 1px solid rgba(148, 163, 184, 0.18);
+        box-shadow: 0 26px 56px -22px rgba(2, 6, 23, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+      }
+      .solap-nc-topbar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px 16px;
+        padding: 13px 24px;
+        border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+        background: rgba(255, 255, 255, 0.02);
+      }
+      .solap-nc-topbar-left {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        font-size: 11px;
+        font-weight: 800;
+        letter-spacing: 0.11em;
+        text-transform: uppercase;
+        color: #f1f5f9;
+      }
+      .solap-nc-dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 9999px;
+        background: #34d399;
+        box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.18), 0 0 12px rgba(52, 211, 153, 0.85);
+        flex-shrink: 0;
+      }
+      .solap-nc-topbar-right {
+        font-size: 11px;
+        font-weight: 600;
+        color: #cbd5e1;
+      }
+      .solap-nc-grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+      }
+      .solap-nc-col {
+        position: relative;
+        overflow: hidden;
+        padding: 26px 24px 28px;
+        display: flex;
+        flex-direction: column;
+        gap: 20px;
+        min-width: 0;
+      }
+      .solap-nc-col + .solap-nc-col {
+        border-top: 1px solid rgba(148, 163, 184, 0.14);
+      }
+      @media (min-width: 1024px) {
+        .solap-nc-topbar {
+          padding: 14px 32px;
+        }
+        .solap-nc-grid {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+        .solap-nc-col {
+          padding: 32px 32px 30px;
+        }
+        .solap-nc-col + .solap-nc-col {
+          border-top: 0;
+          border-left: 1px solid rgba(148, 163, 184, 0.14);
+        }
+      }
+      .solap-nc-watermark {
+        position: absolute;
+        top: 18px;
+        right: 18px;
+        width: 170px;
+        height: 170px;
+        color: rgba(148, 197, 255, 0.055);
+        pointer-events: none;
+        user-select: none;
+      }
+      .solap-nc-body {
+        position: relative;
+        z-index: 1;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+      }
+      .solap-nc-eyebrow {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        width: fit-content;
+        padding: 5px 12px;
+        border-radius: 9999px;
+        font-size: 10px;
+        font-weight: 800;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        border: 1px solid;
+      }
+      .solap-nc-eyebrow-emerald {
+        background: rgba(16, 185, 129, 0.1);
+        border-color: rgba(52, 211, 153, 0.35);
+        color: #6ee7b7;
+      }
+      .solap-nc-eyebrow-amber {
+        background: rgba(251, 191, 36, 0.1);
+        border-color: rgba(251, 191, 36, 0.38);
+        color: #fcd34d;
+      }
+      .solap-nc-title {
+        margin: 0;
+        font-size: 24px;
+        line-height: 1.2;
+        font-weight: 800;
+        letter-spacing: -0.02em;
+        color: #ffffff;
+      }
+      @media (min-width: 640px) {
+        .solap-nc-title {
+          font-size: 26px;
+        }
+      }
+      .solap-nc-desc {
+        margin: 0;
+        font-size: 13px;
+        line-height: 1.62;
+        color: #cbd5e1;
+      }
+      .solap-nc-desc strong {
+        color: #ffffff;
+        font-weight: 800;
+      }
+      .solap-nc-chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        padding-top: 2px;
+      }
+      .solap-nc-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 6px 11px;
+        border-radius: 10px;
+        font-size: 10px;
+        font-weight: 800;
+        letter-spacing: 0.05em;
+        text-transform: uppercase;
+        border: 1px solid;
+        white-space: nowrap;
+      }
+      .solap-nc-chip-amber {
+        background: rgba(245, 158, 11, 0.1);
+        border-color: rgba(251, 191, 36, 0.35);
+        color: #fcd34d;
+      }
+      .solap-nc-chip-slate {
+        background: rgba(51, 65, 85, 0.42);
+        border-color: rgba(148, 163, 184, 0.28);
+        color: #e2e8f0;
+      }
+      .solap-nc-chip-emerald {
+        background: rgba(16, 185, 129, 0.11);
+        border-color: rgba(52, 211, 153, 0.32);
+        color: #6ee7b7;
+      }
+      .solap-nc-note {
+        display: flex;
+        align-items: flex-start;
+        gap: 10px;
+        padding: 12px 14px;
+        border-radius: 14px;
+        background: rgba(255, 255, 255, 0.04);
+        border: 1px solid rgba(148, 163, 184, 0.16);
+        font-size: 11px;
+        line-height: 1.5;
+        color: #cbd5e1;
+        margin-top: 2px;
+      }
+      .solap-nc-note strong {
+        color: #ffffff;
+        font-weight: 700;
+      }
+      .solap-nc-note-ico {
+        color: #94a3b8;
+        flex-shrink: 0;
+        margin-top: 1px;
+      }
+      .solap-nc-actions {
+        position: relative;
+        z-index: 1;
+        margin-top: auto;
+        padding-top: 8px;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 12px;
+      }
+      @media (min-width: 560px) {
+        .solap-nc-actions {
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+      }
+      .solap-nc-tile {
+        appearance: none;
+        border: 1px solid transparent;
+        border-radius: 18px;
+        padding: 15px 15px 14px;
+        min-height: 132px;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        text-align: left;
+        text-decoration: none;
+        cursor: pointer;
+        transition: transform 0.18s ease, box-shadow 0.18s ease, filter 0.18s ease, background-color 0.18s ease;
+      }
+      .solap-nc-tile:hover {
+        transform: translateY(-2px);
+      }
+      .solap-nc-tile-amber {
+        background: linear-gradient(145deg, #fcd34d 0%, #fbbf24 52%, #f59e0b 100%);
+        color: #0b1120;
+        box-shadow: 0 14px 28px -14px rgba(245, 158, 11, 0.72);
+      }
+      .solap-nc-tile-amber:hover {
+        filter: brightness(1.04);
+      }
+      .solap-nc-tile-glass {
+        background: rgba(255, 255, 255, 0.055);
+        border-color: rgba(148, 163, 184, 0.2);
+        color: #ffffff;
+      }
+      .solap-nc-tile-glass:hover {
+        background: rgba(255, 255, 255, 0.1);
+        border-color: rgba(148, 163, 184, 0.34);
+      }
+      .solap-nc-tile-emerald {
+        background: linear-gradient(145deg, #34d399 0%, #10b981 52%, #059669 100%);
+        color: #ffffff;
+        box-shadow: 0 14px 28px -14px rgba(16, 185, 129, 0.65);
+      }
+      .solap-nc-tile-emerald:hover {
+        filter: brightness(1.04);
+      }
+      .solap-nc-tile-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        width: 100%;
+      }
+      .solap-nc-icon-box {
+        width: 36px;
+        height: 36px;
+        border-radius: 11px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .solap-nc-tile-amber .solap-nc-icon-box {
+        background: rgba(15, 23, 42, 0.11);
+        color: #0b1120;
+      }
+      .solap-nc-icon-sky {
+        background: rgba(56, 189, 248, 0.15);
+        color: #7dd3fc;
+      }
+      .solap-nc-icon-gold {
+        background: rgba(251, 191, 36, 0.15);
+        color: #fcd34d;
+      }
+      .solap-nc-tile-emerald .solap-nc-icon-box {
+        background: rgba(255, 255, 255, 0.18);
+        color: #ffffff;
+      }
+      .solap-nc-arrow {
+        opacity: 0.72;
+        transition: transform 0.18s ease, opacity 0.18s ease;
+      }
+      .solap-nc-tile:hover .solap-nc-arrow {
+        transform: translateX(3px);
+        opacity: 1;
+      }
+      .solap-nc-tile-label {
+        font-size: 12px;
+        font-weight: 900;
+        line-height: 1.25;
+        letter-spacing: -0.01em;
+        text-transform: uppercase;
+        margin-top: 16px;
+      }
+      .solap-nc-tile-sub {
+        font-size: 10.5px;
+        font-weight: 600;
+        line-height: 1.3;
+        margin-top: 4px;
+      }
+      .solap-nc-tile-amber .solap-nc-tile-sub {
+        color: rgba(11, 17, 32, 0.76);
+      }
+      .solap-nc-tile-glass .solap-nc-tile-sub {
+        color: #cbd5e1;
+      }
+      .solap-nc-tile-emerald .solap-nc-tile-sub {
+        color: rgba(236, 253, 245, 0.92);
+      }
+    </style>
   </head>
   <body>
     <noscript>

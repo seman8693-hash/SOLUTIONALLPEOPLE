@@ -170,6 +170,38 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidBpjsRequest(data) {
+      return data.keys().hasAll(['id', 'status', 'nama', 'hp', 'layanan', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'status', 'nama', 'hp', 'layanan', 'estimasiSaldo', 'catatanAdmin', 'payload', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && data.status in ['pending', 'proses', 'selesai', 'batal']
+        && data.nama is string && data.nama.size() >= 1 && data.nama.size() <= 120
+        && data.hp is string && data.hp.size() >= 5 && data.hp.size() <= 40
+        && data.layanan is string && data.layanan.size() >= 1 && data.layanan.size() <= 140
+        && isOptString(data, 'estimasiSaldo', 80)
+        && isOptString(data, 'catatanAdmin', 400)
+        && (!('payload' in data) || data.payload is map)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBuilderRequest(data) {
+      return data.keys().hasAll(['id', 'status', 'nama', 'hp', 'jenisPekerjaan', 'lokasi', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'status', 'nama', 'hp', 'jenisPekerjaan', 'sistemKerja', 'lokasi', 'estimasiLuas', 'catatanAdmin', 'payload', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && data.status in ['pending', 'survei', 'proses', 'selesai', 'batal']
+        && data.nama is string && data.nama.size() >= 1 && data.nama.size() <= 120
+        && data.hp is string && data.hp.size() >= 5 && data.hp.size() <= 40
+        && data.jenisPekerjaan is string && data.jenisPekerjaan.size() >= 1 && data.jenisPekerjaan.size() <= 140
+        && isOptString(data, 'sistemKerja', 80)
+        && data.lokasi is string && data.lokasi.size() >= 1 && data.lokasi.size() <= 300
+        && isOptString(data, 'estimasiLuas', 80)
+        && isOptString(data, 'catatanAdmin', 400)
+        && (!('payload' in data) || data.payload is map)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     // ---- Admin Registry (no client writes) ----
     match /admins/{adminUid} {
       allow get: if isSignedIn() && isValidId(adminUid) && request.auth.uid == adminUid;
@@ -236,6 +268,58 @@ service cloud.firestore {
           ])
         );
       allow delete: if isValidId(bookingId) && isAdmin();
+    }
+
+    // ---- BPJS Claim Assistance Requests (Public CREATE pending only; Admin full access) ----
+    match /bpjs_requests/{requestId} {
+      allow get: if isValidId(requestId) && isAdmin();
+      allow list: if isAdmin() && request.query.limit <= 300;
+      allow create: if isValidId(requestId)
+        && isValidBpjsRequest(incoming())
+        && incoming().id == requestId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (incoming().status == 'pending' && (!('catatanAdmin' in incoming()) || incoming().catatanAdmin == ''))
+        );
+      allow update: if isValidBpjsRequest(incoming())
+        && isValidId(requestId)
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().id == existing().id
+        && (
+          isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly([
+            'status', 'nama', 'hp', 'layanan', 'estimasiSaldo', 'catatanAdmin', 'payload', 'updatedAt'
+          ])
+        );
+      allow delete: if isValidId(requestId) && isAdmin();
+    }
+
+    // ---- Construction & Handyman Requests (Public CREATE pending only; Admin full access) ----
+    match /builder_requests/{requestId} {
+      allow get: if isValidId(requestId) && isAdmin();
+      allow list: if isAdmin() && request.query.limit <= 300;
+      allow create: if isValidId(requestId)
+        && isValidBuilderRequest(incoming())
+        && incoming().id == requestId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (incoming().status == 'pending' && (!('catatanAdmin' in incoming()) || incoming().catatanAdmin == ''))
+        );
+      allow update: if isValidBuilderRequest(incoming())
+        && isValidId(requestId)
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().id == existing().id
+        && (
+          isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly([
+            'status', 'nama', 'hp', 'jenisPekerjaan', 'sistemKerja', 'lokasi', 'estimasiLuas', 'catatanAdmin', 'payload', 'updatedAt'
+          ])
+        );
+      allow delete: if isValidId(requestId) && isAdmin();
     }
 
     // ---- Internal Shipments (Admin ONLY) ----

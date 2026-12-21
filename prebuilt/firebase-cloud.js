@@ -257,6 +257,58 @@ function mapSaleDoc(item) {
   };
 }
 
+function normBpjsStatus(val) {
+  const st = String(val || "pending").toLowerCase();
+  if (st === "proses" || st === "selesai" || st === "batal") return st;
+  return "pending";
+}
+
+function mapBpjsDoc(item, isPublicCreate = false) {
+  const id = safeId(item?.id, "BPJ");
+  return {
+    id,
+    data: {
+      id,
+      status: isPublicCreate ? "pending" : normBpjsStatus(item?.status),
+      nama: trunc(item?.nama || "Pemohon", 120) || "Pemohon",
+      hp: trunc(item?.hp || "00000", 40) || "00000",
+      layanan: trunc(item?.layanan || "Klaim JHT", 140) || "Klaim JHT",
+      estimasiSaldo: trunc(item?.estimasiSaldo || "", 80),
+      catatanAdmin: isPublicCreate ? "" : trunc(item?.catatanAdmin || "", 400),
+      payload: item && typeof item === "object" ? item : {},
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    },
+  };
+}
+
+function normBuilderStatus(val) {
+  const st = String(val || "pending").toLowerCase();
+  if (st === "survei" || st === "proses" || st === "selesai" || st === "batal") return st;
+  return "pending";
+}
+
+function mapBuilderDoc(item, isPublicCreate = false) {
+  const id = safeId(item?.id, "BGN");
+  return {
+    id,
+    data: {
+      id,
+      status: isPublicCreate ? "pending" : normBuilderStatus(item?.status),
+      nama: trunc(item?.nama || "Pemesan", 120) || "Pemesan",
+      hp: trunc(item?.hp || "00000", 40) || "00000",
+      jenisPekerjaan: trunc(item?.jenisPekerjaan || "Renovasi / Tukang Bangunan", 140) || "Renovasi / Tukang Bangunan",
+      sistemKerja: trunc(item?.sistemKerja || "Borongan Tenaga", 80),
+      lokasi: trunc(item?.lokasi || "Indonesia", 300) || "Indonesia",
+      estimasiLuas: trunc(item?.estimasiLuas || "", 80),
+      catatanAdmin: isPublicCreate ? "" : trunc(item?.catatanAdmin || "", 400),
+      payload: item && typeof item === "object" ? item : {},
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    },
+  };
+}
+
 async function syncCollectionFull(colName, items, mapper) {
   if (!db || !Array.isArray(items)) return 0;
   let existingIds = [];
@@ -319,6 +371,12 @@ async function pushPatchToCloud(patch) {
   }
   if (Array.isArray(patch.bookings)) {
     counts.bookings = await syncCollectionFull("bookings", patch.bookings, (b) => mapBookingDoc(b, false));
+  }
+  if (Array.isArray(patch.bpjsRequests)) {
+    counts.bpjsRequests = await syncCollectionFull("bpjs_requests", patch.bpjsRequests, (r) => mapBpjsDoc(r, false));
+  }
+  if (Array.isArray(patch.builderRequests)) {
+    counts.builderRequests = await syncCollectionFull("builder_requests", patch.builderRequests, (r) => mapBuilderDoc(r, false));
   }
   if (Array.isArray(patch.shipments)) {
     counts.shipments = await syncCollectionFull("shipments", patch.shipments, mapShipmentDoc);
@@ -388,6 +446,28 @@ async function notifyBookingCreated(booking) {
     await setDoc(doc(db, "bookings", mapped.id), mapped.data);
   } catch (err) {
     console.error("Cloud booking sync skipped:", err);
+  }
+}
+
+async function notifyBpjsCreated(reqItem) {
+  if (!reqItem || !db) return;
+  try {
+    const isAdm = getState().isAdmin;
+    const mapped = mapBpjsDoc(reqItem, !isAdm);
+    await setDoc(doc(db, "bpjs_requests", mapped.id), mapped.data);
+  } catch (err) {
+    console.error("Cloud BPJS sync skipped:", err);
+  }
+}
+
+async function notifyBuilderCreated(reqItem) {
+  if (!reqItem || !db) return;
+  try {
+    const isAdm = getState().isAdmin;
+    const mapped = mapBuilderDoc(reqItem, !isAdm);
+    await setDoc(doc(db, "builder_requests", mapped.id), mapped.data);
+  } catch (err) {
+    console.error("Cloud Builder sync skipped:", err);
   }
 }
 
@@ -465,6 +545,8 @@ async function pullAllFromCloud() {
       return { id: d.id, vendorName: x.vendorName, asal: x.asal, tujuan: x.tujuan, kategoriRute: x.kategoriRute, hargaPerKg: x.hargaPerKg, minBerat: x.minBerat || 1, leadTime: x.leadTime || "-", layanan: x.layanan || "Reguler Cargo", catatan: x.catatan || "", updatedAt: new Date().toLocaleDateString("id-ID") };
     }],
     ["bookings", "bookings", (d) => d.data().payload || d.data()],
+    ["bpjs_requests", "bpjsRequests", (d) => d.data().payload || d.data()],
+    ["builder_requests", "builderRequests", (d) => d.data().payload || d.data()],
     ["shipments", "shipments", (d) => d.data().payload || d.data()],
     ["customers", "customers", (d) => d.data().payload || d.data()],
     ["sales", "sales", (d) => d.data().payload || d.data()],
@@ -541,6 +623,8 @@ function savePatchToLocalStorage(patch) {
     if (Array.isArray(patch.shippingRates)) localStorage.setItem("sap_shipping_rates_v2", JSON.stringify(patch.shippingRates));
     if (Array.isArray(patch.vendorRates)) localStorage.setItem("sap_vendor_rates_v2", JSON.stringify(patch.vendorRates));
     if (Array.isArray(patch.bookings)) localStorage.setItem("sap_bookings_v2", JSON.stringify(patch.bookings));
+    if (Array.isArray(patch.bpjsRequests)) localStorage.setItem("sap_bpjs_v2", JSON.stringify(patch.bpjsRequests));
+    if (Array.isArray(patch.builderRequests)) localStorage.setItem("sap_builder_v2", JSON.stringify(patch.builderRequests));
     if (Array.isArray(patch.shipments)) localStorage.setItem("sap_shipments_v2", JSON.stringify(patch.shipments));
     if (Array.isArray(patch.customers)) localStorage.setItem("sap_customers_v2", JSON.stringify(patch.customers));
     if (Array.isArray(patch.sales)) localStorage.setItem("sap_sales_v2", JSON.stringify(patch.sales));
@@ -564,6 +648,8 @@ function readLocalStorageStore() {
     shippingRates: safeRead("sap_shipping_rates_v2", []),
     vendorRates: safeRead("sap_vendor_rates_v2", []),
     bookings: safeRead("sap_bookings_v2", []),
+    bpjsRequests: safeRead("sap_bpjs_v2", []),
+    builderRequests: safeRead("sap_builder_v2", []),
     shipments: safeRead("sap_shipments_v2", []),
     customers: safeRead("sap_customers_v2", []),
     sales: safeRead("sap_sales_v2", []),
@@ -584,6 +670,8 @@ async function syncNow() {
     shippingRates: dbData.shippingRates || [],
     vendorRates: dbData.vendorRates || [],
     bookings: dbData.bookings || [],
+    bpjsRequests: dbData.bpjsRequests || [],
+    builderRequests: dbData.builderRequests || [],
     shipments: dbData.shipments || [],
     customers: dbData.customers || [],
     sales: dbData.sales || [],
@@ -673,6 +761,8 @@ window.__SOLAP_CLOUD = {
     }
   },
   notifyBookingCreated,
+  notifyBpjsCreated,
+  notifyBuilderCreated,
 };
 
 initFirebase();

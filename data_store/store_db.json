@@ -21,7 +21,9 @@
   },
   "kpiTarget": 100,
   "kriLimit": 5,
-  "updatedAt": "2026-12-20T12:13:17.242Z",
+  "updatedAt": "2026-12-21T10:42:48.768Z",
   "bookings": [],
-  "vendorRates": []
+  "vendorRates": [],
+  "bpjsRequests": [],
+  "builderRequests": []
 }

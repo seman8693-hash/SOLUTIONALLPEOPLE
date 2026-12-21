@@ -46,6 +46,10 @@ const INITIAL_VENDOR_RATES: any[] = [];
 
 const INITIAL_BOOKINGS: any[] = [];
 
+const INITIAL_BPJS_REQUESTS: any[] = [];
+
+const INITIAL_BUILDER_REQUESTS: any[] = [];
+
 function computeBookingWeights(beratKgRaw: any, pRaw: any, lRaw: any, tRaw: any, modaRaw: any, divisorRaw?: any) {
   const beratKg = Math.max(0, Number(beratKgRaw) || 0);
   const p = Math.max(0, Number(pRaw) || 0);
@@ -82,6 +86,8 @@ function getInitialDb() {
     shippingRates: INITIAL_SHIPPING_RATES,
     vendorRates: INITIAL_VENDOR_RATES,
     bookings: INITIAL_BOOKINGS,
+    bpjsRequests: INITIAL_BPJS_REQUESTS,
+    builderRequests: INITIAL_BUILDER_REQUESTS,
     auth: INITIAL_AUTH,
     company: INITIAL_COMPANY,
     kpiTarget: 100,
@@ -113,6 +119,14 @@ function readDb() {
       }
       if (!Array.isArray(parsed.bookings)) {
         parsed.bookings = INITIAL_BOOKINGS;
+        changed = true;
+      }
+      if (!Array.isArray(parsed.bpjsRequests)) {
+        parsed.bpjsRequests = INITIAL_BPJS_REQUESTS;
+        changed = true;
+      }
+      if (!Array.isArray(parsed.builderRequests)) {
+        parsed.builderRequests = INITIAL_BUILDER_REQUESTS;
         changed = true;
       }
       if (typeof parsed.kpiTarget !== "number") {
@@ -182,6 +196,14 @@ function sanitizeStorePatch(body: any) {
   if ("bookings" in body) {
     if (!Array.isArray(body.bookings)) return null;
     patch.bookings = body.bookings;
+  }
+  if ("bpjsRequests" in body) {
+    if (!Array.isArray(body.bpjsRequests)) return null;
+    patch.bpjsRequests = body.bpjsRequests;
+  }
+  if ("builderRequests" in body) {
+    if (!Array.isArray(body.builderRequests)) return null;
+    patch.builderRequests = body.builderRequests;
   }
   if ("chats" in body) {
     if (!body.chats || typeof body.chats !== "object" || Array.isArray(body.chats)) return null;
@@ -374,9 +396,139 @@ app.get("/api/bookings/track/:code", (req, res) => {
   });
 });
 
+app.post("/api/bpjs-requests", (req, res) => {
+  const body = req.body || {};
+  const nama = String(body.nama || "").trim().slice(0, 120);
+  const hp = String(body.hp || "").trim().slice(0, 40);
+  const layanan = String(body.layanan || "Klaim JHT").trim().slice(0, 140);
+  if (!nama || !hp) {
+    return res.status(400).json({ error: "Nama lengkap dan nomor WhatsApp/HP wajib diisi." });
+  }
+  const db = readDb();
+  const list = Array.isArray(db.bpjsRequests) ? db.bpjsRequests : [];
+  let code = String(body.id || "").trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "");
+  if (!code || list.some((r: any) => String(r.id || "").toUpperCase() === code)) {
+    code = `BPJ-${Math.floor(1000 + Math.random() * 9000)}`;
+  }
+  const nowStr = new Date().toLocaleString("id-ID");
+  const docs = Array.isArray(body.dokumenSiap)
+    ? body.dokumenSiap.map((d: any) => String(d || "").trim().slice(0, 40)).filter(Boolean).slice(0, 10)
+    : [];
+  const item = {
+    id: code,
+    status: "pending",
+    nama,
+    hp,
+    email: String(body.email || "").trim().slice(0, 120),
+    layanan,
+    estimasiSaldo: String(body.estimasiSaldo || "").trim().slice(0, 80),
+    dokumenSiap: docs,
+    catatan: String(body.catatan || "").trim().slice(0, 500),
+    catatanAdmin: "",
+    createdAt: nowStr,
+    updatedAt: nowStr,
+  };
+  db.bpjsRequests = [item, ...list];
+  db.updatedAt = new Date().toISOString();
+  writeDb(db);
+  res.json({ success: true, request: item });
+});
+
+app.get("/api/bpjs-requests/track/:code", (req, res) => {
+  res.setHeader("Cache-Control", "no-store");
+  const code = String(req.params.code || "").trim().toUpperCase();
+  if (!code) {
+    return res.status(400).json({ error: "Kode pengajuan BPJS wajib diisi." });
+  }
+  const db = readDb();
+  const list = Array.isArray(db.bpjsRequests) ? db.bpjsRequests : [];
+  const found = list.find((r: any) => String(r.id || "").toUpperCase() === code);
+  if (!found) {
+    return res.status(404).json({ error: `Kode pengajuan "${code}" tidak ditemukan.` });
+  }
+  res.json({
+    success: true,
+    request: {
+      id: found.id,
+      status: found.status || "pending",
+      layanan: found.layanan || "Klaim JHT",
+      estimasiSaldo: found.estimasiSaldo || "",
+      dokumenSiap: Array.isArray(found.dokumenSiap) ? found.dokumenSiap : [],
+      catatanAdmin: found.catatanAdmin || "",
+      createdAt: found.createdAt || "",
+      updatedAt: found.updatedAt || "",
+    },
+  });
+});
+
+app.post("/api/builder-requests", (req, res) => {
+  const body = req.body || {};
+  const nama = String(body.nama || "").trim().slice(0, 120);
+  const hp = String(body.hp || "").trim().slice(0, 40);
+  const jenisPekerjaan = String(body.jenisPekerjaan || "Renovasi / Tukang Bangunan").trim().slice(0, 140);
+  const lokasi = String(body.lokasi || "").trim().slice(0, 300);
+  if (!nama || !hp || !lokasi) {
+    return res.status(400).json({ error: "Nama lengkap, nomor WhatsApp/HP, dan lokasi proyek wajib diisi." });
+  }
+  const db = readDb();
+  const list = Array.isArray(db.builderRequests) ? db.builderRequests : [];
+  let code = String(body.id || "").trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "");
+  if (!code || list.some((r: any) => String(r.id || "").toUpperCase() === code)) {
+    code = `BGN-${Math.floor(1000 + Math.random() * 9000)}`;
+  }
+  const nowStr = new Date().toLocaleString("id-ID");
+  const item = {
+    id: code,
+    status: "pending",
+    nama,
+    hp,
+    jenisPekerjaan,
+    sistemKerja: String(body.sistemKerja || "Borongan Tenaga").trim().slice(0, 80),
+    lokasi,
+    estimasiLuas: String(body.estimasiLuas || "").trim().slice(0, 80),
+    targetMulai: String(body.targetMulai || "").trim().slice(0, 60),
+    catatan: String(body.catatan || "").trim().slice(0, 500),
+    catatanAdmin: "",
+    createdAt: nowStr,
+    updatedAt: nowStr,
+  };
+  db.builderRequests = [item, ...list];
+  db.updatedAt = new Date().toISOString();
+  writeDb(db);
+  res.json({ success: true, request: item });
+});
+
+app.get("/api/builder-requests/track/:code", (req, res) => {
+  res.setHeader("Cache-Control", "no-store");
+  const code = String(req.params.code || "").trim().toUpperCase();
+  if (!code) {
+    return res.status(400).json({ error: "Kode pesanan tukang bangunan wajib diisi." });
+  }
+  const db = readDb();
+  const list = Array.isArray(db.builderRequests) ? db.builderRequests : [];
+  const found = list.find((r: any) => String(r.id || "").toUpperCase() === code);
+  if (!found) {
+    return res.status(404).json({ error: `Kode pesanan "${code}" tidak ditemukan.` });
+  }
+  res.json({
+    success: true,
+    request: {
+      id: found.id,
+      status: found.status || "pending",
+      jenisPekerjaan: found.jenisPekerjaan || "Renovasi / Tukang Bangunan",
+      sistemKerja: found.sistemKerja || "",
+      estimasiLuas: found.estimasiLuas || "",
+      targetMulai: found.targetMulai || "",
+      catatanAdmin: found.catatanAdmin || "",
+      createdAt: found.createdAt || "",
+      updatedAt: found.updatedAt || "",
+    },
+  });
+});
+
 function createGeminiClient() {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
-  if (!apiKey) return null;
+  if (!apiKey || apiKey === "MY_GEMINI_API_KEY") return null;
   return new GoogleGenAI({
     apiKey,
     httpOptions: { headers: { "User-Agent": "aistudio-build" } },
@@ -401,16 +553,532 @@ async function runWithRetry<T>(fn: () => Promise<T>, maxRetries = 2): Promise<T>
   throw lastErr;
 }
 
+function readSchemaServices(): Array<{ name: string; description: string }> {
+  const candidates = [
+    path.join(process.cwd(), "prebuilt", "index.html"),
+    path.join(process.cwd(), "dist", "index.html"),
+  ];
+  for (const file of candidates) {
+    try {
+      if (!fs.existsSync(file)) continue;
+      const html = fs.readFileSync(file, "utf-8");
+      const match = html.match(/<script\s+type="application\/ld\+json">([\s\S]*?)<\/script>/i);
+      if (!match) continue;
+      const parsed = JSON.parse(match[1]);
+      const graph = Array.isArray(parsed?.["@graph"]) ? parsed["@graph"] : [];
+      const services: Array<{ name: string; description: string }> = [];
+      for (const node of graph) {
+        const items = node?.hasOfferCatalog?.itemListElement;
+        if (Array.isArray(items)) {
+          for (const it of items) {
+            const name = String(it?.itemOffered?.name || "").trim();
+            const desc = String(it?.itemOffered?.description || "").trim();
+            if (name) services.push({ name, description: desc });
+          }
+        }
+      }
+      if (services.length > 0) return services;
+    } catch {
+      // ignore parse errors
+    }
+  }
+  return [];
+}
+
+function readBlueprintModules(): Array<{ path: string; description: string }> {
+  try {
+    const bpPath = path.join(process.cwd(), "firebase-blueprint.json");
+    if (!fs.existsSync(bpPath)) return [];
+    const bp = JSON.parse(fs.readFileSync(bpPath, "utf-8"));
+    const fsMap = bp?.firestore || {};
+    return Object.entries(fsMap).map(([p, def]: [string, any]) => ({
+      path: p,
+      description: String(def?.description || "").trim(),
+    }));
+  } catch {
+    return [];
+  }
+}
+
+function buildDynamicAssistantKnowledge(activeMode: "admin" | "catalog") {
+  const db = readDb();
+  const services = readSchemaServices();
+  const modules = readBlueprintModules();
+  const company = db.company || INITIAL_COMPANY;
+
+  const liveCounts: Record<string, number> = {};
+  for (const [k, v] of Object.entries(db)) {
+    if (Array.isArray(v)) {
+      if (activeMode === "admin" || ["products", "shippingRates"].includes(k)) {
+        liveCounts[k] = v.length;
+      }
+    }
+  }
+
+  const baseInfo: Record<string, any> = {
+    perusahaan: {
+      nama: company.nama,
+      slogan: company.slogan,
+      alamat: company.alamat,
+      teleponWa: company.hp,
+      email: company.email,
+    },
+    layananResmiTerdeteksiOtomatis: services,
+    panduanLogistikResmi: {
+      rumusVolumetrik: "Panjang × Lebar × Tinggi (cm) ÷ divisor. Darat & Kapal Laut ÷ 4000; Udara ÷ 5000 (express) atau ÷ 6000 (reguler/airline).",
+      aturanLeadTime: {
+        darat: "Dihitung dari pickup (penjemputan barang)",
+        laut: "Dihitung dari keberangkatan kapal",
+        udara: "Dihitung dari keberangkatan pesawat",
+      },
+      bookingDanIssued: "Pengguna dapat membuat Booking Cargo online (kode BKG-xxxx) dan cek status/Issued (ISS-KRM-xxxx) di website.",
+      jasaBpjs: "Layanan pendampingan administrasi independen klaim BPJS Ketenagakerjaan (JHT < / > 10 juta, penggabungan KPJ, pengkinian data) dengan kode BPJ-xxxx. Tidak meminta PIN/OTP/password.",
+      jasaTukangBangunan: "Layanan bangun baru, renovasi rumah/ruko/gudang, pasang keramik, cat, plafon gypsum, baja ringan/kanopi, listrik & plumbing (harian/borongan) dengan kode BGN-xxxx.",
+      cloudSync: "Terintegrasi dengan Google Cloud Firestore dan peta lokasi kantor interaktif Google Maps.",
+    },
+    jumlahDataLive: liveCounts,
+  };
+
+  if (activeMode === "admin") {
+    baseInfo.modulCloudTerdeteksiOtomatis = modules;
+    baseInfo.ringkasanAdminLive = {
+      bookingPendingAtauConfirmed: (db.bookings || []).filter((b: any) => b?.status === "pending" || b?.status === "confirmed").length,
+      bpjsMenungguAtauProses: (db.bpjsRequests || []).filter((r: any) => r?.status === "pending" || r?.status === "proses").length,
+      tukangMenungguAtauSurvei: (db.builderRequests || []).filter((r: any) => r?.status === "pending" || r?.status === "survei" || r?.status === "proses").length,
+      tarifVendorExcel: Array.isArray(db.vendorRates) ? db.vendorRates.length : 0,
+      fiturAdminTerbaru: [
+        "Upload Excel/CSV multi-vendor langsung di Pengiriman Barang -> Tarif Ongkir (otomatis rekomendasi TERMURAH & TERCEPAT)",
+        "Kelola Booking & Issued cargo (BKG-xxxx -> ISS-KRM-xxxx)",
+        "Kelola Jasa Pendampingan Pencairan BPJS (BPJ-xxxx)",
+        "Kelola Jasa Tukang Bangunan & Renovasi (BGN-xxxx)",
+        "Sinkronisasi Google Cloud Firestore (auto-sync saat login Google Admin)",
+      ],
+    };
+  }
+
+  return baseInfo;
+}
+
+app.get("/api/ai/capabilities", (req, res) => {
+  res.setHeader("Cache-Control", "no-store");
+  const mode = req.query.mode === "admin" ? "admin" : "catalog";
+  res.json({
+    autoUpdated: true,
+    checkedAt: new Date().toISOString(),
+    knowledge: buildDynamicAssistantKnowledge(mode),
+  });
+});
+
+function formatRpLocal(val: any) {
+  const num = Math.round(Number(val) || 0);
+  return `Rp ${num.toLocaleString("id-ID")}`;
+}
+
+function parseLeadDaysLocal(str: any) {
+  const s = String(str || "");
+  const nums = s.match(/\d+/g);
+  if (!nums || nums.length === 0) return 999;
+  return Number(nums[0]) || 999;
+}
+
+function answerLocallyFromAppData(
+  questionRaw: string,
+  activeMode: "admin" | "catalog",
+  dynamicKnowledge: Record<string, any>,
+  systemContext: any
+): string {
+  const db = readDb();
+  const qRaw = String(questionRaw || "").trim();
+  const q = qRaw.toLowerCase();
+  const ctx = systemContext && typeof systemContext === "object" ? systemContext : {};
+  const company = db.company || INITIAL_COMPANY;
+  const addr = company.alamat || "Palanyar, Kec. Cipeucang, Kabupaten Pandeglang, Banten 14722";
+  const hp = company.hp || "0856-9431-0979";
+  const email = company.email || "procurement@solutionallpeople.co.id";
+  const bank = company.bank || "BCA 8830192831 a/n CV. Solution All People";
+
+  const products: any[] = Array.isArray(ctx.produk) && ctx.produk.length > 0
+    ? ctx.produk
+    : Array.isArray(ctx.products) && ctx.products.length > 0
+    ? ctx.products
+    : Array.isArray(db.products)
+    ? db.products
+    : [];
+
+  const rates: any[] = Array.isArray(ctx.tarifOngkir) && ctx.tarifOngkir.length > 0
+    ? ctx.tarifOngkir
+    : Array.isArray(db.shippingRates)
+    ? db.shippingRates
+    : [];
+
+  const vendorRates: any[] = Array.isArray(db.vendorRates) ? db.vendorRates : [];
+  const bookings: any[] = Array.isArray(db.bookings) ? db.bookings : [];
+  const shipments: any[] = Array.isArray(db.shipments) ? db.shipments : [];
+  const bpjsList: any[] = Array.isArray(db.bpjsRequests) ? db.bpjsRequests : [];
+  const builderList: any[] = Array.isArray(db.builderRequests) ? db.builderRequests : [];
+  const sales: any[] = Array.isArray(db.sales) ? db.sales : [];
+  const customers: any[] = Array.isArray(db.customers) ? db.customers : [];
+  const kriLimit = Number(ctx?.ringkasanBisnis?.batasMinimumKRI ?? db.kriLimit ?? 5) || 5;
+
+  // 1. Cek kode spesifik (BKG-, ISS-, BPJ-, BGN-, INV-)
+  const codeMatch = qRaw.toUpperCase().match(/\b(?:BKG|ISS|BPJ|BGN|INV)-[A-Z0-9-]+\b/);
+  if (codeMatch) {
+    const code = codeMatch[0];
+    if (code.startsWith("BKG-") || code.startsWith("ISS-")) {
+      const found = bookings.find(
+        (b: any) =>
+          String(b?.id || "").toUpperCase() === code ||
+          String(b?.noIssued || "").toUpperCase() === code
+      );
+      if (found) {
+        return [
+          `📦 **Data Booking/Issued: ${found.id}**`,
+          `• Status: **${String(found.status || "pending").toUpperCase()}**${found.noIssued ? ` (No. Issued: **${found.noIssued}**)` : ""}`,
+          `• Jalur/Moda: **${String(found.moda || "darat").toUpperCase()}** | Rute: ${found.asal || "Tangerang Raya"} → ${found.tujuan || "-"}`,
+          `• Berat Chargeable: **${found.beratChargeable || found.beratKg || 0} kg** (${found.koli || 1} koli)`,
+          `• Lead Time: ${found.leadTime || "-"} (${getLeadTimeBasis(found.moda)})`,
+          activeMode === "admin" ? `• Pengirim: ${found.pengirim || "-"} (${found.hp || "-"})` : "",
+          activeMode === "admin" && Number(found.totalTagihan) > 0 ? `• Total Tagihan: **${formatRpLocal(found.totalTagihan)}**` : "",
+        ].filter(Boolean).join("\n");
+      }
+      const shp = shipments.find((s: any) => String(s?.resi || s?.id || "").toUpperCase() === code);
+      if (shp) {
+        return [
+          `🚚 **Data Pengiriman: ${shp.resi || shp.id}**`,
+          `• Status: **${String(shp.status || "-").toUpperCase()}**`,
+          `• Rute: ${shp.asal || "Tangerang Raya"} → ${shp.tujuan || "-"}`,
+          `• Layanan/Kurir: ${shp.kurir || shp.layanan || "SOLAP Cargo"}`,
+        ].join("\n");
+      }
+      return `Kode **${code}** belum ditemukan di data aplikasi saat ini. Pastikan penulisan kode sudah benar atau cek di menu **Cek Booking / Issued**.`;
+    }
+    if (code.startsWith("BPJ-")) {
+      const found = bpjsList.find((r: any) => String(r?.id || "").toUpperCase() === code);
+      if (found) {
+        return [
+          `🛡️ **Status Pengajuan BPJS: ${found.id}**`,
+          `• Layanan: **${found.layanan || "Klaim JHT"}**`,
+          `• Status: **${String(found.status || "pending").toUpperCase()}**`,
+          activeMode === "admin" ? `• Pemohon: ${found.nama || "-"} (${found.hp || "-"})` : "",
+          activeMode === "admin" && Number(found.biayaJasa) > 0 ? `• Biaya Jasa: **${formatRpLocal(found.biayaJasa)}**${found.invoiceId ? ` (${found.invoiceId})` : ""}` : "",
+          found.catatanAdmin ? `• Catatan Admin: ${found.catatanAdmin}` : "",
+          ``,
+          `_Catatan: Layanan pendampingan administrasi independen CV. Solution All People (bukan situs resmi BPJS). Jangan bagikan PIN, OTP, atau password._`,
+        ].filter((x) => x !== undefined && x !== "").join("\n");
+      }
+      return `Kode pengajuan BPJS **${code}** belum ditemukan di data aplikasi.`;
+    }
+    if (code.startsWith("BGN-")) {
+      const found = builderList.find((r: any) => String(r?.id || "").toUpperCase() === code);
+      if (found) {
+        return [
+          `🏗️ **Status Pesanan Tukang Bangunan: ${found.id}**`,
+          `• Pekerjaan: **${found.jenisPekerjaan || "Renovasi"}** (${found.sistemKerja || "-"})`,
+          `• Status: **${String(found.status || "pending").toUpperCase()}**`,
+          activeMode === "admin" ? `• Pemesan: ${found.nama || "-"} (${found.hp || "-"}) | Lokasi: ${found.lokasi || "-"}` : "",
+          activeMode === "admin" && Number(found.biayaJasa) > 0 ? `• Biaya / RAB: **${formatRpLocal(found.biayaJasa)}**${found.invoiceId ? ` (${found.invoiceId})` : ""}` : "",
+          found.catatanAdmin ? `• Catatan Admin: ${found.catatanAdmin}` : "",
+        ].filter(Boolean).join("\n");
+      }
+      return `Kode pesanan tukang **${code}** belum ditemukan di data aplikasi.`;
+    }
+    if (code.startsWith("INV-")) {
+      if (activeMode !== "admin") {
+        return `Detail invoice **${code}** bersifat internal. Silakan hubungi tim SOLAP di WhatsApp **${hp}** dengan menyertakan nomor invoice Anda.`;
+      }
+      const found = sales.find((x: any) => String(x?.id || "").toUpperCase() === code);
+      if (found) {
+        return [
+          `🧾 **Invoice ${found.id}**`,
+          `• Item: ${found.nama || "-"}`,
+          `• Pembeli/Klien: ${found.pembeli || "-"}`,
+          `• Jenis: **${found.jenisInvoice || "pembelian"}** | Status: **${String(found.status || "pending").toUpperCase()}**`,
+          `• Total Tagihan: **${formatRpLocal(found.totalTagihan || found.hargaJual)}**`,
+        ].join("\n");
+      }
+      return `Invoice **${code}** belum ditemukan di menu **Invoice** aplikasi.`;
+    }
+  }
+
+  // 2. Kalkulator Volumetrik langsung (jika user mengetik dimensi P x L x T)
+  const dimMatch = q.match(/(\d+(?:[.,]\d+)?)\s*[x×*]\s*(\d+(?:[.,]\d+)?)\s*[x×*]\s*(\d+(?:[.,]\d+)?)/);
+  if (dimMatch) {
+    const p = parseFloat(dimMatch[1].replace(",", ".")) || 0;
+    const l = parseFloat(dimMatch[2].replace(",", ".")) || 0;
+    const t = parseFloat(dimMatch[3].replace(",", ".")) || 0;
+    const vol = p * l * t;
+    const m3 = (vol / 1000000).toFixed(4);
+    const w4000 = Math.round((vol / 4000) * 100) / 100;
+    const w5000 = Math.round((vol / 5000) * 100) / 100;
+    const w6000 = Math.round((vol / 6000) * 100) / 100;
+    return [
+      `📐 **Hasil Hitung Volumetrik (${p} × ${l} × ${t} cm)**`,
+      `• Volume kubikasi: **${m3} m³**`,
+      `• Darat & Kapal Laut (÷4000): **${w4000} kg** _(lead time dari pickup / keberangkatan kapal)_`,
+      `• Udara Express (÷5000): **${w5000} kg** _(lead time dari keberangkatan pesawat)_`,
+      `• Udara Reguler (÷6000): **${w6000} kg** _(lead time dari keberangkatan pesawat)_`,
+      `• Berat tagihan (chargeable) adalah yang **terbesar** antara berat aktual vs berat volumetrik.`,
+    ].join("\n");
+  }
+
+  // 3. Rumus Volumetrik
+  if (/volum|kubikas|divisor|4000|5000|6000|dimensi/.test(q)) {
+    return [
+      `📐 **Rumus Berat Volumetrik SOLAP**`,
+      `Rumus: **Panjang × Lebar × Tinggi (cm) ÷ divisor**`,
+      `• **Cargo Darat & Laut (Kapal):** ÷ **4000**`,
+      `• **Cargo Udara Express:** ÷ **5000**`,
+      `• **Cargo Udara Reguler / Airline:** ÷ **6000**`,
+      `• Berat yang ditagihkan adalah **nilai terbesar** antara berat aktual dan berat volumetrik.`,
+      `• _Tips: Ketik langsung ukuran misalnya \`100x80x60\` untuk saya hitung otomatis._`,
+    ].join("\n");
+  }
+
+  // 4. Aturan Lead Time
+  if (/lead\s*time|estimasi|berapa\s*lama|sampai|durasi/.test(q)) {
+    return [
+      `⏱️ **Aturan Perhitungan Lead Time SOLAP**`,
+      `• **Cargo Darat:** Dihitung sejak **pickup** (penjemputan barang).`,
+      `• **Cargo Kapal Laut:** Dihitung sejak **keberangkatan kapal**.`,
+      `• **Cargo Udara:** Dihitung sejak **keberangkatan pesawat**.`,
+      rates.length > 0
+        ? `• Saat ini terdapat **${rates.length} rute tarif ongkir** aktif di aplikasi.`
+        : `• Untuk cek estimasi rute spesifik, silakan hubungi WhatsApp **${hp}**.`,
+    ].join("\n");
+  }
+
+  // 5. Alamat, Kontak, WhatsApp, Google Maps
+  if (/alamat|kantor|lokasi|maps|peta|whatsapp|\bwa\b|telp|telepon|\bhp\b|email|kontak|hubungi|nomor/.test(q)) {
+    return [
+      `📍 **Kontak & Lokasi Resmi ${company.nama || "CV. Solution All People (SOLAP)"}**`,
+      `• Alamat: **${addr}**`,
+      `• Telepon / WhatsApp: **${hp}**`,
+      `• Email: **${email}**`,
+      `• Peta Google Maps interaktif tersedia langsung di halaman utama website.`,
+      `• Wilayah operasional cargo: **Tangerang Raya** ke seluruh Indonesia.`,
+    ].join("\n");
+  }
+
+  // 6. Jasa BPJS
+  if (/bpjs|jht|kpj|pencairan|klaim|pengkinian|resign|phk/.test(q)) {
+    const lines = [
+      `🛡️ **Jasa Pendampingan Pencairan BPJS Ketenagakerjaan**`,
+      `• Layanan meliputi: **Klaim JHT (saldo < 10 juta & > 10 juta)**, **resign/PHK**, **penggabungan kartu KPJ**, dan **pengkinian data**.`,
+      `• Cara daftar: Klik tombol **AJUKAN PENDAMPINGAN** pada kartu Layanan Tambahan Non-Katalog untuk mendapatkan kode **BPJ-xxxx**.`,
+      `• Lacak berkas: Klik **CEK STATUS PENGAJUAN** atau ketik kode \`BPJ-xxxx\` di chat ini.`,
+      `• Konsultasi cepat via WhatsApp: **${hp}**.`,
+    ];
+    if (activeMode === "admin") {
+      const pending = bpjsList.filter((r: any) => r?.status === "pending").length;
+      const proses = bpjsList.filter((r: any) => r?.status === "proses").length;
+      const selesai = bpjsList.filter((r: any) => r?.status === "selesai").length;
+      const bpjsInv = sales.filter((x: any) => x?.jenisInvoice === "bpjs" || /^INV-BPJ-/.test(String(x?.id || ""))).length;
+      lines.push(
+        `• **Data Admin Live:** Total **${bpjsList.length}** pengajuan (Menunggu: ${pending}, Proses: ${proses}, Selesai: ${selesai}) | Invoice BPJS: **${bpjsInv}** (otomatis \`INV-BPJ-xxxx\`).`
+      );
+    }
+    lines.push(`• _Catatan keamanan: Layanan independen oleh CV. Solution All People (bukan situs resmi BPJS). Jangan pernah membagikan PIN, OTP, atau password akun Anda._`);
+    return lines.join("\n");
+  }
+
+  // 7. Jasa Tukang Bangunan
+  if (/tukang|bangunan|renovasi|keramik|granit|plafon|gypsum|baja ringan|kanopi|\bcat\b|plumbing|listrik|borongan|harian|survei|rab/.test(q)) {
+    const lines = [
+      `🏗️ **Jasa Tukang Bangunan & Renovasi SOLAP**`,
+      `• Layanan: **Bangun baru**, **renovasi rumah/ruko/gudang**, **pasang keramik & granit**, **pengecatan**, **plafon gypsum**, **baja ringan/kanopi**, **listrik & plumbing**.`,
+      `• Sistem kerja fleksibel: **Harian** atau **Borongan**.`,
+      `• Cara pesan: Klik **PESAN JASA TUKANG** pada kartu Layanan Tambahan Non-Katalog untuk mendapatkan kode **BGN-xxxx**.`,
+      `• Lacak jadwal: Klik **CEK STATUS PESANAN** atau ketik kode \`BGN-xxxx\` di chat ini.`,
+    ];
+    if (activeMode === "admin") {
+      const pending = builderList.filter((r: any) => r?.status === "pending").length;
+      const survei = builderList.filter((r: any) => r?.status === "survei").length;
+      const proses = builderList.filter((r: any) => r?.status === "proses").length;
+      const selesai = builderList.filter((r: any) => r?.status === "selesai").length;
+      const bgnInv = sales.filter((x: any) => x?.jenisInvoice === "tukang" || /^INV-BGN-/.test(String(x?.id || ""))).length;
+      lines.push(
+        `• **Data Admin Live:** Total **${builderList.length}** pesanan (Menunggu: ${pending}, Survei: ${survei}, Proses: ${proses}, Selesai: ${selesai}) | Invoice Tukang: **${bgnInv}** (otomatis \`INV-BGN-xxxx\`).`
+      );
+    }
+    return lines.join("\n");
+  }
+
+  // 8. Invoice & Keuangan (admin detail; catalog safe)
+  if (/invoice|tagihan|omzet|profit|untung|penjualan|keuangan|lunas|rekening|bank|bayar/.test(q)) {
+    if (activeMode !== "admin") {
+      return [
+        `💳 **Informasi Pembayaran Resmi SOLAP**`,
+        `• Rekening resmi: **${bank}**`,
+        `• Setelah memesan produk, booking cargo, jasa BPJS, atau jasa tukang bangunan, tim admin akan mengonfirmasi tagihan/invoice resmi melalui WhatsApp **${hp}**.`,
+      ].join("\n");
+    }
+    const totalOmzet = sales.reduce((a: number, s: any) => a + (Number(s?.totalTagihan || s?.hargaJual) || 0), 0);
+    const totalProfit = sales.reduce((a: number, s: any) => a + (Number(s?.untung) || 0), 0);
+    const invLunas = sales.filter((s: any) => s?.status === "lunas").length;
+    const invPending = sales.filter((s: any) => s?.status === "pending").length;
+    const invProduk = sales.filter((s: any) => !s?.jenisInvoice || s?.jenisInvoice === "pembelian").length;
+    const invKrm = sales.filter((s: any) => s?.jenisInvoice === "pengiriman" || /^INV-KRM-/.test(String(s?.id || ""))).length;
+    const invBpjs = sales.filter((s: any) => s?.jenisInvoice === "bpjs" || /^INV-BPJ-/.test(String(s?.id || ""))).length;
+    const invBgn = sales.filter((s: any) => s?.jenisInvoice === "tukang" || /^INV-BGN-/.test(String(s?.id || ""))).length;
+    return [
+      `🧾 **Ringkasan Invoice & Keuangan Live (Admin)**`,
+      `• Total Invoice: **${sales.length}** (Lunas: **${invLunas}**, Pending: **${invPending}**)`,
+      `• Rincian per Tab: Pembelian **${invProduk}** | Pengiriman **${invKrm}** | BPJS **${invBpjs}** | Tukang **${invBgn}**`,
+      `• Total Omzet: **${formatRpLocal(totalOmzet)}** | Estimasi Profit: **${formatRpLocal(totalProfit)}**`,
+      `• _Setiap pengajuan BPJS (\`BPJ-xxxx\`) & Tukang (\`BGN-xxxx\`) otomatis membuat invoice terkait (\`INV-BPJ-xxxx\` / \`INV-BGN-xxxx\`). Atur nominal lewat kolom **Biaya / RAB (Rp)** → **Set Rp**._`,
+    ].join("\n");
+  }
+
+  // 9. Booking & Issued
+  if (/booking|issued|awb|surat muat|lacak|resi|pengiriman aktif/.test(q)) {
+    const lines = [
+      `📝 **Booking Cargo Online & Cek Issued**`,
+      `• Ajukan booking lewat tombol **Booking Cargo Online** di website untuk mendapat kode **BKG-xxxx**.`,
+      `• Setelah dikonfirmasi transporter, nomor issued terbit sebagai **ISS-KRM-xxxx**.`,
+      `• Ketik kode \`BKG-xxxx\` atau \`ISS-KRM-xxxx\` di sini untuk cek status langsung.`,
+    ];
+    if (activeMode === "admin") {
+      const bPend = bookings.filter((b: any) => b?.status === "pending").length;
+      const bConf = bookings.filter((b: any) => b?.status === "confirmed").length;
+      const bIss = bookings.filter((b: any) => b?.status === "issued").length;
+      lines.push(`• **Data Admin Live:** Booking Total **${bookings.length}** (Pending: ${bPend}, Confirmed: ${bConf}, Issued: ${bIss}) | Pengiriman Aktif: **${shipments.length}**.`);
+    }
+    return lines.join("\n");
+  }
+
+  // 10. Tarif Ongkir, Vendor, Termurah, Tercepat
+  const matchedRates = rates.filter((r: any) => {
+    const dest = String(r?.tujuan || "").toLowerCase();
+    const orig = String(r?.asal || "").toLowerCase();
+    const mod = String(r?.jalur || r?.moda || "").toLowerCase();
+    const kur = String(r?.kurir || "").toLowerCase();
+    return (dest && q.includes(dest)) || (orig && orig !== "tangerang raya" && q.includes(orig)) || (kur && kur.length > 3 && q.includes(kur)) || (mod && q.includes(mod) && /ongkir|tarif|harga|biaya/.test(q));
+  });
+  if (/ongkir|tarif|vendor|termurah|tercepat|cargo|kirim|ekspedisi|darat|udara|laut|kapal|trucking|charter/.test(q) || matchedRates.length > 0) {
+    const pool = matchedRates.length > 0 ? matchedRates : rates;
+    if (pool.length === 0) {
+      return [
+        `🚚 **Informasi Tarif Ongkir SOLAP**`,
+        `• Saat ini belum ada data tarif ongkir yang tersimpan di tabel aplikasi.`,
+        `• Untuk penawaran tarif Cargo Darat, Udara, atau Laut dari **Tangerang Raya**, silakan hubungi WhatsApp **${hp}** atau gunakan formulir **Booking Cargo Online**.`,
+      ].join("\n");
+    }
+    const lines = [
+      `🚚 **Data Tarif Ongkir Live (${pool.length} rute${matchedRates.length > 0 ? " cocok" : ""})**`,
+    ];
+    for (const r of pool.slice(0, 6)) {
+      const jalur = String(r?.jalur || r?.moda || "darat").toUpperCase();
+      const harga = Number(r?.hargaPerKg || 0);
+      const min = r?.minBeratKg ?? r?.minBerat ?? "-";
+      const vendorTag = activeMode === "admin" && r?.vendorName ? ` [Vendor: ${r.vendorName}]` : "";
+      lines.push(`• ${r.asal || "Tangerang Raya"} → **${r.tujuan || "-"}** (${jalur}): **${harga > 0 ? formatRpLocal(harga) + "/kg" : "Hubungi Admin"}**, Min ${min} kg, LT ${r.leadTime || "-"}${vendorTag}`);
+    }
+    if (activeMode === "admin" && vendorRates.length > 0) {
+      const withPrice = vendorRates.filter((v: any) => Number(v?.hargaPerKg) > 0);
+      const cheapest = withPrice.length ? withPrice.reduce((a: any, b: any) => (Number(a.hargaPerKg) <= Number(b.hargaPerKg) ? a : b)) : null;
+      const fastest = vendorRates.reduce((a: any, b: any) => (parseLeadDaysLocal(a.leadTime) <= parseLeadDaysLocal(b.leadTime) ? a : b));
+      if (cheapest) lines.push(`• **Rekomendasi Termurah:** ${cheapest.vendorName || cheapest.kurir || "-"} (${cheapest.asal || "-"} → ${cheapest.tujuan || "-"}) **${formatRpLocal(cheapest.hargaPerKg)}/kg**`);
+      if (fastest) lines.push(`• **Rekomendasi Tercepat:** ${fastest.vendorName || fastest.kurir || "-"} (${fastest.asal || "-"} → ${fastest.tujuan || "-"}) **${fastest.leadTime || "-"}**`);
+    }
+    return lines.join("\n");
+  }
+
+  // 11. Produk, Katalog, Stok, KRI
+  const matchedProducts = products.filter((p: any) => {
+    const nm = String(p?.nama || "").toLowerCase();
+    const kt = String(p?.kategori || "").toLowerCase();
+    return (nm && nm.length >= 3 && (q.includes(nm) || nm.split(/\s+/).some((w: string) => w.length >= 4 && q.includes(w)))) || (kt && kt.length >= 3 && q.includes(kt));
+  });
+  if (/produk|katalog|stok|\bkri\b|habis|menipis|apar|helm|sepatu|palet|\bk3\b|beli|harga/.test(q) || matchedProducts.length > 0) {
+    if (activeMode === "admin" && /menipis|habis|\bkri\b/.test(q)) {
+      const low = products.filter((p: any) => Number(p?.stok ?? 0) <= kriLimit);
+      if (low.length === 0) {
+        return `✅ **Status Stok Aman (KRI)**\nTidak ada produk dengan stok ≤ **${kriLimit}** saat ini (total **${products.length}** produk).`;
+      }
+      return [
+        `⚠️ **Peringatan Stok Menipis (≤ ${kriLimit} unit): ${low.length} produk**`,
+        ...low.slice(0, 10).map((p: any) => `• **${p.nama || "-"}** — Sisa stok: **${p.stok ?? 0}** unit (Harga jual: ${formatRpLocal(p.hargaJual ?? p.harga)})`),
+      ].join("\n");
+    }
+    const pool = matchedProducts.length > 0 ? matchedProducts : products;
+    if (pool.length === 0) {
+      return `Saat ini katalog produk di aplikasi belum memiliki item yang tersimpan. Silakan tambahkan produk lewat menu **Produk** (Admin) atau hubungi WhatsApp **${hp}** untuk penawaran pengadaan K3/APAR.`;
+    }
+    const lines = [
+      `🛒 **Daftar Produk Katalog Live (${pool.length} item${matchedProducts.length > 0 ? " cocok" : ""})**`,
+    ];
+    for (const p of pool.slice(0, 8)) {
+      const harga = p.hargaJual ?? p.harga ?? 0;
+      const stokInfo = `Stok: ${p.stok ?? 0}`;
+      const modalInfo = activeMode === "admin" && p.hargaModal !== undefined ? ` | Modal: ${formatRpLocal(p.hargaModal)}` : "";
+      lines.push(`• **${p.nama || "-"}** (${p.kategori || "Umum"}) — **${formatRpLocal(harga)}** | ${stokInfo}${modalInfo}`);
+    }
+    return lines.join("\n");
+  }
+
+  // 12. Ringkasan / Statistik / Fitur / Layanan Website
+  const ctxSummary = ctx?.ringkasanBisnis || {};
+  if (/ringkas|statistik|dashboard|jumlah|total|status|fitur|layanan|apa saja|bisa apa|cloud|firestore|excel|csv|halo|hai|hi|selamat|bantu|menu/.test(q) || q.length < 4) {
+    if (activeMode === "admin") {
+      const totProduk = ctxSummary.totalProduk ?? products.length;
+      const totInv = ctxSummary.totalTransaksiInvoice ?? sales.length;
+      const totCust = ctxSummary.totalPelanggan ?? customers.length;
+      const totShip = ctxSummary.totalPengirimanAktif ?? shipments.length;
+      const totRates = ctxSummary.totalTarifOngkir ?? rates.length;
+      const totVendor = ctxSummary.totalTarifVendorExcel ?? vendorRates.length;
+      const totBkg = bookings.length;
+      const totBpjs = bpjsList.length;
+      const totBgn = builderList.length;
+      return [
+        `📊 **Asisten Lokal SOLAP — Ringkasan Data Live (Admin)**`,
+        `• Produk Katalog: **${totProduk}** | Pelanggan: **${totCust}** | Invoice: **${totInv}**`,
+        `• Tarif Ongkir: **${totRates}** | Tarif Vendor Excel: **${totVendor}** | Pengiriman Aktif: **${totShip}**`,
+        `• Booking & Issued: **${totBkg}** | Jasa BPJS: **${totBpjs}** | Tukang Bangunan: **${totBgn}**`,
+        ``,
+        `**Contoh pertanyaan yang bisa saya jawab langsung dari data aplikasi:**`,
+        `• \`cek stok menipis\` / \`daftar produk\``,
+        `• \`ringkasan invoice\` / \`status bpjs\` / \`status tukang bangunan\``,
+        `• \`tarif ongkir\` / \`vendor termurah\` / \`100x80x60\``,
+        `• Ketik kode langsung: \`BKG-xxxx\`, \`BPJ-xxxx\`, \`BGN-xxxx\`, atau \`INV-xxxx\``,
+      ].join("\n");
+    }
+    const svcs = Array.isArray(dynamicKnowledge?.layananResmiTerdeteksiOtomatis)
+      ? dynamicKnowledge.layananResmiTerdeteksiOtomatis
+      : [];
+    const svcLines = svcs.length > 0
+      ? svcs.slice(0, 6).map((s: any) => `• **${s.name}**`)
+      : [
+          `• **Cargo Darat, Trucking & Charter** (÷4000, dari pickup)`,
+          `• **Cargo Udara** (÷5000 / ÷6000, dari keberangkatan pesawat)`,
+          `• **Cargo Laut / Kapal** (÷4000, dari keberangkatan kapal)`,
+          `• **Booking Cargo Online & Cek Issued**`,
+          `• **Katalog Pengadaan K3 & APAR**`,
+          `• **Jasa Pendampingan BPJS & Tukang Bangunan**`,
+        ];
+    return [
+      `👋 **Halo! Saya Asisten Lokal SOLAP (${company.nama || "CV. Solution All People"})**`,
+      `Saya menjawab langsung berdasarkan data real-time yang ada di aplikasi ini:`,
+      ...svcLines,
+      ``,
+      `**Coba tanyakan:**`,
+      `• \`rumus volumetrik\` atau ketik ukuran \`100x80x60\``,
+      `• \`tarif ongkir\` / \`daftar produk\` / \`alamat & whatsapp\``,
+      `• \`jasa bpjs\` / \`jasa tukang bangunan\` / \`cara booking\``,
+      `• Atau ketik kode lacak seperti \`BKG-xxxx\`, \`BPJ-xxxx\`, \`BGN-xxxx\``,
+    ].join("\n");
+  }
+
+  // Fallback lokal yang jujur & membantu
+  return [
+    `ℹ️ Saya berjalan dalam **mode lokal** (membaca langsung data di aplikasi SOLAP). Pertanyaan "${qRaw}" belum cocok dengan kata kunci spesifik di data saat ini.`,
+    activeMode === "admin"
+      ? `Silakan coba: **ringkasan**, **stok menipis**, **invoice**, **tarif ongkir**, **jasa bpjs**, **tukang bangunan**, **rumus volumetrik**, **alamat**, atau ketik kode \`BKG-\` / \`BPJ-\` / \`BGN-\` / \`INV-\`.`
+      : `Silakan coba: **layanan**, **daftar produk**, **tarif ongkir**, **jasa bpjs**, **tukang bangunan**, **rumus volumetrik** (mis. \`100x80x60\`), **alamat & wa**, atau ketik kode \`BKG-\` / \`BPJ-\` / \`BGN-\`.`,
+  ].join("\n");
+}
+
 app.post("/api/ai/assistant", async (req, res) => {
   try {
-    const ai = createGeminiClient();
-    if (!ai) {
-      return res.status(503).json({
-        error:
-          "Kunci API Gemini belum dikonfigurasi di server. Silakan periksa GEMINI_API_KEY di panel Settings > Secrets.",
-      });
-    }
-
     const { messages, mode, systemContext } = req.body || {};
     if (!Array.isArray(messages) || messages.length === 0) {
       return res.status(400).json({ error: "Pesan pertanyaan tidak boleh kosong." });
@@ -419,7 +1087,7 @@ app.post("/api/ai/assistant", async (req, res) => {
     const trimmedHistory = messages
       .slice(-10)
       .map((m: any) => ({
-        role: m?.role === "assistant" ? "Asisten AI SOLAP" : "Pengguna",
+        role: m?.role === "assistant" ? "assistant" : "user",
         text: String(m?.text || "").trim().slice(0, 2000),
       }))
       .filter((m: any) => m.text.length > 0);
@@ -429,72 +1097,24 @@ app.post("/api/ai/assistant", async (req, res) => {
     }
 
     const latestMessage = trimmedHistory[trimmedHistory.length - 1];
-    const priorHistory = trimmedHistory.slice(0, -1);
-
-    const activeMode = mode === "admin" ? "admin" : "catalog";
-    const serializedContext = JSON.stringify(systemContext || {}, null, 2).slice(0, 24000);
-
-    const systemInstruction = `Kamu adalah Asisten AI resmi di dalam sistem **Solution All People (SOLAP)** — perusahaan trading, pengadaan perlengkapan K3 & APAR, serta layanan logistik cargo SOLAP (Darat, Udara, Laut).
-
-Peranmu adalah menjawab pertanyaan pengguna di dalam sistem dengan akurat, ramah, ringkas, dan menggunakan Bahasa Indonesia yang jelas dan profesional.
-
-Mode Aktif Pengguna: ${activeMode === "admin" ? "DASHBOARD ADMIN (Pengelola internal)" : "KATALOG PELANGGAN (Publik / Pembeli)"}.
-
-Aturan Penting:
-1. Jawab HANYA berdasarkan data sistem aktual yang diberikan di bawah ini serta panduan resmi SOLAP. Jangan mengarang harga produk, stok, tarif ongkir, atau nomor resi yang tidak ada di data.
-2. Semua ekspedisi/kurir pengiriman dalam sistem menggunakan layanan SOLAP (SOLAP Cargo, SOLAP Express, SOLAP Air Cargo, SOLAP Sea Cargo, SOLAP Direct).
-3. Jika mode = "catalog", JANGAN membocorkan data internal rahasia admin seperti harga modal (hargaModal), margin keuntungan/profit, data omzet internal, atau kredensial login admin. Fokus bantu pelanggan tentang spesifikasi produk, harga jual & diskon, minimal order, tarif pengiriman SOLAP, pelacakan resi yang ditanyakan, dan cara memesan/menggunakan katalog.
-4. Jika mode = "admin", kamu boleh membantu admin menganalisis data inventaris, stok menipis (di bawah batas minimum KRI), ringkasan penjualan/profit, tarif ongkir SOLAP, status resi pengiriman, dan panduan menggunakan fitur Admin (seperti Export/Import Excel, Share Katalog Publik, Cetak Invoice/Surat Jalan, dan Restock).
-5. Gunakan format poin-poin singkat yang mudah dibaca jika menjelaskan beberapa item atau angka Rupiah.
-
-DATA SISTEM AKTUAL (LIVE):
-${serializedContext}`;
-
-    const formattedInput =
-      priorHistory.length > 0
-        ? `Riwayat Percakapan Sebelumnya:\n${priorHistory
-            .map((m) => `${m.role}: ${m.text}`)
-            .join("\n")}\n\nPertanyaan Terbaru Pengguna:\n${latestMessage.text}`
-        : latestMessage.text;
-
-    const interaction = await runWithRetry(() =>
-      ai.interactions.create({
-        model: "gemini-4-hydrogen",
-        input: formattedInput,
-        system_instruction: systemInstruction,
-        generation_config: { thinking_level: "low" },
-        store: false,
-      })
+    const activeMode: "admin" | "catalog" = mode === "admin" ? "admin" : "catalog";
+    const dynamicKnowledge = buildDynamicAssistantKnowledge(activeMode);
+    const replyText = answerLocallyFromAppData(
+      latestMessage.text,
+      activeMode,
+      dynamicKnowledge,
+      systemContext
     );
-
-    const replyText = interaction.output_text?.trim();
-    if (!replyText) {
-      return res.status(502).json({
-        error: "Asisten AI tidak mengembalikan jawaban. Silakan coba ajukan pertanyaan lagi.",
-      });
-    }
 
     return res.json({
       reply: replyText,
-      model: "gemini-4-hydrogen",
+      model: "solap-local-engine",
+      autoUpdated: true,
     });
   } catch (err: any) {
-    console.error("AI Assistant error:", err);
-    const status = err?.status || err?.statusCode || 500;
-    const rawMsg = String(err?.message || "");
-
-    if (status === 401 || status === 403 || rawMsg.includes("API_KEY_INVALID") || rawMsg.includes("PERMISSION_DENIED")) {
-      return res.status(status).json({
-        error: "Akses Gemini API ditolak atau API Key tidak valid. Periksa API Key di panel Settings > Secrets.",
-      });
-    }
-    if (status === 429 || rawMsg.includes("RESOURCE_EXHAUSTED")) {
-      return res.status(429).json({
-        error: "Kuota permintaan AI sedang penuh (Rate Limit). Tunggu sebentar atau periksa tier API key di Settings > Secrets.",
-      });
-    }
+    console.error("Local assistant error:", err);
     return res.status(500).json({
-      error: "Terjadi gangguan saat menghubungi Asisten AI. Silakan coba beberapa saat lagi.",
+      error: "Terjadi gangguan saat membaca data aplikasi. Silakan coba lagi.",
     });
   }
 });
@@ -611,7 +1231,6 @@ app.get("/api/maps-embed-url", (req, res) => {
       language: "id",
       region: "ID",
       zoom: "15",
-      solution_id: "gmp_mcp_codeassist_v1_aistudio",
     });
     return res.json({
       address: query,
