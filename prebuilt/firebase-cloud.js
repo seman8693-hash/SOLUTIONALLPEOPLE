@@ -504,21 +504,81 @@ async function pullAllFromCloud() {
   }
 
   if (Object.keys(patch).length > 0) {
-    await origFetch("/api/store-data", {
+    savePatchToLocalStorage(patch);
+    await saveLocalStoreJson(patch);
+  }
+  return patch;
+}
+
+async function fetchLocalStoreJson() {
+  try {
+    const res = await origFetch("/api/store-data", { cache: "no-store" });
+    const ct = res.headers.get("content-type") || "";
+    if (!res.ok || !ct.includes("application/json")) return null;
+    return await res.json();
+  } catch {
+    return null;
+  }
+}
+
+async function saveLocalStoreJson(patch) {
+  try {
+    const res = await origFetch("/api/store-data", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(patch),
     });
+    const ct = res.headers.get("content-type") || "";
+    return res.ok && ct.includes("application/json");
+  } catch {
+    return false;
   }
-  return patch;
+}
+
+function savePatchToLocalStorage(patch) {
+  try {
+    if (Array.isArray(patch.products)) localStorage.setItem("sap_products_v2", JSON.stringify(patch.products));
+    if (Array.isArray(patch.shippingRates)) localStorage.setItem("sap_shipping_rates_v2", JSON.stringify(patch.shippingRates));
+    if (Array.isArray(patch.vendorRates)) localStorage.setItem("sap_vendor_rates_v2", JSON.stringify(patch.vendorRates));
+    if (Array.isArray(patch.bookings)) localStorage.setItem("sap_bookings_v2", JSON.stringify(patch.bookings));
+    if (Array.isArray(patch.shipments)) localStorage.setItem("sap_shipments_v2", JSON.stringify(patch.shipments));
+    if (Array.isArray(patch.customers)) localStorage.setItem("sap_customers_v2", JSON.stringify(patch.customers));
+    if (Array.isArray(patch.sales)) localStorage.setItem("sap_sales_v2", JSON.stringify(patch.sales));
+    if (patch.company && typeof patch.company === "object") localStorage.setItem("sap_company_v2", JSON.stringify(patch.company));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+function readLocalStorageStore() {
+  const safeRead = (k, fallback) => {
+    try {
+      const raw = localStorage.getItem(k);
+      return raw ? JSON.parse(raw) : fallback;
+    } catch {
+      return fallback;
+    }
+  };
+  return {
+    products: safeRead("sap_products_v2", []),
+    shippingRates: safeRead("sap_shipping_rates_v2", []),
+    vendorRates: safeRead("sap_vendor_rates_v2", []),
+    bookings: safeRead("sap_bookings_v2", []),
+    shipments: safeRead("sap_shipments_v2", []),
+    customers: safeRead("sap_customers_v2", []),
+    sales: safeRead("sap_sales_v2", []),
+    company: safeRead("sap_company_v2", {}),
+    kpiTarget: Number(safeRead("sap_kpi_target", 100)) || 100,
+    kriLimit: Number(safeRead("sap_kri_limit", 5)) || 5,
+    chats: safeRead("sap_chats_v2", {}),
+  };
 }
 
 async function syncNow() {
   if (!getState().isAdmin) {
     throw new Error("Login Google Admin (" + ADMIN_EMAIL + ") diperlukan untuk sinkronisasi ke cloud.");
   }
-  const res = await origFetch("/api/store-data", { cache: "no-store" });
-  const dbData = await res.json();
+  const dbData = (await fetchLocalStoreJson()) || readLocalStorageStore();
   return pushPatchToCloud({
     products: dbData.products || [],
     shippingRates: dbData.shippingRates || [],
@@ -564,25 +624,20 @@ async function initFirebase() {
     });
 
     // Hydrate empty local store with public catalog/rates from cloud once on boot
-    origFetch("/api/store-data", { cache: "no-store" })
-      .then((r) => r.json())
-      .then(async (local) => {
-        const localEmpty =
-          (!Array.isArray(local.products) || local.products.length === 0) &&
-          (!Array.isArray(local.shippingRates) || local.shippingRates.length === 0);
-        if (localEmpty) {
-          const pubPatch = await pullPublicFromCloud();
-          if (pubPatch && (pubPatch.products?.length || pubPatch.shippingRates?.length)) {
-            await origFetch("/api/store-data", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify(pubPatch),
-            });
-            window.dispatchEvent(new CustomEvent("solap-cloud-hydrated", { detail: pubPatch }));
-          }
+    (async () => {
+      const local = (await fetchLocalStoreJson()) || readLocalStorageStore();
+      const localEmpty =
+        (!Array.isArray(local.products) || local.products.length === 0) &&
+        (!Array.isArray(local.shippingRates) || local.shippingRates.length === 0);
+      if (localEmpty) {
+        const pubPatch = await pullPublicFromCloud();
+        if (pubPatch && (pubPatch.products?.length || pubPatch.shippingRates?.length || pubPatch.company)) {
+          savePatchToLocalStorage(pubPatch);
+          await saveLocalStoreJson(pubPatch);
+          window.dispatchEvent(new CustomEvent("solap-cloud-hydrated", { detail: pubPatch }));
         }
-      })
-      .catch(() => {});
+      }
+    })().catch(() => {});
   } catch (err) {
     console.error("Firebase cloud init error:", err);
   }

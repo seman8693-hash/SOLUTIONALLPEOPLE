@@ -179,7 +179,7 @@ service cloud.firestore {
     // ---- Public Catalog (read-only for public, admin writes) ----
     match /products/{productId} {
       allow get: if isValidId(productId);
-      allow list: if resource.data.id is string;
+      allow list: if request.query.limit <= 300;
       allow create: if isValidId(productId) && isValidProduct(incoming()) && incoming().updatedAt == request.time && incoming().id == productId && isAdmin();
       allow update: if isValidProduct(incoming()) && isValidId(productId) && incoming().updatedAt == request.time && incoming().id == existing().id && (
         isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['nama', 'kategori', 'hargaJual', 'stok', 'payload', 'updatedAt'])
@@ -190,7 +190,7 @@ service cloud.firestore {
     // ---- Public Shipping Rates (read-only for public, admin writes) ----
     match /shipping_rates/{rateId} {
       allow get: if isValidId(rateId);
-      allow list: if resource.data.id is string;
+      allow list: if request.query.limit <= 300;
       allow create: if isValidId(rateId) && isValidShippingRate(incoming()) && incoming().updatedAt == request.time && incoming().id == rateId && isAdmin();
       allow update: if isValidShippingRate(incoming()) && isValidId(rateId) && incoming().updatedAt == request.time && incoming().id == existing().id && (
         isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['asal', 'tujuan', 'kategoriRute', 'hargaPerKg', 'minBerat', 'leadTime', 'vendorName', 'kurir', 'layanan', 'catatan', 'updatedAt'])
@@ -201,7 +201,7 @@ service cloud.firestore {
     // ---- Internal Multi-Vendor Cost Rates (Admin ONLY) ----
     match /vendor_rates/{rateId} {
       allow get: if isValidId(rateId) && isAdmin();
-      allow list: if isAdmin() && resource.data.id is string;
+      allow list: if isAdmin() && request.query.limit <= 300;
       allow create: if isValidId(rateId) && isValidVendorRate(incoming()) && incoming().updatedAt == request.time && incoming().id == rateId && isAdmin();
       allow update: if isValidVendorRate(incoming()) && isValidId(rateId) && incoming().updatedAt == request.time && incoming().id == existing().id && (
         isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['vendorName', 'asal', 'tujuan', 'kategoriRute', 'hargaPerKg', 'minBerat', 'leadTime', 'layanan', 'catatan', 'updatedAt'])
@@ -212,7 +212,7 @@ service cloud.firestore {
     // ---- Cargo Bookings (Public CREATE pending only; Admin full access) ----
     match /bookings/{bookingId} {
       allow get: if isValidId(bookingId) && isAdmin();
-      allow list: if isAdmin() && resource.data.id is string;
+      allow list: if isAdmin() && request.query.limit <= 300;
       allow create: if isValidId(bookingId)
         && isValidBooking(incoming())
         && incoming().id == bookingId
@@ -241,7 +241,7 @@ service cloud.firestore {
     // ---- Internal Shipments (Admin ONLY) ----
     match /shipments/{shipmentId} {
       allow get: if isValidId(shipmentId) && isAdmin();
-      allow list: if isAdmin() && resource.data.id is string;
+      allow list: if isAdmin() && request.query.limit <= 300;
       allow create: if isValidId(shipmentId) && isValidShipment(incoming()) && incoming().updatedAt == request.time && incoming().id == shipmentId && isAdmin();
       allow update: if isValidShipment(incoming()) && isValidId(shipmentId) && incoming().updatedAt == request.time && incoming().id == existing().id && (
         isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['noResi', 'status', 'payload', 'updatedAt'])
@@ -252,7 +252,7 @@ service cloud.firestore {
     // ---- Private Customer PII (Admin ONLY) ----
     match /customers/{customerId} {
       allow get: if isValidId(customerId) && isAdmin();
-      allow list: if isAdmin() && resource.data.id is string;
+      allow list: if isAdmin() && request.query.limit <= 300;
       allow create: if isValidId(customerId) && isValidCustomer(incoming()) && incoming().updatedAt == request.time && incoming().id == customerId && isAdmin();
       allow update: if isValidCustomer(incoming()) && isValidId(customerId) && incoming().updatedAt == request.time && incoming().id == existing().id && (
         isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['nama', 'payload', 'updatedAt'])
@@ -263,7 +263,7 @@ service cloud.firestore {
     // ---- Internal Sales / Invoices (Admin ONLY) ----
     match /sales/{saleId} {
       allow get: if isValidId(saleId) && isAdmin();
-      allow list: if isAdmin() && resource.data.id is string;
+      allow list: if isAdmin() && request.query.limit <= 300;
       allow create: if isValidId(saleId) && isValidSale(incoming()) && incoming().updatedAt == request.time && incoming().id == saleId && isAdmin();
       allow update: if isValidSale(incoming()) && isValidId(saleId) && incoming().updatedAt == request.time && incoming().id == existing().id && (
         isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'payload', 'updatedAt'])
