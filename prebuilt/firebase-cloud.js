@@ -309,6 +309,33 @@ function mapBuilderDoc(item, isPublicCreate = false) {
   };
 }
 
+function normWebsiteStatus(val) {
+  const st = String(val || "pending").toLowerCase();
+  if (st === "desain" || st === "revisi" || st === "selesai" || st === "batal") return st;
+  return "pending";
+}
+
+function mapWebsiteDoc(item, isPublicCreate = false) {
+  const id = safeId(item?.id, "WEB");
+  return {
+    id,
+    data: {
+      id,
+      status: isPublicCreate ? "pending" : normWebsiteStatus(item?.status),
+      nama: trunc(item?.nama || "Pemesan", 120) || "Pemesan",
+      hp: trunc(item?.hp || "00000", 40) || "00000",
+      paket: trunc(item?.paket || "Paket Website Dasar UMKM", 140) || "Paket Website Dasar UMKM",
+      namaUsaha: trunc(item?.namaUsaha || "", 140),
+      domainPilihan: trunc(item?.domainPilihan || "", 160),
+      ekstensiDomain: trunc(item?.ekstensiDomain || ".com", 20),
+      catatanAdmin: isPublicCreate ? "" : trunc(item?.catatanAdmin || "", 400),
+      payload: item && typeof item === "object" ? item : {},
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    },
+  };
+}
+
 async function syncCollectionFull(colName, items, mapper) {
   if (!db || !Array.isArray(items)) return 0;
   let existingIds = [];
@@ -377,6 +404,9 @@ async function pushPatchToCloud(patch) {
   }
   if (Array.isArray(patch.builderRequests)) {
     counts.builderRequests = await syncCollectionFull("builder_requests", patch.builderRequests, (r) => mapBuilderDoc(r, false));
+  }
+  if (Array.isArray(patch.websiteRequests)) {
+    counts.websiteRequests = await syncCollectionFull("website_requests", patch.websiteRequests, (r) => mapWebsiteDoc(r, false));
   }
   if (Array.isArray(patch.shipments)) {
     counts.shipments = await syncCollectionFull("shipments", patch.shipments, mapShipmentDoc);
@@ -471,6 +501,17 @@ async function notifyBuilderCreated(reqItem) {
   }
 }
 
+async function notifyWebsiteCreated(reqItem) {
+  if (!reqItem || !db) return;
+  try {
+    const isAdm = getState().isAdmin;
+    const mapped = mapWebsiteDoc(reqItem, !isAdm);
+    await setDoc(doc(db, "website_requests", mapped.id), mapped.data);
+  } catch (err) {
+    console.error("Cloud Website sync skipped:", err);
+  }
+}
+
 const origFetch = (...args) => globalThis.fetch(...args);
 
 async function pullPublicFromCloud() {
@@ -547,6 +588,7 @@ async function pullAllFromCloud() {
     ["bookings", "bookings", (d) => d.data().payload || d.data()],
     ["bpjs_requests", "bpjsRequests", (d) => d.data().payload || d.data()],
     ["builder_requests", "builderRequests", (d) => d.data().payload || d.data()],
+    ["website_requests", "websiteRequests", (d) => d.data().payload || d.data()],
     ["shipments", "shipments", (d) => d.data().payload || d.data()],
     ["customers", "customers", (d) => d.data().payload || d.data()],
     ["sales", "sales", (d) => d.data().payload || d.data()],
@@ -625,6 +667,7 @@ function savePatchToLocalStorage(patch) {
     if (Array.isArray(patch.bookings)) localStorage.setItem("sap_bookings_v2", JSON.stringify(patch.bookings));
     if (Array.isArray(patch.bpjsRequests)) localStorage.setItem("sap_bpjs_v2", JSON.stringify(patch.bpjsRequests));
     if (Array.isArray(patch.builderRequests)) localStorage.setItem("sap_builder_v2", JSON.stringify(patch.builderRequests));
+    if (Array.isArray(patch.websiteRequests)) localStorage.setItem("sap_website_v2", JSON.stringify(patch.websiteRequests));
     if (Array.isArray(patch.shipments)) localStorage.setItem("sap_shipments_v2", JSON.stringify(patch.shipments));
     if (Array.isArray(patch.customers)) localStorage.setItem("sap_customers_v2", JSON.stringify(patch.customers));
     if (Array.isArray(patch.sales)) localStorage.setItem("sap_sales_v2", JSON.stringify(patch.sales));
@@ -650,6 +693,7 @@ function readLocalStorageStore() {
     bookings: safeRead("sap_bookings_v2", []),
     bpjsRequests: safeRead("sap_bpjs_v2", []),
     builderRequests: safeRead("sap_builder_v2", []),
+    websiteRequests: safeRead("sap_website_v2", []),
     shipments: safeRead("sap_shipments_v2", []),
     customers: safeRead("sap_customers_v2", []),
     sales: safeRead("sap_sales_v2", []),
@@ -672,6 +716,7 @@ async function syncNow() {
     bookings: dbData.bookings || [],
     bpjsRequests: dbData.bpjsRequests || [],
     builderRequests: dbData.builderRequests || [],
+    websiteRequests: dbData.websiteRequests || [],
     shipments: dbData.shipments || [],
     customers: dbData.customers || [],
     sales: dbData.sales || [],
@@ -763,6 +808,7 @@ window.__SOLAP_CLOUD = {
   notifyBookingCreated,
   notifyBpjsCreated,
   notifyBuilderCreated,
+  notifyWebsiteCreated,
 };
 
 initFirebase();

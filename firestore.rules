@@ -202,6 +202,23 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidWebsiteRequest(data) {
+      return data.keys().hasAll(['id', 'status', 'nama', 'hp', 'paket', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'status', 'nama', 'hp', 'paket', 'namaUsaha', 'domainPilihan', 'ekstensiDomain', 'catatanAdmin', 'payload', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && data.status in ['pending', 'desain', 'revisi', 'selesai', 'batal']
+        && data.nama is string && data.nama.size() >= 1 && data.nama.size() <= 120
+        && data.hp is string && data.hp.size() >= 5 && data.hp.size() <= 40
+        && data.paket is string && data.paket.size() >= 1 && data.paket.size() <= 140
+        && isOptString(data, 'namaUsaha', 140)
+        && isOptString(data, 'domainPilihan', 160)
+        && isOptString(data, 'ekstensiDomain', 20)
+        && isOptString(data, 'catatanAdmin', 400)
+        && (!('payload' in data) || data.payload is map)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     // ---- Admin Registry (no client writes) ----
     match /admins/{adminUid} {
       allow get: if isSignedIn() && isValidId(adminUid) && request.auth.uid == adminUid;
@@ -317,6 +334,32 @@ service cloud.firestore {
         && (
           isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly([
             'status', 'nama', 'hp', 'jenisPekerjaan', 'sistemKerja', 'lokasi', 'estimasiLuas', 'catatanAdmin', 'payload', 'updatedAt'
+          ])
+        );
+      allow delete: if isValidId(requestId) && isAdmin();
+    }
+
+    // ---- Website Creation Requests (Public CREATE pending only; Admin full access) ----
+    match /website_requests/{requestId} {
+      allow get: if isValidId(requestId) && isAdmin();
+      allow list: if isAdmin() && request.query.limit <= 300;
+      allow create: if isValidId(requestId)
+        && isValidWebsiteRequest(incoming())
+        && incoming().id == requestId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (incoming().status == 'pending' && (!('catatanAdmin' in incoming()) || incoming().catatanAdmin == ''))
+        );
+      allow update: if isValidWebsiteRequest(incoming())
+        && isValidId(requestId)
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().id == existing().id
+        && (
+          isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly([
+            'status', 'nama', 'hp', 'paket', 'namaUsaha', 'domainPilihan', 'ekstensiDomain', 'catatanAdmin', 'payload', 'updatedAt'
           ])
         );
       allow delete: if isValidId(requestId) && isAdmin();

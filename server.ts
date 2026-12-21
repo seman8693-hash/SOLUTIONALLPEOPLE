@@ -50,6 +50,8 @@ const INITIAL_BPJS_REQUESTS: any[] = [];
 
 const INITIAL_BUILDER_REQUESTS: any[] = [];
 
+const INITIAL_WEBSITE_REQUESTS: any[] = [];
+
 function computeBookingWeights(beratKgRaw: any, pRaw: any, lRaw: any, tRaw: any, modaRaw: any, divisorRaw?: any) {
   const beratKg = Math.max(0, Number(beratKgRaw) || 0);
   const p = Math.max(0, Number(pRaw) || 0);
@@ -88,6 +90,7 @@ function getInitialDb() {
     bookings: INITIAL_BOOKINGS,
     bpjsRequests: INITIAL_BPJS_REQUESTS,
     builderRequests: INITIAL_BUILDER_REQUESTS,
+    websiteRequests: INITIAL_WEBSITE_REQUESTS,
     auth: INITIAL_AUTH,
     company: INITIAL_COMPANY,
     kpiTarget: 100,
@@ -127,6 +130,10 @@ function readDb() {
       }
       if (!Array.isArray(parsed.builderRequests)) {
         parsed.builderRequests = INITIAL_BUILDER_REQUESTS;
+        changed = true;
+      }
+      if (!Array.isArray(parsed.websiteRequests)) {
+        parsed.websiteRequests = INITIAL_WEBSITE_REQUESTS;
         changed = true;
       }
       if (typeof parsed.kpiTarget !== "number") {
@@ -204,6 +211,10 @@ function sanitizeStorePatch(body: any) {
   if ("builderRequests" in body) {
     if (!Array.isArray(body.builderRequests)) return null;
     patch.builderRequests = body.builderRequests;
+  }
+  if ("websiteRequests" in body) {
+    if (!Array.isArray(body.websiteRequests)) return null;
+    patch.websiteRequests = body.websiteRequests;
   }
   if ("chats" in body) {
     if (!body.chats || typeof body.chats !== "object" || Array.isArray(body.chats)) return null;
@@ -526,6 +537,70 @@ app.get("/api/builder-requests/track/:code", (req, res) => {
   });
 });
 
+app.post("/api/website-requests", (req, res) => {
+  const body = req.body || {};
+  const nama = String(body.nama || "").trim().slice(0, 120);
+  const hp = String(body.hp || "").trim().slice(0, 40);
+  const paket = String(body.paket || "Paket Website Dasar UMKM").trim().slice(0, 140);
+  if (!nama || !hp) {
+    return res.status(400).json({ error: "Nama lengkap dan nomor WhatsApp/HP wajib diisi." });
+  }
+  const db = readDb();
+  const list = Array.isArray(db.websiteRequests) ? db.websiteRequests : [];
+  let code = String(body.id || "").trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "");
+  if (!code || list.some((r: any) => String(r.id || "").toUpperCase() === code)) {
+    code = `WEB-${Math.floor(1000 + Math.random() * 9000)}`;
+  }
+  const nowStr = new Date().toLocaleString("id-ID");
+  const item = {
+    id: code,
+    status: "pending",
+    nama,
+    hp,
+    paket,
+    namaUsaha: String(body.namaUsaha || "").trim().slice(0, 140),
+    domainPilihan: String(body.domainPilihan || "").trim().slice(0, 160),
+    ekstensiDomain: body.ekstensiDomain === ".id" ? ".id" : ".com",
+    biayaJasa: Math.max(0, Number(body.biayaJasa) || 499000),
+    catatan: String(body.catatan || "").trim().slice(0, 500),
+    catatanAdmin: "",
+    createdAt: nowStr,
+    updatedAt: nowStr,
+  };
+  db.websiteRequests = [item, ...list];
+  db.updatedAt = new Date().toISOString();
+  writeDb(db);
+  res.json({ success: true, request: item });
+});
+
+app.get("/api/website-requests/track/:code", (req, res) => {
+  res.setHeader("Cache-Control", "no-store");
+  const code = String(req.params.code || "").trim().toUpperCase();
+  if (!code) {
+    return res.status(400).json({ error: "Kode pesanan website wajib diisi." });
+  }
+  const db = readDb();
+  const list = Array.isArray(db.websiteRequests) ? db.websiteRequests : [];
+  const found = list.find((r: any) => String(r.id || "").toUpperCase() === code);
+  if (!found) {
+    return res.status(404).json({ error: `Kode pesanan "${code}" tidak ditemukan.` });
+  }
+  res.json({
+    success: true,
+    request: {
+      id: found.id,
+      status: found.status || "pending",
+      paket: found.paket || "Paket Website Dasar UMKM",
+      namaUsaha: found.namaUsaha || "",
+      domainPilihan: found.domainPilihan || "",
+      ekstensiDomain: found.ekstensiDomain || ".com",
+      catatanAdmin: found.catatanAdmin || "",
+      createdAt: found.createdAt || "",
+      updatedAt: found.updatedAt || "",
+    },
+  });
+});
+
 function createGeminiClient() {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (!apiKey || apiKey === "MY_GEMINI_API_KEY") return null;
@@ -634,6 +709,7 @@ function buildDynamicAssistantKnowledge(activeMode: "admin" | "catalog") {
       bookingDanIssued: "Pengguna dapat membuat Booking Cargo online (kode BKG-xxxx) dan cek status/Issued (ISS-KRM-xxxx) di website.",
       jasaBpjs: "Layanan pendampingan administrasi independen klaim BPJS Ketenagakerjaan (JHT < / > 10 juta, penggabungan KPJ, pengkinian data) dengan kode BPJ-xxxx. Tidak meminta PIN/OTP/password.",
       jasaTukangBangunan: "Layanan bangun baru, renovasi rumah/ruko/gudang, pasang keramik, cat, plafon gypsum, baja ringan/kanopi, listrik & plumbing (harian/borongan) dengan kode BGN-xxxx.",
+      jasaPembuatanWebsite: "Layanan pembuatan website UMKM & bisnis (Solution All - Your Digital Partner): Paket Website Dasar UMKM mulai Rp 499.000, bebas pilih domain .com/.id gratis setahun, hosting gratis setahun, CMS anti pusing (edit sendiri), dan revisi gratis selama digarap — kode WEB-xxxx.",
       cloudSync: "Terintegrasi dengan Google Cloud Firestore dan peta lokasi kantor interaktif Google Maps.",
     },
     jumlahDataLive: liveCounts,
@@ -645,12 +721,14 @@ function buildDynamicAssistantKnowledge(activeMode: "admin" | "catalog") {
       bookingPendingAtauConfirmed: (db.bookings || []).filter((b: any) => b?.status === "pending" || b?.status === "confirmed").length,
       bpjsMenungguAtauProses: (db.bpjsRequests || []).filter((r: any) => r?.status === "pending" || r?.status === "proses").length,
       tukangMenungguAtauSurvei: (db.builderRequests || []).filter((r: any) => r?.status === "pending" || r?.status === "survei" || r?.status === "proses").length,
+      websiteAktif: (db.websiteRequests || []).filter((r: any) => r?.status === "pending" || r?.status === "desain" || r?.status === "revisi").length,
       tarifVendorExcel: Array.isArray(db.vendorRates) ? db.vendorRates.length : 0,
       fiturAdminTerbaru: [
         "Upload Excel/CSV multi-vendor langsung di Pengiriman Barang -> Tarif Ongkir (otomatis rekomendasi TERMURAH & TERCEPAT)",
         "Kelola Booking & Issued cargo (BKG-xxxx -> ISS-KRM-xxxx)",
-        "Kelola Jasa Pendampingan Pencairan BPJS (BPJ-xxxx)",
-        "Kelola Jasa Tukang Bangunan & Renovasi (BGN-xxxx)",
+        "Kelola Jasa Pendampingan Pencairan BPJS (BPJ-xxxx -> INV-BPJ-xxxx)",
+        "Kelola Jasa Tukang Bangunan & Renovasi (BGN-xxxx -> INV-BGN-xxxx)",
+        "Kelola Jasa Pembuatan Website UMKM & Bisnis (WEB-xxxx -> INV-WEB-xxxx)",
         "Sinkronisasi Google Cloud Firestore (auto-sync saat login Google Admin)",
       ],
     };
@@ -716,14 +794,30 @@ function answerLocallyFromAppData(
   const shipments: any[] = Array.isArray(db.shipments) ? db.shipments : [];
   const bpjsList: any[] = Array.isArray(db.bpjsRequests) ? db.bpjsRequests : [];
   const builderList: any[] = Array.isArray(db.builderRequests) ? db.builderRequests : [];
+  const websiteList: any[] = Array.isArray(db.websiteRequests) ? db.websiteRequests : [];
   const sales: any[] = Array.isArray(db.sales) ? db.sales : [];
   const customers: any[] = Array.isArray(db.customers) ? db.customers : [];
   const kriLimit = Number(ctx?.ringkasanBisnis?.batasMinimumKRI ?? db.kriLimit ?? 5) || 5;
 
-  // 1. Cek kode spesifik (BKG-, ISS-, BPJ-, BGN-, INV-)
-  const codeMatch = qRaw.toUpperCase().match(/\b(?:BKG|ISS|BPJ|BGN|INV)-[A-Z0-9-]+\b/);
+  // 1. Cek kode spesifik (BKG-, ISS-, BPJ-, BGN-, WEB-, INV-)
+  const codeMatch = qRaw.toUpperCase().match(/\b(?:BKG|ISS|BPJ|BGN|WEB|INV)-[A-Z0-9-]+\b/);
   if (codeMatch) {
     const code = codeMatch[0];
+    if (code.startsWith("WEB-")) {
+      const found = websiteList.find((r: any) => String(r?.id || "").toUpperCase() === code);
+      if (found) {
+        return [
+          `🌐 **Status Pesanan Website: ${found.id}**`,
+          `• Paket: **${found.paket || "Paket Website Dasar UMKM"}**`,
+          `• Domain Pilihan: **${found.domainPilihan || "-"}${found.domainPilihan && !String(found.domainPilihan).includes(".") ? (found.ekstensiDomain || ".com") : ""}**`,
+          `• Status: **${String(found.status || "pending").toUpperCase()}**`,
+          activeMode === "admin" ? `• Pemesan: ${found.nama || "-"} (${found.hp || "-"})` : "",
+          activeMode === "admin" && Number(found.biayaJasa) > 0 ? `• Biaya Paket: **${formatRpLocal(found.biayaJasa)}**${found.invoiceId ? ` (${found.invoiceId})` : ""}` : "",
+          found.catatanAdmin ? `• Catatan Admin: ${found.catatanAdmin}` : "",
+        ].filter(Boolean).join("\n");
+      }
+      return `Kode pesanan website **${code}** belum ditemukan di data aplikasi.`;
+    }
     if (code.startsWith("BKG-") || code.startsWith("ISS-")) {
       const found = bookings.find(
         (b: any) =>
@@ -903,6 +997,30 @@ function answerLocallyFromAppData(
     return lines.join("\n");
   }
 
+  // 7b. Jasa Pembuatan Website
+  if (/website|\bweb\b|domain|\.com|\.id|hosting|cms|landing\s*page|toko\s*online|bikin\s*web|buat\s*web|499/.test(q)) {
+    const lines = [
+      `🌐 **Jasa Pembuatan Website UMKM & Bisnis — Solution All**`,
+      `• **Paket Website Dasar UMKM:** Cuma **Rp 499.000**`,
+      `• **Bebas pilih domain \`.com\` atau \`.id\`** — GRATIS setahun`,
+      `• **Hosting gratis setahun**, tanpa ribet`,
+      `• **CMS anti pusing** — edit sendiri, auto bisa`,
+      `• **Revisi gratis** selama digarap`,
+      `• Cara pesan: Klik **PESAN WEBSITE** pada kartu Layanan Tambahan • Non-Katalog untuk mendapat kode **WEB-xxxx**, atau chat WhatsApp **${hp}**.`,
+    ];
+    if (activeMode === "admin") {
+      const pending = websiteList.filter((r: any) => r?.status === "pending").length;
+      const desain = websiteList.filter((r: any) => r?.status === "desain").length;
+      const revisi = websiteList.filter((r: any) => r?.status === "revisi").length;
+      const selesai = websiteList.filter((r: any) => r?.status === "selesai").length;
+      const webInv = sales.filter((x: any) => x?.jenisInvoice === "website" || /^INV-WEB-/.test(String(x?.id || ""))).length;
+      lines.push(
+        `• **Data Admin Live:** Total **${websiteList.length}** pesanan (Menunggu: ${pending}, Desain: ${desain}, Revisi: ${revisi}, Selesai: ${selesai}) | Invoice Website: **${webInv}** (otomatis \`INV-WEB-xxxx\`).`
+      );
+    }
+    return lines.join("\n");
+  }
+
   // 8. Invoice & Keuangan (admin detail; catalog safe)
   if (/invoice|tagihan|omzet|profit|untung|penjualan|keuangan|lunas|rekening|bank|bayar/.test(q)) {
     if (activeMode !== "admin") {
@@ -920,12 +1038,13 @@ function answerLocallyFromAppData(
     const invKrm = sales.filter((s: any) => s?.jenisInvoice === "pengiriman" || /^INV-KRM-/.test(String(s?.id || ""))).length;
     const invBpjs = sales.filter((s: any) => s?.jenisInvoice === "bpjs" || /^INV-BPJ-/.test(String(s?.id || ""))).length;
     const invBgn = sales.filter((s: any) => s?.jenisInvoice === "tukang" || /^INV-BGN-/.test(String(s?.id || ""))).length;
+    const invWeb = sales.filter((s: any) => s?.jenisInvoice === "website" || /^INV-WEB-/.test(String(s?.id || ""))).length;
     return [
       `🧾 **Ringkasan Invoice & Keuangan Live (Admin)**`,
       `• Total Invoice: **${sales.length}** (Lunas: **${invLunas}**, Pending: **${invPending}**)`,
-      `• Rincian per Tab: Pembelian **${invProduk}** | Pengiriman **${invKrm}** | BPJS **${invBpjs}** | Tukang **${invBgn}**`,
+      `• Rincian per Tab: Pembelian **${invProduk}** | Pengiriman **${invKrm}** | BPJS **${invBpjs}** | Tukang **${invBgn}** | Website **${invWeb}**`,
       `• Total Omzet: **${formatRpLocal(totalOmzet)}** | Estimasi Profit: **${formatRpLocal(totalProfit)}**`,
-      `• _Setiap pengajuan BPJS (\`BPJ-xxxx\`) & Tukang (\`BGN-xxxx\`) otomatis membuat invoice terkait (\`INV-BPJ-xxxx\` / \`INV-BGN-xxxx\`). Atur nominal lewat kolom **Biaya / RAB (Rp)** → **Set Rp**._`,
+      `• _Setiap pengajuan BPJS (\`BPJ-xxxx\`), Tukang (\`BGN-xxxx\`), & Website (\`WEB-xxxx\`) otomatis membuat invoice terkait._`,
     ].join("\n");
   }
 
@@ -1033,13 +1152,13 @@ function answerLocallyFromAppData(
         `📊 **Asisten Lokal SOLAP — Ringkasan Data Live (Admin)**`,
         `• Produk Katalog: **${totProduk}** | Pelanggan: **${totCust}** | Invoice: **${totInv}**`,
         `• Tarif Ongkir: **${totRates}** | Tarif Vendor Excel: **${totVendor}** | Pengiriman Aktif: **${totShip}**`,
-        `• Booking & Issued: **${totBkg}** | Jasa BPJS: **${totBpjs}** | Tukang Bangunan: **${totBgn}**`,
+        `• Booking & Issued: **${totBkg}** | Jasa BPJS: **${totBpjs}** | Tukang: **${totBgn}** | Jasa Website: **${websiteList.length}**`,
         ``,
         `**Contoh pertanyaan yang bisa saya jawab langsung dari data aplikasi:**`,
         `• \`cek stok menipis\` / \`daftar produk\``,
-        `• \`ringkasan invoice\` / \`status bpjs\` / \`status tukang bangunan\``,
+        `• \`ringkasan invoice\` / \`status bpjs\` / \`status tukang\` / \`jasa website\``,
         `• \`tarif ongkir\` / \`vendor termurah\` / \`100x80x60\``,
-        `• Ketik kode langsung: \`BKG-xxxx\`, \`BPJ-xxxx\`, \`BGN-xxxx\`, atau \`INV-xxxx\``,
+        `• Ketik kode langsung: \`BKG-xxxx\`, \`BPJ-xxxx\`, \`BGN-xxxx\`, \`WEB-xxxx\`, atau \`INV-xxxx\``,
       ].join("\n");
     }
     const svcs = Array.isArray(dynamicKnowledge?.layananResmiTerdeteksiOtomatis)

@@ -188,6 +188,26 @@
       },
       "required": ["id", "status", "nama", "hp", "jenisPekerjaan", "lokasi", "createdAt", "updatedAt"]
     },
+    "WebsiteRequest": {
+      "title": "WebsiteRequest",
+      "description": "Website creation order request (UMKM/business packages, domain preference, status) managed by admin.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "status": { "type": "string", "enum": ["pending", "desain", "revisi", "selesai", "batal"] },
+        "nama": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "hp": { "type": "string", "minLength": 5, "maxLength": 40 },
+        "paket": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "namaUsaha": { "type": "string", "maxLength": 140 },
+        "domainPilihan": { "type": "string", "maxLength": 160 },
+        "ekstensiDomain": { "type": "string", "maxLength": 20 },
+        "catatanAdmin": { "type": "string", "maxLength": 400 },
+        "payload": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "status", "nama", "hp", "paket", "createdAt", "updatedAt"]
+    },
     "AdminRecord": {
       "title": "AdminRecord",
       "description": "Read-only admin membership registry entry.",
@@ -223,6 +243,10 @@
     "/builder_requests/{requestId}": {
       "schema": { "$ref": "#/entities/BuilderRequest" },
       "description": "Construction/handyman requests created publicly (pending status only) and managed by verified admins."
+    },
+    "/website_requests/{requestId}": {
+      "schema": { "$ref": "#/entities/WebsiteRequest" },
+      "description": "Website creation requests created publicly (pending status only) and managed by verified admins."
     },
     "/shipments/{shipmentId}": {
       "schema": { "$ref": "#/entities/Shipment" },

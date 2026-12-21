@@ -158,6 +158,14 @@
                     "name": "Jasa Tukang Bangunan & Renovasi",
                     "description": "Layanan pembangunan baru, renovasi rumah/ruko/gudang, pasang keramik, pengecatan, plafon, baja ringan, listrik & plumbing (sistem borongan atau harian)."
                   }
+                },
+                {
+                  "@type": "Offer",
+                  "itemOffered": {
+                    "@type": "Service",
+                    "name": "Jasa Pembuatan Website UMKM & Bisnis (Solution All)",
+                    "description": "Paket Website Dasar UMKM mulai Rp 499.000, bebas pilih domain .com atau .id gratis setahun, hosting gratis setahun, CMS mudah diedit sendiri, dan revisi gratis selama pengerjaan."
+                  }
                 }
               ]
             }
@@ -332,12 +340,104 @@
           grid-template-columns: repeat(2, minmax(0, 1fr));
         }
         .solap-nc-col {
-          padding: 32px 32px 30px;
+          padding: 26px 24px 24px;
         }
         .solap-nc-col + .solap-nc-col {
           border-top: 0;
           border-left: 1px solid rgba(148, 163, 184, 0.14);
         }
+        .solap-nc-col:nth-child(3) {
+          grid-column: 1 / -1;
+          border-left: 0;
+          border-top: 1px solid rgba(148, 163, 184, 0.14);
+        }
+      }
+      @media (min-width: 1280px) {
+        .solap-nc-grid {
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+        .solap-nc-col:nth-child(3) {
+          grid-column: auto;
+          border-top: 0;
+          border-left: 1px solid rgba(148, 163, 184, 0.14);
+        }
+        .solap-nc-tile {
+          min-height: 124px;
+          padding: 13px 12px 12px;
+        }
+        .solap-nc-tile-label {
+          font-size: 11px;
+        }
+        .solap-nc-tile-sub {
+          font-size: 9.5px;
+        }
+        .solap-nc-title {
+          font-size: 21px;
+        }
+      }
+      .solap-nc-eyebrow-sky {
+        background: rgba(56, 189, 248, 0.12);
+        border-color: rgba(56, 189, 248, 0.38);
+        color: #7dd3fc;
+      }
+      .solap-nc-chip-sky {
+        background: rgba(56, 189, 248, 0.12);
+        border-color: rgba(56, 189, 248, 0.35);
+        color: #bae6fd;
+      }
+      .solap-nc-promo-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 10px 13px;
+        border-radius: 14px;
+        background: linear-gradient(135deg, rgba(37, 99, 235, 0.24) 0%, rgba(15, 23, 42, 0.6) 100%);
+        border: 1px solid rgba(96, 165, 250, 0.3);
+      }
+      .solap-nc-price-tag {
+        font-size: 19px;
+        font-weight: 900;
+        color: #fcd34d;
+        letter-spacing: -0.02em;
+        line-height: 1.1;
+      }
+      .solap-nc-price-cap {
+        font-size: 10px;
+        font-weight: 700;
+        color: #cbd5e1;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+      }
+      .solap-nc-video-btn {
+        appearance: none;
+        border: 1px solid rgba(251, 191, 36, 0.45);
+        background: rgba(251, 191, 36, 0.14);
+        color: #fde68a;
+        border-radius: 11px;
+        padding: 7px 11px;
+        font-size: 10.5px;
+        font-weight: 800;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        cursor: pointer;
+        white-space: nowrap;
+        transition: background-color 0.18s ease, transform 0.18s ease;
+      }
+      .solap-nc-video-btn:hover {
+        background: rgba(251, 191, 36, 0.24);
+        transform: translateY(-1px);
+      }
+      .solap-nc-video-preview {
+        width: 100%;
+        border-radius: 16px;
+        border: 1px solid rgba(148, 163, 184, 0.2);
+        background: #020617;
+        max-height: 360px;
+        display: block;
       }
       .solap-nc-watermark {
         position: absolute;
