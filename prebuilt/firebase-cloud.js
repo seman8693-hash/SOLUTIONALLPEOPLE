@@ -103,9 +103,34 @@ function trunc(val, maxLen) {
   return String(val ?? "").trim().slice(0, maxLen);
 }
 
-function nonNeg(val, fallback = 0) {
+function nonNeg(val, fallback = 0, maxVal = 100000000000) {
   const n = Number(val);
-  return Number.isFinite(n) && n >= 0 ? n : fallback;
+  return Number.isFinite(n) && n >= 0 ? Math.min(n, maxVal) : fallback;
+}
+
+function sanitizePublicPayload(item, isPublicCreate, extra = {}) {
+  const src = item && typeof item === "object" ? { ...item } : {};
+  if (isPublicCreate) {
+    src.status = "pending";
+    if ("catatanAdmin" in src || extra.clearAdminNote) src.catatanAdmin = "";
+    if ("noIssued" in src || extra.clearIssued) src.noIssued = "";
+    if (extra.clearLinks) {
+      src.shipmentId = "";
+      src.invoiceId = "";
+    }
+  }
+  const out = {};
+  for (const [k, v] of Object.entries(src).slice(0, 44)) {
+    if (k === "__proto__" || k === "constructor" || k === "prototype") continue;
+    out[k] = v;
+  }
+  return out;
+}
+
+function ensurePrefixId(raw, prefix) {
+  const base = String(raw || "").trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "_").slice(0, 28);
+  const full = base.startsWith(prefix + "-") ? base : `${prefix}-${Math.floor(1000 + Math.random() * 9000)}`;
+  return full.slice(0, 32);
 }
 
 function normModa(val) {
@@ -179,7 +204,7 @@ function mapVendorRateDoc(item) {
 }
 
 function mapBookingDoc(item, isPublicCreate = false) {
-  const id = safeId(item?.id, "BKG");
+  const id = isPublicCreate ? ensurePrefixId(item?.id, "BKG") : safeId(item?.id, "BKG");
   const moda = normModa(item?.moda);
   const leadNote =
     moda === "udara"
@@ -210,7 +235,7 @@ function mapBookingDoc(item, isPublicCreate = false) {
       beratChargeable: nonNeg(item?.beratChargeable, 0),
       leadTimeNote: trunc(item?.leadTimeNote || leadNote, 120),
       totalTagihan: nonNeg(item?.totalTagihan, 0),
-      payload: item && typeof item === "object" ? item : {},
+      payload: sanitizePublicPayload(item, isPublicCreate, { clearIssued: true, clearLinks: true }),
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     },
@@ -264,7 +289,7 @@ function normBpjsStatus(val) {
 }
 
 function mapBpjsDoc(item, isPublicCreate = false) {
-  const id = safeId(item?.id, "BPJ");
+  const id = isPublicCreate ? ensurePrefixId(item?.id, "BPJ") : safeId(item?.id, "BPJ");
   return {
     id,
     data: {
@@ -275,7 +300,7 @@ function mapBpjsDoc(item, isPublicCreate = false) {
       layanan: trunc(item?.layanan || "Klaim JHT", 140) || "Klaim JHT",
       estimasiSaldo: trunc(item?.estimasiSaldo || "", 80),
       catatanAdmin: isPublicCreate ? "" : trunc(item?.catatanAdmin || "", 400),
-      payload: item && typeof item === "object" ? item : {},
+      payload: sanitizePublicPayload(item, isPublicCreate, { clearAdminNote: true }),
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     },
@@ -289,7 +314,7 @@ function normBuilderStatus(val) {
 }
 
 function mapBuilderDoc(item, isPublicCreate = false) {
-  const id = safeId(item?.id, "BGN");
+  const id = isPublicCreate ? ensurePrefixId(item?.id, "BGN") : safeId(item?.id, "BGN");
   return {
     id,
     data: {
@@ -302,7 +327,7 @@ function mapBuilderDoc(item, isPublicCreate = false) {
       lokasi: trunc(item?.lokasi || "Indonesia", 300) || "Indonesia",
       estimasiLuas: trunc(item?.estimasiLuas || "", 80),
       catatanAdmin: isPublicCreate ? "" : trunc(item?.catatanAdmin || "", 400),
-      payload: item && typeof item === "object" ? item : {},
+      payload: sanitizePublicPayload(item, isPublicCreate, { clearAdminNote: true }),
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     },
@@ -316,7 +341,7 @@ function normWebsiteStatus(val) {
 }
 
 function mapWebsiteDoc(item, isPublicCreate = false) {
-  const id = safeId(item?.id, "WEB");
+  const id = isPublicCreate ? ensurePrefixId(item?.id, "WEB") : safeId(item?.id, "WEB");
   return {
     id,
     data: {
@@ -329,7 +354,7 @@ function mapWebsiteDoc(item, isPublicCreate = false) {
       domainPilihan: trunc(item?.domainPilihan || "", 160),
       ekstensiDomain: trunc(item?.ekstensiDomain || ".com", 20),
       catatanAdmin: isPublicCreate ? "" : trunc(item?.catatanAdmin || "", 400),
-      payload: item && typeof item === "object" ? item : {},
+      payload: sanitizePublicPayload(item, isPublicCreate, { clearAdminNote: true }),
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     },
@@ -343,7 +368,7 @@ function normScrapStatus(val) {
 }
 
 function mapScrapDoc(item, isPublicCreate = false) {
-  const id = safeId(item?.id, "BKS");
+  const id = isPublicCreate ? ensurePrefixId(item?.id, "BKS") : safeId(item?.id, "BKS");
   return {
     id,
     data: {
@@ -355,7 +380,7 @@ function mapScrapDoc(item, isPublicCreate = false) {
       perkiraanBerat: trunc(item?.perkiraanBerat || "", 80),
       lokasi: trunc(item?.lokasi || "Indonesia", 300) || "Indonesia",
       catatanAdmin: isPublicCreate ? "" : trunc(item?.catatanAdmin || "", 400),
-      payload: item && typeof item === "object" ? item : {},
+      payload: sanitizePublicPayload(item, isPublicCreate, { clearAdminNote: true }),
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     },

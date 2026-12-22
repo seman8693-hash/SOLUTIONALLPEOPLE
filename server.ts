@@ -8,7 +8,71 @@ import { createServer as createViteServer } from "vite";
 const app = express();
 const PORT = 3000;
 
-app.use(express.json({ limit: "20mb" }));
+app.disable("x-powered-by");
+app.set("trust proxy", 1);
+
+app.use((req, res, next) => {
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+  res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+  res.setHeader("Cross-Origin-Opener-Policy", "same-origin-allow-popups");
+  next();
+});
+
+app.use(express.json({ limit: "10mb" }));
+
+function stripCtrl(val: any, maxLen: number): string {
+  return String(val ?? "")
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "")
+    .trim()
+    .slice(0, maxLen);
+}
+
+function clampMoney(val: any, fallback = 0, maxVal = 100_000_000_000): number {
+  const n = Number(val);
+  return Number.isFinite(n) && n >= 0 ? Math.min(n, maxVal) : fallback;
+}
+
+function makeRateLimiter(maxRequests: number, windowMs: number) {
+  const buckets = new Map<string, { count: number; resetAt: number }>();
+  return (req: express.Request, res: express.Response, next: express.NextFunction) => {
+    const now = Date.now();
+    const key = String(req.ip || req.socket.remoteAddress || "unknown");
+    let entry = buckets.get(key);
+    if (!entry || now > entry.resetAt) {
+      entry = { count: 0, resetAt: now + windowMs };
+      buckets.set(key, entry);
+      if (buckets.size > 5000) {
+        for (const [k, v] of buckets.entries()) {
+          if (now > v.resetAt) buckets.delete(k);
+        }
+      }
+    }
+    entry.count += 1;
+    if (entry.count > maxRequests) {
+      return res.status(429).json({ error: "Terlalu banyak permintaan. Silakan coba lagi sebentar." });
+    }
+    next();
+  };
+}
+
+function verifySameOrigin(req: express.Request, res: express.Response, next: express.NextFunction) {
+  const origin = req.headers.origin;
+  if (!origin) return next();
+  try {
+    const originHost = new URL(String(origin)).host.toLowerCase();
+    const fwdHost = String(req.headers["x-forwarded-host"] || req.get("host") || "").split(",")[0].trim().toLowerCase();
+    if (fwdHost && originHost === fwdHost) return next();
+    if (originHost === "localhost:3000" || originHost === "127.0.0.1:3000") return next();
+    return res.status(403).json({ error: "Permintaan lintas asal ditolak." });
+  } catch {
+    return res.status(403).json({ error: "Header Origin tidak valid." });
+  }
+}
+
+const submitLimiter = makeRateLimiter(25, 10 * 60 * 1000);
+const trackLimiter = makeRateLimiter(60, 10 * 60 * 1000);
+const aiLimiter = makeRateLimiter(40, 5 * 60 * 1000);
 
 const DATA_DIR = path.join(process.cwd(), "data_store");
 const DATA_FILE = path.join(DATA_DIR, "store_db.json");
@@ -182,69 +246,49 @@ function sanitizeStorePatch(body: any) {
   if (!body || typeof body !== "object" || Array.isArray(body)) {
     return null;
   }
+  const hasBadKey = (obj: any) =>
+    Object.keys(obj).some((k) => k === "__proto__" || k === "constructor" || k === "prototype");
+  if (hasBadKey(body)) return null;
+
+  const MAX_ITEMS = 1000;
   const patch: Record<string, any> = {};
-  if ("products" in body) {
-    if (!Array.isArray(body.products)) return null;
-    patch.products = body.products;
-  }
-  if ("sales" in body) {
-    if (!Array.isArray(body.sales)) return null;
-    patch.sales = body.sales;
-  }
-  if ("customers" in body) {
-    if (!Array.isArray(body.customers)) return null;
-    patch.customers = body.customers;
-  }
-  if ("shipments" in body) {
-    if (!Array.isArray(body.shipments)) return null;
-    patch.shipments = body.shipments;
-  }
-  if ("shippingRates" in body) {
-    if (!Array.isArray(body.shippingRates)) return null;
-    patch.shippingRates = body.shippingRates;
-  }
-  if ("vendorRates" in body) {
-    if (!Array.isArray(body.vendorRates)) return null;
-    patch.vendorRates = body.vendorRates;
-  }
-  if ("bookings" in body) {
-    if (!Array.isArray(body.bookings)) return null;
-    patch.bookings = body.bookings;
-  }
-  if ("bpjsRequests" in body) {
-    if (!Array.isArray(body.bpjsRequests)) return null;
-    patch.bpjsRequests = body.bpjsRequests;
-  }
-  if ("builderRequests" in body) {
-    if (!Array.isArray(body.builderRequests)) return null;
-    patch.builderRequests = body.builderRequests;
-  }
-  if ("websiteRequests" in body) {
-    if (!Array.isArray(body.websiteRequests)) return null;
-    patch.websiteRequests = body.websiteRequests;
-  }
-  if ("scrapRequests" in body) {
-    if (!Array.isArray(body.scrapRequests)) return null;
-    patch.scrapRequests = body.scrapRequests;
+  const arrayKeys = [
+    "products",
+    "sales",
+    "customers",
+    "shipments",
+    "shippingRates",
+    "vendorRates",
+    "bookings",
+    "bpjsRequests",
+    "builderRequests",
+    "websiteRequests",
+    "scrapRequests",
+  ];
+  for (const key of arrayKeys) {
+    if (key in body) {
+      if (!Array.isArray(body[key]) || body[key].length > MAX_ITEMS) return null;
+      patch[key] = body[key];
+    }
   }
   if ("chats" in body) {
-    if (!body.chats || typeof body.chats !== "object" || Array.isArray(body.chats)) return null;
+    if (!body.chats || typeof body.chats !== "object" || Array.isArray(body.chats) || hasBadKey(body.chats)) return null;
     patch.chats = body.chats;
   }
   if ("auth" in body) {
-    if (!body.auth || typeof body.auth !== "object" || Array.isArray(body.auth)) return null;
+    if (!body.auth || typeof body.auth !== "object" || Array.isArray(body.auth) || hasBadKey(body.auth)) return null;
     patch.auth = body.auth;
   }
   if ("company" in body) {
-    if (!body.company || typeof body.company !== "object" || Array.isArray(body.company)) return null;
+    if (!body.company || typeof body.company !== "object" || Array.isArray(body.company) || hasBadKey(body.company)) return null;
     patch.company = body.company;
   }
   if ("kpiTarget" in body) {
-    if (typeof body.kpiTarget !== "number" || !Number.isFinite(body.kpiTarget)) return null;
+    if (typeof body.kpiTarget !== "number" || !Number.isFinite(body.kpiTarget) || body.kpiTarget < 0 || body.kpiTarget > 100_000_000_000) return null;
     patch.kpiTarget = body.kpiTarget;
   }
   if ("kriLimit" in body) {
-    if (typeof body.kriLimit !== "number" || !Number.isFinite(body.kriLimit)) return null;
+    if (typeof body.kriLimit !== "number" || !Number.isFinite(body.kriLimit) || body.kriLimit < 0 || body.kriLimit > 1_000_000_000) return null;
     patch.kriLimit = body.kriLimit;
   }
   return patch;
@@ -257,7 +301,7 @@ app.get("/api/store-data", (req, res) => {
   res.json(db);
 });
 
-app.post("/api/store-data", (req, res) => {
+app.post("/api/store-data", verifySameOrigin, (req, res) => {
   const patch = sanitizeStorePatch(req.body);
   if (!patch) {
     return res.status(400).json({ error: "Payload data toko tidak valid." });
@@ -272,9 +316,9 @@ app.post("/api/store-data", (req, res) => {
   res.json({ success: true, db: newDb });
 });
 
-app.post("/api/products", (req, res) => {
+app.post("/api/products", verifySameOrigin, (req, res) => {
   const { products } = req.body || {};
-  if (Array.isArray(products)) {
+  if (Array.isArray(products) && products.length <= 1000) {
     const db = readDb();
     db.products = products;
     db.updatedAt = new Date().toISOString();
@@ -284,13 +328,13 @@ app.post("/api/products", (req, res) => {
   res.status(400).json({ error: "Invalid products" });
 });
 
-app.post("/api/reset-data", (req, res) => {
+app.post("/api/reset-data", verifySameOrigin, (req, res) => {
   const defaultDb = getInitialDb();
   writeDb(defaultDb);
   res.json({ success: true, db: defaultDb });
 });
 
-app.post("/api/bookings", (req, res) => {
+app.post("/api/bookings", submitLimiter, (req, res) => {
   const body = req.body || {};
   const pengirim = String(body.pengirim || "").trim().slice(0, 120);
   const hp = String(body.hp || "").trim().slice(0, 40);
@@ -320,7 +364,7 @@ app.post("/api/bookings", (req, res) => {
   const booking = {
     id: code,
     noIssued: "",
-    status: body.status === "confirmed" ? "confirmed" : "pending",
+    status: "pending",
     moda,
     pengirim,
     hp,
@@ -371,7 +415,7 @@ app.post("/api/bookings", (req, res) => {
   res.json({ success: true, booking });
 });
 
-app.get("/api/bookings/track/:code", (req, res) => {
+app.get("/api/bookings/track/:code", trackLimiter, (req, res) => {
   res.setHeader("Cache-Control", "no-store");
   const code = String(req.params.code || "").trim().toUpperCase();
   if (!code) {
@@ -418,7 +462,7 @@ app.get("/api/bookings/track/:code", (req, res) => {
   });
 });
 
-app.post("/api/bpjs-requests", (req, res) => {
+app.post("/api/bpjs-requests", submitLimiter, (req, res) => {
   const body = req.body || {};
   const nama = String(body.nama || "").trim().slice(0, 120);
   const hp = String(body.hp || "").trim().slice(0, 40);
@@ -456,7 +500,7 @@ app.post("/api/bpjs-requests", (req, res) => {
   res.json({ success: true, request: item });
 });
 
-app.get("/api/bpjs-requests/track/:code", (req, res) => {
+app.get("/api/bpjs-requests/track/:code", trackLimiter, (req, res) => {
   res.setHeader("Cache-Control", "no-store");
   const code = String(req.params.code || "").trim().toUpperCase();
   if (!code) {
@@ -483,7 +527,7 @@ app.get("/api/bpjs-requests/track/:code", (req, res) => {
   });
 });
 
-app.post("/api/builder-requests", (req, res) => {
+app.post("/api/builder-requests", submitLimiter, (req, res) => {
   const body = req.body || {};
   const nama = String(body.nama || "").trim().slice(0, 120);
   const hp = String(body.hp || "").trim().slice(0, 40);
@@ -520,7 +564,7 @@ app.post("/api/builder-requests", (req, res) => {
   res.json({ success: true, request: item });
 });
 
-app.get("/api/builder-requests/track/:code", (req, res) => {
+app.get("/api/builder-requests/track/:code", trackLimiter, (req, res) => {
   res.setHeader("Cache-Control", "no-store");
   const code = String(req.params.code || "").trim().toUpperCase();
   if (!code) {
@@ -548,7 +592,7 @@ app.get("/api/builder-requests/track/:code", (req, res) => {
   });
 });
 
-app.post("/api/website-requests", (req, res) => {
+app.post("/api/website-requests", submitLimiter, (req, res) => {
   const body = req.body || {};
   const nama = String(body.nama || "").trim().slice(0, 120);
   const hp = String(body.hp || "").trim().slice(0, 40);
@@ -584,7 +628,7 @@ app.post("/api/website-requests", (req, res) => {
   res.json({ success: true, request: item });
 });
 
-app.get("/api/website-requests/track/:code", (req, res) => {
+app.get("/api/website-requests/track/:code", trackLimiter, (req, res) => {
   res.setHeader("Cache-Control", "no-store");
   const code = String(req.params.code || "").trim().toUpperCase();
   if (!code) {
@@ -612,12 +656,12 @@ app.get("/api/website-requests/track/:code", (req, res) => {
   });
 });
 
-app.post("/api/scrap-requests", (req, res) => {
+app.post("/api/scrap-requests", submitLimiter, (req, res) => {
   const body = req.body || {};
-  const nama = String(body.nama || "").trim().slice(0, 120);
-  const hp = String(body.hp || "").trim().slice(0, 40);
-  const jenisBarang = String(body.jenisBarang || "Elektronik Bekas (PC/Laptop/Server/AC/TV)").trim().slice(0, 160);
-  const lokasi = String(body.lokasi || "").trim().slice(0, 300);
+  const nama = stripCtrl(body.nama, 120);
+  const hp = stripCtrl(body.hp, 40);
+  const jenisBarang = stripCtrl(body.jenisBarang || "Elektronik Bekas (PC/Laptop/Server/AC/TV)", 160);
+  const lokasi = stripCtrl(body.lokasi, 300);
   if (!nama || !hp || !lokasi) {
     return res.status(400).json({ error: "Nama penjual, nomor WhatsApp/HP, dan lokasi jemput wajib diisi." });
   }
@@ -636,8 +680,8 @@ app.post("/api/scrap-requests", (req, res) => {
     jenisBarang,
     perkiraanBerat: String(body.perkiraanBerat || "").trim().slice(0, 80),
     lokasi,
-    nilaiDeal: Math.max(0, Number(body.nilaiDeal) || 0),
-    catatan: String(body.catatan || "").trim().slice(0, 500),
+    nilaiDeal: clampMoney(body.nilaiDeal, 0),
+    catatan: stripCtrl(body.catatan, 500),
     catatanAdmin: "",
     createdAt: nowStr,
     updatedAt: nowStr,
@@ -648,7 +692,7 @@ app.post("/api/scrap-requests", (req, res) => {
   res.json({ success: true, request: item });
 });
 
-app.get("/api/scrap-requests/track/:code", (req, res) => {
+app.get("/api/scrap-requests/track/:code", trackLimiter, (req, res) => {
   res.setHeader("Cache-Control", "no-store");
   const code = String(req.params.code || "").trim().toUpperCase();
   if (!code) {
@@ -1311,7 +1355,7 @@ function answerLocallyFromAppData(
   ].join("\n");
 }
 
-app.post("/api/ai/assistant", async (req, res) => {
+app.post("/api/ai/assistant", aiLimiter, async (req, res) => {
   try {
     const { messages, mode, systemContext } = req.body || {};
     if (!Array.isArray(messages) || messages.length === 0) {
@@ -1356,8 +1400,10 @@ app.post("/api/ai/assistant", async (req, res) => {
 function getPublicBaseUrl(req: express.Request) {
   const envUrl = process.env.APP_URL?.trim();
   if (envUrl) return envUrl.replace(/\/+$/, "");
-  const proto = String(req.headers["x-forwarded-proto"] || req.protocol || "https").split(",")[0].trim();
-  const host = String(req.headers["x-forwarded-host"] || req.get("host") || "").split(",")[0].trim();
+  const protoRaw = String(req.headers["x-forwarded-proto"] || req.protocol || "https").split(",")[0].trim().toLowerCase();
+  const proto = protoRaw === "http" ? "http" : "https";
+  const hostRaw = String(req.headers["x-forwarded-host"] || req.get("host") || "").split(",")[0].trim();
+  const host = /^[a-zA-Z0-9.\-:]+$/.test(hostRaw) ? hostRaw : "";
   return host ? `${proto}://${host}` : "";
 }
 

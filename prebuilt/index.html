@@ -18,7 +18,7 @@
     <meta name="language" content="Indonesian" />
     <meta name="geo.region" content="ID-BT" />
     <meta name="geo.placename" content="Palanyar, Kec. Cipeucang, Kabupaten Pandeglang, Banten 14722, Indonesia" />
-    <meta name="theme-color" content="#172554" />
+    <meta name="theme-color" content="#094a7a" />
 
     <!-- OpenGraph Social Cards -->
     <meta property="og:type" content="website" />
@@ -282,127 +282,150 @@
         position: relative;
         overflow: hidden;
         border-radius: 28px;
+        margin-top: 24px;
         background:
-          radial-gradient(420px 260px at 8% 8%, rgba(16, 185, 129, 0.16), transparent 65%),
-          radial-gradient(340px 220px at 14% 96%, rgba(245, 158, 11, 0.14), transparent 70%),
-          radial-gradient(360px 240px at 90% 92%, rgba(16, 185, 129, 0.15), transparent 70%),
-          linear-gradient(160deg, #0d1a30 0%, #0b1526 55%, #0c172b 100%);
-        color: #f8fafc;
-        border: 1px solid rgba(148, 163, 184, 0.18);
-        box-shadow: 0 26px 56px -22px rgba(2, 6, 23, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+          radial-gradient(520px 320px at 8% 0%, rgba(28, 134, 198, 0.7), transparent 68%),
+          radial-gradient(420px 280px at 94% 6%, rgba(4, 72, 118, 0.52), transparent 68%),
+          linear-gradient(155deg, #0b5d94 0%, #094a7a 52%, #052e52 100%);
+        color: #ffffff;
+        border: 1px solid rgba(186, 224, 248, 0.28);
+        box-shadow: 0 22px 48px -18px rgba(2, 24, 46, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+      }
+      .solap-nc-shell::after {
+        content: "";
+        position: absolute;
+        left: -6%;
+        right: -6%;
+        bottom: -44px;
+        height: 110px;
+        border-radius: 50% 50% 0 0 / 100% 100% 0 0;
+        background: linear-gradient(180deg, rgba(4, 38, 69, 0.58) 0%, rgba(3, 25, 48, 0.88) 100%);
+        pointer-events: none;
       }
       .solap-nc-topbar {
+        position: relative;
+        z-index: 1;
         display: flex;
         flex-wrap: wrap;
         align-items: center;
         justify-content: space-between;
         gap: 8px 16px;
-        padding: 13px 24px;
-        border-bottom: 1px solid rgba(148, 163, 184, 0.14);
-        background: rgba(255, 255, 255, 0.02);
+        padding: 15px 24px;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.16);
+        background: rgba(3, 30, 56, 0.22);
       }
       .solap-nc-topbar-left {
         display: inline-flex;
         align-items: center;
         gap: 10px;
-        font-size: 11px;
+        font-size: 12px;
         font-weight: 800;
-        letter-spacing: 0.11em;
+        letter-spacing: 0.06em;
         text-transform: uppercase;
-        color: #f1f5f9;
+        color: #ffffff;
+        text-shadow: 0 1px 4px rgba(2, 20, 40, 0.35);
       }
       .solap-nc-dot {
-        width: 8px;
-        height: 8px;
+        width: 9px;
+        height: 9px;
         border-radius: 9999px;
-        background: #34d399;
-        box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.18), 0 0 12px rgba(52, 211, 153, 0.85);
+        background: linear-gradient(180deg, #42da6e 0%, #1ba64a 100%);
+        box-shadow: 0 0 0 3px rgba(66, 218, 110, 0.26);
         flex-shrink: 0;
       }
       .solap-nc-topbar-right {
-        font-size: 11px;
-        font-weight: 600;
-        color: #cbd5e1;
+        font-size: 12px;
+        font-weight: 700;
+        color: rgba(226, 242, 255, 0.92);
       }
       .solap-nc-grid {
+        position: relative;
+        z-index: 1;
         display: grid;
         grid-template-columns: minmax(0, 1fr);
+        gap: 18px;
+        padding: 20px;
       }
       .solap-nc-col {
         position: relative;
         overflow: hidden;
-        padding: 26px 24px 28px;
+        padding: 24px 22px 22px;
         display: flex;
         flex-direction: column;
-        gap: 20px;
+        gap: 18px;
         min-width: 0;
-      }
-      .solap-nc-col + .solap-nc-col {
-        border-top: 1px solid rgba(148, 163, 184, 0.14);
+        border-radius: 22px;
+        background: linear-gradient(180deg, #ffffff 0%, #f1f6fb 82%, #e4eef7 100%);
+        color: #0b2d4d;
+        border: 1px solid rgba(255, 255, 255, 0.95);
+        box-shadow:
+          0 7px 0 #8cb2cf,
+          0 16px 30px -12px rgba(2, 22, 44, 0.5),
+          inset 0 2px 0 rgba(255, 255, 255, 0.96);
       }
       @media (min-width: 1024px) {
         .solap-nc-topbar {
-          padding: 14px 32px;
+          padding: 16px 32px;
         }
         .solap-nc-grid {
           grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: 22px;
+          padding: 24px 28px 28px;
         }
         .solap-nc-col {
-          padding: 30px 30px 28px;
-        }
-        .solap-nc-col + .solap-nc-col {
-          border-top: 0;
-        }
-        .solap-nc-col:nth-child(even) {
-          border-left: 1px solid rgba(148, 163, 184, 0.14);
-        }
-        .solap-nc-col:nth-child(n + 3) {
-          border-top: 1px solid rgba(148, 163, 184, 0.14);
+          padding: 26px 26px 24px;
         }
       }
       .solap-nc-eyebrow-sky {
-        background: rgba(56, 189, 248, 0.12);
-        border-color: rgba(56, 189, 248, 0.38);
-        color: #7dd3fc;
+        background: linear-gradient(180deg, #3baef5 0%, #1678bd 65%, #0e5991 100%);
+        border-color: rgba(255, 255, 255, 0.45);
+        color: #ffffff;
+        box-shadow: 0 3px 0 #09416c, 0 6px 12px rgba(14, 89, 145, 0.25), inset 0 1px 1px rgba(255, 255, 255, 0.5);
       }
       .solap-nc-chip-sky {
-        background: rgba(56, 189, 248, 0.12);
-        border-color: rgba(56, 189, 248, 0.35);
-        color: #bae6fd;
+        background: #e6f3fc;
+        border-color: #b7dcf5;
+        color: #0a4e80;
       }
       .solap-nc-promo-row {
         display: flex;
+        flex-wrap: wrap;
         align-items: center;
         justify-content: space-between;
         gap: 10px;
-        padding: 10px 13px;
-        border-radius: 14px;
-        background: linear-gradient(135deg, rgba(37, 99, 235, 0.24) 0%, rgba(15, 23, 42, 0.6) 100%);
-        border: 1px solid rgba(96, 165, 250, 0.3);
+        padding: 12px 14px;
+        border-radius: 16px;
+        background: linear-gradient(180deg, #0b5d94 0%, #073e68 100%);
+        border: 1px solid rgba(255, 255, 255, 0.22);
+        box-shadow: 0 4px 0 #052c4a, inset 0 1px 0 rgba(255, 255, 255, 0.25);
+        color: #ffffff;
       }
       .solap-nc-price-tag {
-        font-size: 19px;
+        font-size: 20px;
         font-weight: 900;
-        color: #fcd34d;
+        color: #ffd159;
         letter-spacing: -0.02em;
         line-height: 1.1;
+        font-variant-numeric: tabular-nums;
       }
       .solap-nc-price-cap {
         font-size: 10px;
         font-weight: 700;
-        color: #cbd5e1;
+        color: rgba(226, 242, 255, 0.9);
         text-transform: uppercase;
         letter-spacing: 0.05em;
       }
       .solap-nc-video-btn {
         appearance: none;
-        border: 1px solid rgba(251, 191, 36, 0.45);
-        background: rgba(251, 191, 36, 0.14);
-        color: #fde68a;
-        border-radius: 11px;
-        padding: 7px 11px;
+        border: 0;
+        background: linear-gradient(180deg, #ffd159 0%, #eb9f22 62%, #c8760d 100%);
+        color: #ffffff;
+        text-shadow: 0 1px 2px rgba(102, 50, 0, 0.35);
+        box-shadow: 0 3px 0 #8f5106, inset 0 1px 1px rgba(255, 255, 255, 0.55);
+        border-radius: 9999px;
+        padding: 7px 14px;
         font-size: 10.5px;
-        font-weight: 800;
+        font-weight: 900;
         letter-spacing: 0.04em;
         text-transform: uppercase;
         display: inline-flex;
@@ -410,27 +433,27 @@
         gap: 6px;
         cursor: pointer;
         white-space: nowrap;
-        transition: background-color 0.18s ease, transform 0.18s ease;
+        transition: filter 0.16s ease, transform 0.16s ease;
       }
       .solap-nc-video-btn:hover {
-        background: rgba(251, 191, 36, 0.24);
+        filter: brightness(1.05);
         transform: translateY(-1px);
       }
       .solap-nc-video-preview {
         width: 100%;
         border-radius: 16px;
-        border: 1px solid rgba(148, 163, 184, 0.2);
-        background: #020617;
+        border: 1px solid #b8d3e8;
+        background: #042542;
         max-height: 360px;
         display: block;
       }
       .solap-nc-watermark {
         position: absolute;
-        top: 18px;
-        right: 18px;
-        width: 170px;
-        height: 170px;
-        color: rgba(148, 197, 255, 0.055);
+        top: 14px;
+        right: 14px;
+        width: 148px;
+        height: 148px;
+        color: rgba(11, 93, 148, 0.06);
         pointer-events: none;
         user-select: none;
       }
@@ -439,107 +462,108 @@
         z-index: 1;
         display: flex;
         flex-direction: column;
-        gap: 14px;
+        gap: 13px;
       }
       .solap-nc-eyebrow {
         display: inline-flex;
         align-items: center;
         gap: 7px;
         width: fit-content;
-        padding: 5px 12px;
+        padding: 6px 15px;
         border-radius: 9999px;
-        font-size: 10px;
-        font-weight: 800;
-        letter-spacing: 0.08em;
+        font-size: 10.5px;
+        font-weight: 900;
+        letter-spacing: 0.06em;
         text-transform: uppercase;
-        border: 1px solid;
+        border: 0;
+        text-shadow: 0 1px 2px rgba(0, 0, 0, 0.22);
       }
       .solap-nc-eyebrow-emerald {
-        background: rgba(16, 185, 129, 0.1);
-        border-color: rgba(52, 211, 153, 0.35);
-        color: #6ee7b7;
+        background: linear-gradient(180deg, #42da6e 0%, #1ba64a 62%, #138038 100%);
+        color: #ffffff;
+        box-shadow: 0 3px 0 #0d5e28, 0 6px 12px rgba(19, 128, 56, 0.28), inset 0 1px 1px rgba(255, 255, 255, 0.55);
       }
       .solap-nc-eyebrow-amber {
-        background: rgba(251, 191, 36, 0.1);
-        border-color: rgba(251, 191, 36, 0.38);
-        color: #fcd34d;
+        background: linear-gradient(180deg, #ffd159 0%, #eb9f22 60%, #c8760d 100%);
+        color: #ffffff;
+        box-shadow: 0 3px 0 #8f5106, 0 6px 12px rgba(200, 118, 13, 0.28), inset 0 1px 1px rgba(255, 255, 255, 0.6);
       }
       .solap-nc-title {
         margin: 0;
-        font-size: 24px;
-        line-height: 1.2;
-        font-weight: 800;
+        font-size: 22px;
+        line-height: 1.22;
+        font-weight: 900;
         letter-spacing: -0.02em;
-        color: #ffffff;
+        color: #071e36;
       }
       @media (min-width: 640px) {
         .solap-nc-title {
-          font-size: 26px;
+          font-size: 24px;
         }
       }
       .solap-nc-desc {
         margin: 0;
         font-size: 13px;
         line-height: 1.62;
-        color: #cbd5e1;
+        color: #3f5a75;
       }
       .solap-nc-desc strong {
-        color: #ffffff;
+        color: #073357;
         font-weight: 800;
       }
       .solap-nc-chips {
         display: flex;
         flex-wrap: wrap;
-        gap: 8px;
+        gap: 7px;
         padding-top: 2px;
       }
       .solap-nc-chip {
         display: inline-flex;
         align-items: center;
         gap: 6px;
-        padding: 6px 11px;
+        padding: 5px 10px;
         border-radius: 10px;
         font-size: 10px;
         font-weight: 800;
-        letter-spacing: 0.05em;
+        letter-spacing: 0.04em;
         text-transform: uppercase;
         border: 1px solid;
         white-space: nowrap;
       }
       .solap-nc-chip-amber {
-        background: rgba(245, 158, 11, 0.1);
-        border-color: rgba(251, 191, 36, 0.35);
-        color: #fcd34d;
+        background: #fff5db;
+        border-color: #f3cc73;
+        color: #8f5106;
       }
       .solap-nc-chip-slate {
-        background: rgba(51, 65, 85, 0.42);
-        border-color: rgba(148, 163, 184, 0.28);
-        color: #e2e8f0;
+        background: #e9f2f9;
+        border-color: #c2d9ea;
+        color: #163d60;
       }
       .solap-nc-chip-emerald {
-        background: rgba(16, 185, 129, 0.11);
-        border-color: rgba(52, 211, 153, 0.32);
-        color: #6ee7b7;
+        background: #e6f8ec;
+        border-color: #9be2b2;
+        color: #116b2f;
       }
       .solap-nc-note {
         display: flex;
         align-items: flex-start;
         gap: 10px;
-        padding: 12px 14px;
+        padding: 11px 13px;
         border-radius: 14px;
-        background: rgba(255, 255, 255, 0.04);
-        border: 1px solid rgba(148, 163, 184, 0.16);
-        font-size: 11px;
+        background: #e9f2f9;
+        border: 1px solid #c3d9ea;
+        font-size: 11.5px;
         line-height: 1.5;
-        color: #cbd5e1;
+        color: #314e6b;
         margin-top: 2px;
       }
       .solap-nc-note strong {
-        color: #ffffff;
-        font-weight: 700;
+        color: #073357;
+        font-weight: 800;
       }
       .solap-nc-note-ico {
-        color: #94a3b8;
+        color: #0b5d94;
         flex-shrink: 0;
         margin-top: 1px;
       }
@@ -547,10 +571,10 @@
         position: relative;
         z-index: 1;
         margin-top: auto;
-        padding-top: 8px;
+        padding-top: 6px;
         display: grid;
         grid-template-columns: minmax(0, 1fr);
-        gap: 12px;
+        gap: 11px;
       }
       @media (min-width: 560px) {
         .solap-nc-actions {
@@ -561,43 +585,40 @@
         appearance: none;
         border: 1px solid transparent;
         border-radius: 18px;
-        padding: 15px 15px 14px;
-        min-height: 132px;
+        padding: 14px 14px 13px;
+        min-height: 122px;
         display: flex;
         flex-direction: column;
         justify-content: space-between;
         text-align: left;
         text-decoration: none;
         cursor: pointer;
-        transition: transform 0.18s ease, box-shadow 0.18s ease, filter 0.18s ease, background-color 0.18s ease;
+        transition: transform 0.16s ease, box-shadow 0.16s ease, filter 0.16s ease;
       }
       .solap-nc-tile:hover {
         transform: translateY(-2px);
+        filter: brightness(1.03);
+      }
+      .solap-nc-tile:active {
+        transform: translateY(2px);
       }
       .solap-nc-tile-amber {
-        background: linear-gradient(145deg, #fcd34d 0%, #fbbf24 52%, #f59e0b 100%);
-        color: #0b1120;
-        box-shadow: 0 14px 28px -14px rgba(245, 158, 11, 0.72);
-      }
-      .solap-nc-tile-amber:hover {
-        filter: brightness(1.04);
+        background: linear-gradient(180deg, #ff9d4c 0%, #f16a1f 58%, #d24b0a 100%);
+        color: #ffffff;
+        box-shadow: 0 5px 0 #993204, 0 12px 22px -10px rgba(2, 18, 36, 0.4), inset 0 2px 2px rgba(255, 224, 188, 0.65);
+        text-shadow: 0 1px 2px rgba(102, 28, 0, 0.35);
       }
       .solap-nc-tile-glass {
-        background: rgba(255, 255, 255, 0.055);
-        border-color: rgba(148, 163, 184, 0.2);
+        background: linear-gradient(180deg, #1b7ec2 0%, #0b5d94 60%, #073e68 100%);
+        border-color: rgba(255, 255, 255, 0.28);
         color: #ffffff;
-      }
-      .solap-nc-tile-glass:hover {
-        background: rgba(255, 255, 255, 0.1);
-        border-color: rgba(148, 163, 184, 0.34);
+        box-shadow: 0 5px 0 #052c4a, 0 12px 22px -10px rgba(2, 22, 44, 0.38), inset 0 1px 1px rgba(255, 255, 255, 0.35);
       }
       .solap-nc-tile-emerald {
-        background: linear-gradient(145deg, #34d399 0%, #10b981 52%, #059669 100%);
+        background: linear-gradient(180deg, #42da6e 0%, #1ba64a 62%, #138038 100%);
         color: #ffffff;
-        box-shadow: 0 14px 28px -14px rgba(16, 185, 129, 0.65);
-      }
-      .solap-nc-tile-emerald:hover {
-        filter: brightness(1.04);
+        box-shadow: 0 5px 0 #0d5e28, 0 12px 22px -10px rgba(19, 128, 56, 0.42), inset 0 1px 1px rgba(255, 255, 255, 0.55);
+        text-shadow: 0 1px 2px rgba(0, 50, 18, 0.3);
       }
       .solap-nc-tile-top {
         display: flex;
@@ -606,31 +627,31 @@
         width: 100%;
       }
       .solap-nc-icon-box {
-        width: 36px;
-        height: 36px;
+        width: 34px;
+        height: 34px;
         border-radius: 11px;
         display: inline-flex;
         align-items: center;
         justify-content: center;
       }
       .solap-nc-tile-amber .solap-nc-icon-box {
-        background: rgba(15, 23, 42, 0.11);
-        color: #0b1120;
+        background: rgba(255, 255, 255, 0.22);
+        color: #ffffff;
       }
       .solap-nc-icon-sky {
-        background: rgba(56, 189, 248, 0.15);
-        color: #7dd3fc;
+        background: rgba(255, 255, 255, 0.2);
+        color: #ffffff;
       }
       .solap-nc-icon-gold {
-        background: rgba(251, 191, 36, 0.15);
-        color: #fcd34d;
+        background: rgba(255, 209, 89, 0.25);
+        color: #ffe494;
       }
       .solap-nc-tile-emerald .solap-nc-icon-box {
-        background: rgba(255, 255, 255, 0.18);
+        background: rgba(255, 255, 255, 0.22);
         color: #ffffff;
       }
       .solap-nc-arrow {
-        opacity: 0.72;
+        opacity: 0.85;
         transition: transform 0.18s ease, opacity 0.18s ease;
       }
       .solap-nc-tile:hover .solap-nc-arrow {
@@ -638,12 +659,12 @@
         opacity: 1;
       }
       .solap-nc-tile-label {
-        font-size: 12px;
+        font-size: 11.5px;
         font-weight: 900;
         line-height: 1.25;
         letter-spacing: -0.01em;
         text-transform: uppercase;
-        margin-top: 16px;
+        margin-top: 14px;
       }
       .solap-nc-tile-sub {
         font-size: 10.5px;
@@ -652,13 +673,860 @@
         margin-top: 4px;
       }
       .solap-nc-tile-amber .solap-nc-tile-sub {
-        color: rgba(11, 17, 32, 0.76);
+        color: rgba(255, 244, 232, 0.92);
       }
       .solap-nc-tile-glass .solap-nc-tile-sub {
-        color: #cbd5e1;
+        color: rgba(226, 242, 255, 0.9);
       }
       .solap-nc-tile-emerald .solap-nc-tile-sub {
-        color: rgba(236, 253, 245, 0.92);
+        color: rgba(236, 253, 245, 0.94);
+      }
+    </style>
+    <style id="solap-promo-banner-styles">
+      .solap-promo-wrap {
+        position: relative;
+        overflow: hidden;
+        border-radius: 24px;
+        padding: 26px 22px 24px;
+        color: #ffffff;
+        background:
+          radial-gradient(520px 340px at 8% 0%, rgba(28, 134, 198, 0.72), transparent 68%),
+          radial-gradient(420px 300px at 96% 8%, rgba(4, 72, 118, 0.55), transparent 68%),
+          linear-gradient(155deg, #0b5d94 0%, #094a7a 52%, #052e52 100%);
+        box-shadow: 0 22px 46px -20px rgba(3, 28, 52, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+        margin-bottom: 24px;
+      }
+      @media (min-width: 640px) {
+        .solap-promo-wrap {
+          padding: 32px 34px 28px;
+          border-radius: 28px;
+        }
+      }
+      .solap-promo-arc-tr {
+        position: absolute;
+        top: -90px;
+        right: -70px;
+        width: 300px;
+        height: 300px;
+        border-radius: 9999px;
+        background: radial-gradient(circle, rgba(2, 34, 62, 0.34) 0%, rgba(2, 34, 62, 0.08) 70%, transparent 100%);
+        pointer-events: none;
+      }
+      .solap-promo-arc-bl {
+        position: absolute;
+        bottom: -110px;
+        left: -60px;
+        width: 260px;
+        height: 260px;
+        border-radius: 9999px;
+        background: radial-gradient(circle, rgba(16, 126, 192, 0.36) 0%, transparent 72%);
+        pointer-events: none;
+      }
+      .solap-promo-wave {
+        position: absolute;
+        left: -6%;
+        right: -6%;
+        bottom: -36px;
+        height: 112px;
+        border-radius: 50% 50% 0 0 / 100% 100% 0 0;
+        background: linear-gradient(180deg, rgba(4, 38, 69, 0.72) 0%, rgba(3, 25, 48, 0.94) 100%);
+        pointer-events: none;
+      }
+      .solap-promo-inner {
+        position: relative;
+        z-index: 1;
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+      }
+      .solap-promo-logo-tile {
+        width: 78px;
+        height: 78px;
+        border-radius: 22px;
+        padding: 7px;
+        background: linear-gradient(180deg, #ffffff 0%, #eaf3fa 100%);
+        border: 1px solid rgba(255, 255, 255, 0.92);
+        box-shadow: 0 5px 0 rgba(166, 199, 224, 0.75), 0 14px 28px rgba(2, 24, 48, 0.4), inset 0 2px 3px rgba(255, 255, 255, 0.9);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        overflow: hidden;
+      }
+      .solap-promo-logo-tile img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        border-radius: 15px;
+        display: block;
+      }
+      .solap-promo-head {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+      .solap-promo-title {
+        margin: 0;
+        font-size: clamp(24px, 3.6vw, 38px);
+        line-height: 1.14;
+        font-weight: 900;
+        letter-spacing: -0.025em;
+        color: #ffffff;
+        text-shadow: 0 2px 10px rgba(2, 24, 48, 0.35);
+        text-wrap: balance;
+      }
+      .solap-promo-sub {
+        margin: 0;
+        font-size: clamp(13px, 1.5vw, 16px);
+        font-weight: 500;
+        color: rgba(226, 242, 255, 0.92);
+        line-height: 1.45;
+      }
+      .solap-promo-cards {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 16px;
+        margin-top: 4px;
+      }
+      @media (min-width: 720px) {
+        .solap-promo-cards {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: 20px;
+        }
+      }
+      .solap-promo-card {
+        appearance: none;
+        width: 100%;
+        text-align: left;
+        border: 1px solid rgba(255, 255, 255, 0.95);
+        border-radius: 22px;
+        padding: 18px 20px 18px;
+        background: linear-gradient(180deg, #ffffff 0%, #f1f6fb 82%, #e4eef7 100%);
+        color: #0b2d4d;
+        box-shadow:
+          0 7px 0 #8cb2cf,
+          0 16px 32px -10px rgba(2, 22, 44, 0.55),
+          inset 0 2px 0 rgba(255, 255, 255, 0.95);
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 8px;
+        cursor: pointer;
+        transition: transform 0.18s ease, box-shadow 0.18s ease;
+      }
+      .solap-promo-card:hover {
+        transform: translateY(-2px);
+        box-shadow:
+          0 9px 0 #8cb2cf,
+          0 20px 36px -10px rgba(2, 22, 44, 0.62),
+          inset 0 2px 0 rgba(255, 255, 255, 1);
+      }
+      .solap-promo-card:active {
+        transform: translateY(2px);
+        box-shadow:
+          0 3px 0 #8cb2cf,
+          0 8px 18px -6px rgba(2, 22, 44, 0.45);
+      }
+      .solap-promo-pill {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        padding: 6px 18px;
+        border-radius: 9999px;
+        font-size: 11px;
+        font-weight: 900;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: #ffffff;
+        text-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+        margin-bottom: 4px;
+      }
+      .solap-promo-pill-green {
+        background: linear-gradient(180deg, #42da6e 0%, #1ba64a 62%, #138038 100%);
+        box-shadow: 0 3px 0 #0d5e28, 0 6px 12px rgba(19, 128, 56, 0.35), inset 0 1px 1px rgba(255, 255, 255, 0.55);
+      }
+      .solap-promo-pill-gold {
+        background: linear-gradient(180deg, #ffd159 0%, #eb9f22 60%, #c8760d 100%);
+        box-shadow: 0 3px 0 #8f5106, 0 6px 12px rgba(200, 118, 13, 0.35), inset 0 1px 1px rgba(255, 255, 255, 0.6);
+      }
+      .solap-promo-route {
+        font-size: clamp(15px, 1.8vw, 19px);
+        font-weight: 900;
+        color: #071e36;
+        line-height: 1.25;
+        letter-spacing: -0.01em;
+      }
+      .solap-promo-meta {
+        font-size: 12px;
+        font-weight: 600;
+        color: #46617d;
+        line-height: 1.35;
+      }
+      .solap-promo-price-row {
+        display: flex;
+        align-items: baseline;
+        gap: 4px;
+        margin-top: 2px;
+      }
+      .solap-promo-price {
+        font-size: clamp(24px, 3vw, 34px);
+        font-weight: 900;
+        color: #073357;
+        letter-spacing: -0.03em;
+        line-height: 1.05;
+      }
+      .solap-promo-unit {
+        font-size: 15px;
+        font-weight: 700;
+        color: #546e88;
+      }
+      .solap-promo-foot {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 14px 20px;
+        padding-top: 8px;
+      }
+      .solap-promo-cta {
+        appearance: none;
+        border: 0;
+        border-radius: 9999px;
+        padding: 13px 34px;
+        font-size: 16px;
+        font-weight: 900;
+        letter-spacing: -0.01em;
+        color: #ffffff;
+        background: linear-gradient(180deg, #ff9d4c 0%, #f16a1f 58%, #d24b0a 100%);
+        box-shadow:
+          0 5px 0 #993204,
+          0 14px 26px rgba(2, 18, 36, 0.45),
+          inset 0 2px 2px rgba(255, 224, 188, 0.72);
+        text-shadow: 0 1px 2px rgba(102, 28, 0, 0.45);
+        cursor: pointer;
+        transition: transform 0.16s ease, filter 0.16s ease;
+      }
+      .solap-promo-cta:hover {
+        filter: brightness(1.05);
+        transform: translateY(-1px);
+      }
+      .solap-promo-cta:active {
+        transform: translateY(2px);
+        box-shadow:
+          0 2px 0 #993204,
+          0 8px 16px rgba(2, 18, 36, 0.4);
+      }
+      .solap-promo-contact {
+        font-size: 13.5px;
+        font-weight: 600;
+        color: rgba(235, 245, 255, 0.94);
+        text-decoration: none;
+        transition: color 0.16s ease;
+      }
+      .solap-promo-contact:hover {
+        color: #fde68a;
+        text-decoration: underline;
+      }
+    </style>
+    <style id="solap-ocean-theme">
+      /* Unified Ocean-Blue Glossy 3D Public Website Theme */
+      body {
+        background: #07385f;
+        color: #071e36;
+      }
+      .solap-app-shell[data-solap-view="catalog"] {
+        background:
+          radial-gradient(760px 460px at 10% 0%, rgba(28, 134, 198, 0.56), transparent 68%),
+          radial-gradient(640px 420px at 94% 6%, rgba(8, 102, 162, 0.42), transparent 68%),
+          radial-gradient(720px 520px at 50% 62%, rgba(16, 126, 192, 0.2), transparent 72%),
+          linear-gradient(180deg, #0b5d94 0%, #094a7a 28%, #07385f 66%, #042542 100%) !important;
+        color: #ffffff;
+      }
+      .solap-app-shell[data-solap-view="admin"] {
+        background: linear-gradient(180deg, #edf4fa 0%, #e1edf7 100%) !important;
+        color: #071e36;
+      }
+
+      /* Ocean-Blue Sticky Header */
+      .solap-header {
+        background: linear-gradient(180deg, rgba(11, 93, 148, 0.94) 0%, rgba(7, 56, 95, 0.96) 100%) !important;
+        backdrop-filter: blur(14px);
+        -webkit-backdrop-filter: blur(14px);
+        border-bottom: 1px solid rgba(186, 224, 248, 0.28) !important;
+        box-shadow: 0 12px 30px -14px rgba(2, 22, 44, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.2) !important;
+      }
+      .solap-header .solap-hdr-btn {
+        background: linear-gradient(180deg, #ffffff 0%, #eaf3fa 100%);
+        color: #073357;
+        border: 1px solid rgba(255, 255, 255, 0.92);
+        box-shadow: 0 3px 0 #8cb2cf, 0 8px 16px -8px rgba(2, 22, 44, 0.45);
+      }
+      .solap-header .solap-hdr-btn:hover {
+        filter: brightness(1.03);
+        transform: translateY(-1px);
+      }
+      .solap-header button[title*="Asisten AI"] {
+        background: linear-gradient(180deg, #ffd159 0%, #eb9f22 62%, #c8760d 100%) !important;
+        color: #ffffff !important;
+        border: 0 !important;
+        box-shadow: 0 3px 0 #8f5106, 0 8px 16px -6px rgba(2, 22, 44, 0.42), inset 0 1px 1px rgba(255, 255, 255, 0.55) !important;
+        text-shadow: 0 1px 2px rgba(102, 50, 0, 0.35);
+      }
+      .solap-header button[title*="Asisten AI"] svg {
+        color: #ffffff !important;
+      }
+      .solap-header button[title*="Bagikan Link Katalog"] {
+        background: linear-gradient(180deg, #ffffff 0%, #e8f2fa 100%) !important;
+        color: #073357 !important;
+        border: 1px solid rgba(255, 255, 255, 0.95) !important;
+        box-shadow: 0 3px 0 #8cb2cf, 0 8px 16px -6px rgba(2, 22, 44, 0.4) !important;
+      }
+      .solap-header button[title*="Bagikan Link Katalog"] svg {
+        color: #0b5d94 !important;
+      }
+      .solap-header a[href*="wa.me"] {
+        background: linear-gradient(180deg, #42da6e 0%, #1ba64a 62%, #138038 100%) !important;
+        color: #ffffff !important;
+        border: 0 !important;
+        box-shadow: 0 3px 0 #0d5e28, 0 8px 16px -6px rgba(2, 22, 44, 0.4), inset 0 1px 1px rgba(255, 255, 255, 0.55) !important;
+        text-shadow: 0 1px 2px rgba(0, 50, 18, 0.28);
+      }
+      .solap-header a[href*="wa.me"] svg {
+        color: #ffffff !important;
+      }
+      .solap-header button:has(> span:last-child) {
+        white-space: nowrap;
+      }
+      .solap-header .bg-slate-100 {
+        background: rgba(4, 34, 62, 0.55) !important;
+        border-color: rgba(186, 224, 248, 0.28) !important;
+      }
+      .solap-header button.bg-slate-100 {
+        background: linear-gradient(180deg, #ff9d4c 0%, #f16a1f 58%, #d24b0a 100%) !important;
+        color: #ffffff !important;
+        border: 0 !important;
+        box-shadow: 0 3px 0 #993204, 0 8px 16px -6px rgba(2, 22, 44, 0.42), inset 0 1px 1px rgba(255, 224, 188, 0.65) !important;
+        text-shadow: 0 1px 2px rgba(102, 28, 0, 0.35);
+      }
+      .solap-header button.bg-slate-100 svg {
+        color: #ffffff !important;
+      }
+      .solap-header .text-slate-600 {
+        color: rgba(226, 242, 255, 0.9) !important;
+      }
+      .solap-header .text-slate-600:hover {
+        color: #ffffff !important;
+      }
+      .solap-header button.bg-blue-900 {
+        background: linear-gradient(180deg, #ff9d4c 0%, #f16a1f 58%, #d24b0a 100%) !important;
+        color: #ffffff !important;
+        box-shadow: 0 2px 0 #993204 !important;
+      }
+      .solap-header button[title*="Export Backup"],
+      .solap-header button[title*="Upload & Restore"],
+      .solap-header button[title*="Reset Data"] {
+        color: rgba(226, 242, 255, 0.92) !important;
+      }
+      .solap-header button[title*="Export Backup"]:hover,
+      .solap-header button[title*="Upload & Restore"]:hover,
+      .solap-header button[title*="Reset Data"]:hover {
+        background: rgba(255, 255, 255, 0.14) !important;
+        color: #ffffff !important;
+      }
+
+      /* Glossy Ocean-Blue Hero Card */
+      .solap-hero-ocean {
+        position: relative;
+        overflow: hidden;
+        border-radius: 28px;
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 20px;
+        background:
+          radial-gradient(540px 360px at 8% 0%, rgba(42, 156, 222, 0.7), transparent 68%),
+          radial-gradient(460px 300px at 96% 8%, rgba(4, 62, 108, 0.56), transparent 68%),
+          linear-gradient(155deg, #0d68a5 0%, #094a7a 52%, #052e52 100%) !important;
+        border: 1px solid rgba(186, 224, 248, 0.34);
+        box-shadow: 0 22px 48px -18px rgba(2, 24, 46, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.25) !important;
+        color: #ffffff;
+      }
+      @media (min-width: 720px) {
+        .solap-hero-ocean {
+          flex-direction: row;
+          align-items: center;
+          gap: 32px;
+        }
+      }
+      .solap-hero-ocean::after {
+        content: "";
+        position: absolute;
+        left: -6%;
+        right: -6%;
+        bottom: -44px;
+        height: 112px;
+        border-radius: 50% 50% 0 0 / 100% 100% 0 0;
+        background: linear-gradient(180deg, rgba(4, 38, 69, 0.68) 0%, rgba(3, 25, 48, 0.92) 100%);
+        pointer-events: none;
+      }
+      .solap-hero-ocean h2 {
+        text-shadow: 0 2px 10px rgba(2, 24, 48, 0.35);
+        text-wrap: balance;
+      }
+      .solap-hero-ocean p {
+        color: rgba(226, 242, 255, 0.94) !important;
+      }
+      .solap-hero-logo-tile {
+        position: relative;
+        z-index: 1;
+        flex-shrink: 0;
+        width: 148px;
+        padding: 12px 12px 11px;
+        border-radius: 26px;
+        background: linear-gradient(180deg, #ffffff 0%, #f1f6fb 80%, #e1edf7 100%);
+        border: 1px solid rgba(255, 255, 255, 0.96);
+        box-shadow:
+          0 7px 0 #8cb2cf,
+          0 20px 36px -10px rgba(2, 22, 44, 0.58),
+          inset 0 2px 2px rgba(255, 255, 255, 0.95);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        text-align: center;
+        gap: 6px;
+      }
+      @media (min-width: 720px) {
+        .solap-hero-logo-tile {
+          width: 184px;
+          padding: 14px 16px 14px;
+          border-radius: 30px;
+          margin-right: 12px;
+        }
+      }
+      .solap-hero-logo-imgbox {
+        width: 96px;
+        height: 96px;
+        border-radius: 18px;
+        overflow: hidden;
+        background: #ffffff;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      @media (min-width: 720px) {
+        .solap-hero-logo-imgbox {
+          width: 118px;
+          height: 118px;
+        }
+      }
+      .solap-hero-logo-imgbox img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        object-position: 50% 28%;
+        transform: scale(1.3);
+        display: block;
+      }
+      .solap-hero-logo-name {
+        font-size: 16px;
+        font-weight: 900;
+        letter-spacing: 0.04em;
+        color: #071e36;
+        line-height: 1.05;
+        text-transform: lowercase;
+      }
+      .solap-hero-logo-sub {
+        font-size: 8.5px;
+        font-weight: 800;
+        letter-spacing: 0.09em;
+        color: #0b5d94;
+        line-height: 1.2;
+        text-transform: uppercase;
+        white-space: nowrap;
+      }
+
+      /* Glossy 3D White Surface Cards */
+      .solap-surface-3d {
+        background: linear-gradient(180deg, #ffffff 0%, #f3f8fc 82%, #e6f0f8 100%) !important;
+        border: 1px solid rgba(255, 255, 255, 0.96) !important;
+        color: #0b2d4d !important;
+        border-radius: 26px !important;
+        box-shadow:
+          0 8px 0 #8cb2cf,
+          0 22px 40px -14px rgba(2, 22, 44, 0.52),
+          inset 0 2px 0 rgba(255, 255, 255, 0.96) !important;
+      }
+
+      /* Search & Action Controls */
+      .solap-search-3d {
+        background: linear-gradient(180deg, #ffffff 0%, #f3f8fc 100%) !important;
+        border: 1px solid rgba(255, 255, 255, 0.95) !important;
+        color: #071e36 !important;
+        border-radius: 18px !important;
+        box-shadow: 0 5px 0 #8cb2cf, 0 12px 24px -10px rgba(2, 22, 44, 0.45), inset 0 2px 0 rgba(255, 255, 255, 0.95) !important;
+      }
+      .solap-search-3d:focus {
+        border-color: #38bdf8 !important;
+        box-shadow: 0 5px 0 #5b9ac6, 0 0 0 4px rgba(56, 189, 248, 0.35), 0 12px 24px -10px rgba(2, 22, 44, 0.45) !important;
+      }
+      .solap-btn-3d-gold {
+        background: linear-gradient(180deg, #ffd159 0%, #eb9f22 60%, #c8760d 100%) !important;
+        color: #ffffff !important;
+        border: 0 !important;
+        border-radius: 9999px !important;
+        box-shadow: 0 5px 0 #8f5106, 0 12px 22px -8px rgba(2, 18, 36, 0.45), inset 0 2px 2px rgba(255, 255, 255, 0.58) !important;
+        text-shadow: 0 1px 2px rgba(102, 50, 0, 0.38);
+        transition: transform 0.16s ease, filter 0.16s ease;
+      }
+      .solap-btn-3d-gold:hover {
+        filter: brightness(1.05);
+        transform: translateY(-1px);
+      }
+      .solap-btn-3d-gold:active {
+        transform: translateY(2px);
+        box-shadow: 0 2px 0 #8f5106, 0 6px 12px -4px rgba(2, 18, 36, 0.4) !important;
+      }
+      .solap-btn-3d-gold svg {
+        color: #ffffff !important;
+      }
+      .solap-btn-3d-green {
+        background: linear-gradient(180deg, #42da6e 0%, #1ba64a 62%, #138038 100%) !important;
+        color: #ffffff !important;
+        border: 0 !important;
+        border-radius: 9999px !important;
+        box-shadow: 0 5px 0 #0d5e28, 0 12px 22px -8px rgba(2, 18, 36, 0.45), inset 0 2px 2px rgba(255, 255, 255, 0.58) !important;
+        text-shadow: 0 1px 2px rgba(0, 50, 18, 0.35);
+        transition: transform 0.16s ease, filter 0.16s ease;
+      }
+      .solap-btn-3d-green:hover {
+        filter: brightness(1.05);
+        transform: translateY(-1px);
+      }
+      .solap-btn-3d-green:active {
+        transform: translateY(2px);
+        box-shadow: 0 2px 0 #0d5e28, 0 6px 12px -4px rgba(2, 18, 36, 0.4) !important;
+      }
+      .solap-btn-3d-orange {
+        background: linear-gradient(180deg, #ff9d4c 0%, #f16a1f 58%, #d24b0a 100%) !important;
+        color: #ffffff !important;
+        border: 0 !important;
+        border-radius: 9999px !important;
+        box-shadow: 0 4px 0 #993204, 0 10px 20px -6px rgba(2, 18, 36, 0.42), inset 0 2px 2px rgba(255, 224, 188, 0.65) !important;
+        text-shadow: 0 1px 2px rgba(102, 28, 0, 0.38);
+      }
+      .solap-cat-pill {
+        background: linear-gradient(180deg, #ffffff 0%, #eaf3fa 100%) !important;
+        color: #073357 !important;
+        border: 1px solid rgba(255, 255, 255, 0.92) !important;
+        border-radius: 9999px !important;
+        box-shadow: 0 3px 0 #8cb2cf, 0 6px 12px -6px rgba(2, 22, 44, 0.35) !important;
+        transition: transform 0.15s ease, filter 0.15s ease;
+      }
+      .solap-cat-pill:hover {
+        transform: translateY(-1px);
+        filter: brightness(1.03);
+      }
+      .solap-cat-pill-active {
+        background: linear-gradient(180deg, #ff9d4c 0%, #f16a1f 58%, #d24b0a 100%) !important;
+        color: #ffffff !important;
+        border: 0 !important;
+        border-radius: 9999px !important;
+        box-shadow: 0 4px 0 #993204, 0 10px 18px -6px rgba(2, 18, 36, 0.42), inset 0 1px 1px rgba(255, 224, 188, 0.68) !important;
+        text-shadow: 0 1px 2px rgba(102, 28, 0, 0.35);
+      }
+      .solap-app-shell[data-solap-view="catalog"] .lucide-filter {
+        color: rgba(226, 242, 255, 0.9) !important;
+      }
+
+      /* Glossy 3D White Product Cards */
+      .solap-product-card {
+        background: linear-gradient(180deg, #ffffff 0%, #f2f7fc 84%, #e5eff8 100%) !important;
+        border: 1px solid rgba(255, 255, 255, 0.96) !important;
+        border-radius: 22px !important;
+        box-shadow:
+          0 7px 0 #8cb2cf,
+          0 16px 30px -12px rgba(2, 22, 44, 0.52),
+          inset 0 2px 0 rgba(255, 255, 255, 0.95) !important;
+        color: #071e36 !important;
+        transition: transform 0.18s ease, box-shadow 0.18s ease !important;
+      }
+      .solap-product-card:hover {
+        transform: translateY(-3px) !important;
+        box-shadow:
+          0 10px 0 #8cb2cf,
+          0 24px 38px -12px rgba(2, 22, 44, 0.62),
+          inset 0 2px 0 rgba(255, 255, 255, 1) !important;
+      }
+      .solap-product-imgwrap {
+        background: linear-gradient(180deg, #f6fafe 0%, #e4eff8 100%) !important;
+        border-bottom: 1px solid #d4e4f2;
+      }
+      .solap-product-card .text-blue-900,
+      .solap-product-card .text-slate-900,
+      .solap-product-card .text-slate-800 {
+        color: #073357 !important;
+        font-variant-numeric: tabular-nums;
+      }
+      .solap-product-card .bg-emerald-500 {
+        background: linear-gradient(180deg, #42da6e 0%, #1ba64a 62%, #138038 100%) !important;
+        border-radius: 9999px !important;
+        box-shadow: 0 2px 0 #0d5e28 !important;
+      }
+      .solap-product-card .bg-blue-900\/90 {
+        background: linear-gradient(180deg, #1b7ec2 0%, #0b5d94 62%, #073e68 100%) !important;
+        border-radius: 9999px !important;
+        box-shadow: 0 2px 0 #052c4a !important;
+      }
+
+      /* Glossy Ocean-Blue Footer */
+      .solap-footer-ocean {
+        background:
+          radial-gradient(520px 260px at 14% 0%, rgba(28, 134, 198, 0.34), transparent 70%),
+          linear-gradient(180deg, #07385f 0%, #04213b 100%) !important;
+        border-top: 1px solid rgba(186, 224, 248, 0.25) !important;
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+      }
+      .solap-footer-ocean button {
+        background: linear-gradient(180deg, #1b7ec2 0%, #0b5d94 100%) !important;
+        border: 1px solid rgba(255, 255, 255, 0.3) !important;
+        color: #ffffff !important;
+        opacity: 0.92 !important;
+        box-shadow: 0 3px 0 #052c4a;
+      }
+
+      /* Glossy 3D Floating AI Assistant Launcher */
+      .solap-fab-3d {
+        background: linear-gradient(180deg, #ff9d4c 0%, #f16a1f 58%, #d24b0a 100%) !important;
+        border: 2px solid rgba(255, 255, 255, 0.95) !important;
+        box-shadow: 0 5px 0 #993204, 0 16px 28px rgba(2, 18, 36, 0.52), inset 0 2px 2px rgba(255, 224, 188, 0.72) !important;
+        color: #ffffff !important;
+      }
+      .solap-fab-3d:hover {
+        filter: brightness(1.06);
+      }
+
+      /* Tabular numbers & smooth reduced-motion */
+      .solap-surface-3d .font-black,
+      .solap-promo-price {
+        font-variant-numeric: tabular-nums;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .solap-promo-card,
+        .solap-promo-cta,
+        .solap-nc-tile,
+        .solap-product-card,
+        .solap-btn-3d-gold,
+        .solap-btn-3d-green,
+        .solap-cat-pill {
+          transition: none !important;
+        }
+      }
+      /* Visi & Misi Ocean-Blue Glossy 3D Section */
+      .solap-vm-shell {
+        position: relative;
+        overflow: hidden;
+        border-radius: 28px;
+        margin-top: 0;
+        padding: 28px 22px 26px;
+        background:
+          radial-gradient(520px 320px at 8% 0%, rgba(28, 134, 198, 0.72), transparent 68%),
+          radial-gradient(420px 280px at 94% 8%, rgba(4, 72, 118, 0.54), transparent 68%),
+          linear-gradient(155deg, #0b5d94 0%, #094a7a 52%, #052e52 100%);
+        border: 1px solid rgba(186, 224, 248, 0.3);
+        box-shadow: 0 22px 48px -18px rgba(2, 24, 46, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+        color: #ffffff;
+      }
+      @media (min-width: 640px) {
+        .solap-vm-shell {
+          padding: 36px 34px 34px;
+        }
+      }
+      .solap-vm-wave {
+        position: absolute;
+        left: -6%;
+        right: -6%;
+        bottom: -44px;
+        height: 112px;
+        border-radius: 50% 50% 0 0 / 100% 100% 0 0;
+        background: linear-gradient(180deg, rgba(4, 38, 69, 0.62) 0%, rgba(3, 25, 48, 0.9) 100%);
+        pointer-events: none;
+      }
+      .solap-vm-inner {
+        position: relative;
+        z-index: 1;
+        display: flex;
+        flex-direction: column;
+        gap: 22px;
+      }
+      .solap-vm-head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 14px 20px;
+      }
+      .solap-vm-brand {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+      }
+      .solap-vm-logo {
+        width: 58px;
+        height: 58px;
+        border-radius: 18px;
+        padding: 5px;
+        background: linear-gradient(180deg, #ffffff 0%, #eaf3fa 100%);
+        border: 1px solid rgba(255, 255, 255, 0.94);
+        box-shadow: 0 4px 0 rgba(140, 178, 207, 0.8), 0 12px 24px rgba(2, 24, 48, 0.42), inset 0 2px 2px rgba(255, 255, 255, 0.95);
+        flex-shrink: 0;
+        overflow: hidden;
+      }
+      .solap-vm-logo img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        border-radius: 13px;
+        display: block;
+      }
+      .solap-vm-title {
+        margin: 0;
+        font-size: clamp(22px, 3vw, 32px);
+        line-height: 1.15;
+        font-weight: 900;
+        letter-spacing: -0.025em;
+        color: #ffffff;
+        text-shadow: 0 2px 10px rgba(2, 24, 48, 0.35);
+        text-wrap: balance;
+      }
+      .solap-vm-sub {
+        margin: 4px 0 0;
+        font-size: 13.5px;
+        font-weight: 500;
+        color: rgba(226, 242, 255, 0.92);
+        line-height: 1.45;
+      }
+      .solap-vm-grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 18px;
+      }
+      @media (min-width: 860px) {
+        .solap-vm-grid {
+          grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.28fr);
+          gap: 22px;
+        }
+      }
+      .solap-vm-card {
+        border-radius: 22px;
+        padding: 24px 22px 22px;
+        background: linear-gradient(180deg, #ffffff 0%, #f1f6fb 82%, #e4eef7 100%);
+        color: #0b2d4d;
+        border: 1px solid rgba(255, 255, 255, 0.96);
+        box-shadow:
+          0 7px 0 #8cb2cf,
+          0 16px 32px -12px rgba(2, 22, 44, 0.52),
+          inset 0 2px 0 rgba(255, 255, 255, 0.96);
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+      }
+      @media (min-width: 640px) {
+        .solap-vm-card {
+          padding: 26px 26px 24px;
+        }
+      }
+      .solap-vm-badge {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: fit-content;
+        padding: 6px 18px;
+        border-radius: 9999px;
+        font-size: 11px;
+        font-weight: 900;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: #ffffff;
+        text-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+      }
+      .solap-vm-badge-gold {
+        background: linear-gradient(180deg, #ffd159 0%, #eb9f22 60%, #c8760d 100%);
+        box-shadow: 0 3px 0 #8f5106, 0 6px 12px rgba(200, 118, 13, 0.3), inset 0 1px 1px rgba(255, 255, 255, 0.6);
+      }
+      .solap-vm-badge-green {
+        background: linear-gradient(180deg, #42da6e 0%, #1ba64a 62%, #138038 100%);
+        box-shadow: 0 3px 0 #0d5e28, 0 6px 12px rgba(19, 128, 56, 0.3), inset 0 1px 1px rgba(255, 255, 255, 0.55);
+      }
+      .solap-vm-quote {
+        margin: 0;
+        font-size: clamp(16px, 1.8vw, 19px);
+        line-height: 1.55;
+        font-weight: 800;
+        color: #071e36;
+        letter-spacing: -0.015em;
+      }
+      .solap-vm-pillars {
+        margin-top: auto;
+        padding-top: 14px;
+        border-top: 1px solid #d0e2f0;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px 10px;
+        font-size: 12px;
+        font-weight: 800;
+        color: #0b5d94;
+        letter-spacing: 0.02em;
+      }
+      .solap-vm-sep {
+        color: #8cb2cf;
+      }
+      .solap-vm-list {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+      .solap-vm-item {
+        display: flex;
+        align-items: flex-start;
+        gap: 12px;
+        padding-bottom: 12px;
+        border-bottom: 1px solid #dbe9f4;
+      }
+      .solap-vm-item:last-child {
+        padding-bottom: 0;
+        border-bottom: 0;
+      }
+      .solap-vm-num {
+        width: 32px;
+        height: 32px;
+        border-radius: 10px;
+        background: linear-gradient(180deg, #1b7ec2 0%, #0b5d94 60%, #073e68 100%);
+        color: #ffffff;
+        font-size: 12px;
+        font-weight: 900;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        box-shadow: 0 3px 0 #052c4a, inset 0 1px 1px rgba(255, 255, 255, 0.35);
+        font-variant-numeric: tabular-nums;
+      }
+      .solap-vm-item-title {
+        font-size: 13.5px;
+        font-weight: 900;
+        color: #071e36;
+        line-height: 1.3;
+        margin-bottom: 2px;
+      }
+      .solap-vm-item-desc {
+        font-size: 12.5px;
+        font-weight: 500;
+        color: #46617d;
+        line-height: 1.5;
       }
     </style>
   </head>
