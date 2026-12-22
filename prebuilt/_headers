@@ -4,3 +4,22 @@
   Permissions-Policy: camera=(), microphone=(), geolocation=()
   Strict-Transport-Security: max-age=31536000; includeSubDomains
   Cross-Origin-Opener-Policy: same-origin-allow-popups
+
+/
+  Cache-Control: no-cache, must-revalidate
+
+/index.html
+  Cache-Control: no-cache, must-revalidate
+
+/firebase-cloud.js
+  Cache-Control: no-cache, must-revalidate
+
+/firebase-applet-config.json
+  Cache-Control: no-store
+
+/assets/index-DpZDASEv.js
+  Cache-Control: no-cache, must-revalidate
+
+/assets/index-Cd-880RH.css
+  Cache-Control: no-cache, must-revalidate
+
