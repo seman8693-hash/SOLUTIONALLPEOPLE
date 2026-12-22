@@ -160,9 +160,24 @@
         "ctaText": { "type": "string", "maxLength": 60 },
         "contactText": { "type": "string", "maxLength": 120 },
         "items": { "type": "array", "description": "Bounded list (max 30) of promo and bundling cargo cards." },
+        "eventBanner": { "type": "object", "description": "Optional special-day/holiday SVG banner (enabled, label, subtitle, startDate, endDate, svgCode max 16000 chars, preset)." },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["title", "items", "updatedAt"]
+    },
+    "ShowcaseSetting": {
+      "title": "ShowcaseSetting",
+      "description": "Publicly readable portfolio, shipping partners, and client showcase managed by verified admins.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "maxLength": 140 },
+        "subtitle": { "type": "string", "maxLength": 240 },
+        "portfolios": { "type": "array", "description": "Bounded list (max 24) of portfolio project items." },
+        "partners": { "type": "array", "description": "Bounded list (max 24) of shipping/logistics partner entries." },
+        "clients": { "type": "array", "description": "Bounded list (max 24) of customer/client entries." },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "portfolios", "partners", "clients", "updatedAt"]
     },
     "BpjsRequest": {
       "title": "BpjsRequest",
@@ -299,7 +314,7 @@
     },
     "/settings/{settingId}": {
       "schema": { "$ref": "#/entities/CompanySetting" },
-      "description": "Public company profile at settings/company and admin-only settings at settings/workspace."
+      "description": "Public settings at settings/company, settings/promo_banner, and settings/showcase; admin-only settings at settings/workspace."
     },
     "/admins/{adminUid}": {
       "schema": { "$ref": "#/entities/AdminRecord" },

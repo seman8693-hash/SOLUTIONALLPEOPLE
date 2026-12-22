@@ -515,7 +515,53 @@ async function pushPatchToCloud(patch) {
       handleFirestoreError(err, OperationType.WRITE, "settings/promo_banner");
     }
   }
+  if (patch.showcase && typeof patch.showcase === "object") {
+    try {
+      const sanitized = sanitizeShowcase(patch.showcase);
+      await setDoc(doc(db, "settings", "showcase"), {
+        ...sanitized,
+        updatedAt: serverTimestamp(),
+      });
+      counts.showcase = 1;
+    } catch (err) {
+      handleFirestoreError(err, OperationType.WRITE, "settings/showcase");
+    }
+  }
   return { synced: true, counts };
+}
+
+function cleanEventSvg(raw) {
+  let s = String(raw || "").trim();
+  if (!s || s.length > 16000) return "";
+  if (!/^<svg[\s>]/i.test(s) && /^<\?xml/i.test(s)) {
+    s = s.replace(/<\?xml[\s\S]*?\?>/gi, "").trim();
+  }
+  if (!/^<svg[\s>]/i.test(s) || !/<\/svg>\s*$/i.test(s)) return "";
+  s = s
+    .replace(/<!DOCTYPE[\s\S]*?>/gi, "")
+    .replace(/<!ENTITY[\s\S]*?>/gi, "")
+    .replace(/<script[\s\S]*?<\/script>/gi, "")
+    .replace(/<foreignObject[\s\S]*?<\/foreignObject>/gi, "")
+    .replace(/<(iframe|object|embed|link|meta|base)[\s\S]*?(?:<\/\1>|\/?>)/gi, "")
+    .replace(/\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, "")
+    .replace(/(?:href|xlink:href)\s*=\s*(?:"\s*(?:javascript|vbscript|data:text\/html)[^"]*"|'\s*(?:javascript|vbscript|data:text\/html)[^']*')/gi, "");
+  if (s.length > 16000 || !/^<svg[\s>]/i.test(s)) return "";
+  return s;
+}
+
+function sanitizeEventBanner(raw) {
+  const ev = raw && typeof raw === "object" ? raw : {};
+  const sd = String(ev.startDate || "").trim();
+  const ed = String(ev.endDate || "").trim();
+  return {
+    enabled: ev.enabled === true,
+    label: trunc(ev.label || "", 80),
+    subtitle: trunc(ev.subtitle || "", 180),
+    startDate: /^\d{4}-\d{2}-\d{2}$/.test(sd) ? sd : "",
+    endDate: /^\d{4}-\d{2}-\d{2}$/.test(ed) ? ed : "",
+    preset: trunc(ev.preset || "", 40),
+    svgCode: cleanEventSvg(ev.svgCode),
+  };
 }
 
 function sanitizePromoBanner(raw) {
@@ -551,6 +597,7 @@ function sanitizePromoBanner(raw) {
     ctaText: trunc(pb.ctaText || "Pesan Sekarang", 60) || "Pesan Sekarang",
     contactText: trunc(pb.contactText || "Hubungi kami untuk penawaran terbaik", 120) || "Hubungi kami untuk penawaran terbaik",
     items,
+    eventBanner: sanitizeEventBanner(pb.eventBanner),
   };
 }
 
@@ -617,6 +664,105 @@ async function pullPromoBanner() {
   return null;
 }
 
+function safeShowcaseImage(raw) {
+  const s = String(raw || "").trim();
+  if (!s) return "";
+  if (/^https?:\/\//i.test(s) || /^\/assets\//.test(s)) return s.slice(0, 500);
+  if (/^data:image\/(jpeg|jpg|png|webp);base64,[a-zA-Z0-9+/=]+$/i.test(s) && s.length <= 35000) return s;
+  return "";
+}
+
+function sanitizeShowcase(raw) {
+  const sc = raw && typeof raw === "object" ? raw : {};
+  const mapList = (arr, prefix, mapper) =>
+    (Array.isArray(arr) ? arr.slice(0, 24) : [])
+      .filter((it) => it && typeof it === "object")
+      .map((it, idx) => ({
+        id: safeId(it.id, `${prefix}_${idx + 1}`).slice(0, 40),
+        ...mapper(it),
+        imageUrl: safeShowcaseImage(it.imageUrl),
+        active: it.active !== false,
+      }));
+  return {
+    title: trunc(sc.title || "Portofolio, Mitra Pengiriman & Klien SOLAP", 140) || "Portofolio, Mitra Pengiriman & Klien SOLAP",
+    subtitle: trunc(sc.subtitle || "Dokumentasi pekerjaan, jaringan mitra ekspedisi, serta perusahaan yang mempercayakan kebutuhan logistik dan pengadaan kepada SOLAP.", 240),
+    portfolios: mapList(sc.portfolios, "PTF", (it) => ({
+      judul: trunc(it.judul || "Proyek SOLAP", 140) || "Proyek SOLAP",
+      kategori: trunc(it.kategori || "Cargo Darat", 60) || "Cargo Darat",
+      lokasi: trunc(it.lokasi || "", 120),
+      periode: trunc(it.periode || "", 40),
+      deskripsi: trunc(it.deskripsi || "", 320),
+    })),
+    partners: mapList(sc.partners, "MTR", (it) => ({
+      nama: trunc(it.nama || "Mitra Ekspedisi", 120) || "Mitra Ekspedisi",
+      layanan: trunc(it.layanan || "Multi-Moda", 60) || "Multi-Moda",
+      wilayah: trunc(it.wilayah || "", 120),
+      deskripsi: trunc(it.deskripsi || "", 240),
+    })),
+    clients: mapList(sc.clients, "CLN", (it) => ({
+      nama: trunc(it.nama || "Klien SOLAP", 120) || "Klien SOLAP",
+      sektor: trunc(it.sektor || "", 80),
+      layanan: trunc(it.layanan || "", 120),
+      testimoni: trunc(it.testimoni || "", 280),
+    })),
+  };
+}
+
+async function saveShowcase(rawCfg) {
+  if (!db) return { synced: false, reason: "not_ready", message: "Modul Cloud Firestore belum siap." };
+  if (!getState().isAdmin) {
+    return {
+      synced: false,
+      reason: "not_admin",
+      message: "Silakan login Google Admin (" + ADMIN_EMAIL + ") agar portofolio, mitra & klien otomatis masuk ke Cloud Firestore.",
+    };
+  }
+  const sanitized = sanitizeShowcase(rawCfg);
+  const estBytes = JSON.stringify(sanitized).length;
+  if (estBytes > 850000) {
+    return {
+      synced: false,
+      reason: "too_large",
+      message: "Ukuran total gambar terlalu besar untuk 1 dokumen Firestore. Gunakan URL gambar atau kurangi jumlah foto.",
+    };
+  }
+  try {
+    await setDoc(doc(db, "settings", "showcase"), {
+      ...sanitized,
+      updatedAt: serverTimestamp(),
+    });
+    try {
+      localStorage.setItem("sap_showcase_v1", JSON.stringify(sanitized));
+      window.dispatchEvent(new CustomEvent("solap-showcase-updated", { detail: sanitized }));
+    } catch {}
+    return { synced: true, data: sanitized };
+  } catch (err) {
+    try {
+      handleFirestoreError(err, OperationType.WRITE, "settings/showcase");
+    } catch (wrapped) {
+      return { synced: false, reason: "error", message: wrapped.message };
+    }
+  }
+}
+
+async function pullShowcase() {
+  if (!db) return null;
+  try {
+    const scSnap = await getDoc(doc(db, "settings", "showcase"));
+    if (scSnap.exists()) {
+      const sc = sanitizeShowcase(scSnap.data());
+      try {
+        localStorage.setItem("sap_showcase_v1", JSON.stringify(sc));
+        window.dispatchEvent(new CustomEvent("solap-showcase-updated", { detail: sc }));
+      } catch {}
+      return sc;
+    }
+  } catch (err) {
+    console.error("Showcase cloud pull skipped:", err);
+  }
+  return null;
+}
+
 async function notifyBookingCreated(booking) {
   if (!booking || !db) return;
   try {
@@ -678,11 +824,12 @@ async function pullPublicFromCloud() {
   if (!db) return null;
   const patch = {};
   try {
-    const [pSnap, rSnap, cSnap, pbSnap] = await Promise.all([
+    const [pSnap, rSnap, cSnap, pbSnap, scSnap] = await Promise.all([
       getDocs(query(collection(db, "products"), limit(DEFAULT_LIMIT))),
       getDocs(query(collection(db, "shipping_rates"), limit(DEFAULT_LIMIT))),
       getDoc(doc(db, "settings", "company")),
       getDoc(doc(db, "settings", "promo_banner")),
+      getDoc(doc(db, "settings", "showcase")),
     ]);
     if (!pSnap.empty) {
       patch.products = pSnap.docs.map((d) => {
@@ -723,6 +870,9 @@ async function pullPublicFromCloud() {
     }
     if (pbSnap.exists()) {
       patch.promoBanner = sanitizePromoBanner(pbSnap.data());
+    }
+    if (scSnap.exists()) {
+      patch.showcase = sanitizeShowcase(scSnap.data());
     }
   } catch (err) {
     console.error("Public cloud pull skipped:", err);
@@ -801,6 +951,15 @@ async function pullAllFromCloud() {
     handleFirestoreError(err, OperationType.GET, "settings/promo_banner");
   }
 
+  try {
+    const scSnap = await getDoc(doc(db, "settings", "showcase"));
+    if (scSnap.exists()) {
+      patch.showcase = sanitizeShowcase(scSnap.data());
+    }
+  } catch (err) {
+    handleFirestoreError(err, OperationType.GET, "settings/showcase");
+  }
+
   if (Object.keys(patch).length > 0) {
     savePatchToLocalStorage(patch);
     await saveLocalStoreJson(patch);
@@ -851,6 +1010,11 @@ function savePatchToLocalStorage(patch) {
       localStorage.setItem("sap_promo_banner_v1", JSON.stringify(sanitizePromoBanner(patch.promoBanner)));
       window.dispatchEvent(new CustomEvent("solap-promo-updated", { detail: patch.promoBanner }));
     }
+    if (patch.showcase && typeof patch.showcase === "object") {
+      const sc = sanitizeShowcase(patch.showcase);
+      localStorage.setItem("sap_showcase_v1", JSON.stringify(sc));
+      window.dispatchEvent(new CustomEvent("solap-showcase-updated", { detail: sc }));
+    }
   } catch {
     // ignore storage quota errors
   }
@@ -879,6 +1043,7 @@ function readLocalStorageStore() {
     sales: safeRead("sap_sales_v2", []),
     company: safeRead("sap_company_v2", {}),
     promoBanner: safeRead("sap_promo_banner_v1", null),
+    showcase: safeRead("sap_showcase_v1", null),
     kpiTarget: Number(safeRead("sap_kpi_target", 100)) || 100,
     kriLimit: Number(safeRead("sap_kri_limit", 5)) || 5,
     chats: safeRead("sap_chats_v2", {}),
@@ -904,6 +1069,7 @@ async function syncNow() {
     sales: dbData.sales || [],
     company: dbData.company || {},
     ...(dbData.promoBanner ? { promoBanner: dbData.promoBanner } : {}),
+    ...(dbData.showcase ? { showcase: dbData.showcase } : {}),
     kpiTarget: typeof dbData.kpiTarget === "number" ? dbData.kpiTarget : 100,
     kriLimit: typeof dbData.kriLimit === "number" ? dbData.kriLimit : 5,
     chats: dbData.chats || {},
@@ -948,13 +1114,13 @@ async function initFirebase() {
         (!Array.isArray(local.shippingRates) || local.shippingRates.length === 0);
       if (localEmpty) {
         const pubPatch = await pullPublicFromCloud();
-        if (pubPatch && (pubPatch.products?.length || pubPatch.shippingRates?.length || pubPatch.company || pubPatch.promoBanner)) {
+        if (pubPatch && (pubPatch.products?.length || pubPatch.shippingRates?.length || pubPatch.company || pubPatch.promoBanner || pubPatch.showcase)) {
           savePatchToLocalStorage(pubPatch);
           await saveLocalStoreJson(pubPatch);
           window.dispatchEvent(new CustomEvent("solap-cloud-hydrated", { detail: pubPatch }));
         }
       } else {
-        await pullPromoBanner();
+        await Promise.all([pullPromoBanner(), pullShowcase()]);
       }
     })().catch(() => {});
   } catch (err) {
@@ -988,6 +1154,8 @@ window.__SOLAP_CLOUD = {
   pushPatchToCloud,
   savePromoBanner,
   pullPromoBanner,
+  saveShowcase,
+  pullShowcase,
   notifyStoreSaved(patch) {
     if (patch && typeof patch === "object") {
       scheduleAutoPush(patch);

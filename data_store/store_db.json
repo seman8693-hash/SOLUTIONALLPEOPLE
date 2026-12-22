@@ -21,7 +21,7 @@
   },
   "kpiTarget": 100,
   "kriLimit": 5,
-  "updatedAt": "2026-12-22T11:35:32.225Z",
+  "updatedAt": "2026-12-22T12:54:45.792Z",
   "bookings": [],
   "vendorRates": [],
   "bpjsRequests": [],
@@ -33,6 +33,22 @@
     "subtitle": "",
     "ctaText": "Pesan Sekarang",
     "contactText": "Hubungi kami untuk penawaran terbaik",
-    "items": []
+    "items": [],
+    "eventBanner": {
+      "enabled": false,
+      "label": "",
+      "subtitle": "",
+      "startDate": "",
+      "endDate": "",
+      "preset": "",
+      "svgCode": ""
+    }
+  },
+  "showcase": {
+    "title": "Portofolio, Mitra Pengiriman & Klien SOLAP",
+    "subtitle": "Dokumentasi pekerjaan, jaringan mitra ekspedisi, serta perusahaan yang mempercayakan kebutuhan logistik dan pengadaan kepada SOLAP.",
+    "portfolios": [],
+    "partners": [],
+    "clients": []
   }
 }

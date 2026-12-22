@@ -187,7 +187,7 @@ service cloud.firestore {
 
     function isValidPromoBannerSetting(data) {
       return data.keys().hasAll(['title', 'items', 'updatedAt'])
-        && data.keys().hasOnly(['title', 'subtitle', 'ctaText', 'contactText', 'items', 'updatedAt'])
+        && data.keys().hasOnly(['title', 'subtitle', 'ctaText', 'contactText', 'items', 'eventBanner', 'updatedAt'])
         && data.title is string && data.title.size() >= 1 && data.title.size() <= 140
         && isOptString(data, 'subtitle', 240)
         && isOptString(data, 'ctaText', 60)
@@ -195,6 +195,31 @@ service cloud.firestore {
         && data.items is list
         && data.items.size() <= 30
         && (data.items.size() == 0 || data.items[0] is map)
+        && (!('eventBanner' in data) || (
+          data.eventBanner is map
+          && data.eventBanner.keys().hasOnly(['enabled', 'label', 'subtitle', 'startDate', 'endDate', 'preset', 'svgCode'])
+          && (!('enabled' in data.eventBanner) || data.eventBanner.enabled is bool)
+          && isOptString(data.eventBanner, 'label', 80)
+          && isOptString(data.eventBanner, 'subtitle', 180)
+          && isOptString(data.eventBanner, 'startDate', 12)
+          && isOptString(data.eventBanner, 'endDate', 12)
+          && isOptString(data.eventBanner, 'preset', 40)
+          && isOptString(data.eventBanner, 'svgCode', 16000)
+        ))
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidShowcaseSetting(data) {
+      return data.keys().hasAll(['title', 'portfolios', 'partners', 'clients', 'updatedAt'])
+        && data.keys().hasOnly(['title', 'subtitle', 'portfolios', 'partners', 'clients', 'updatedAt'])
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 140
+        && isOptString(data, 'subtitle', 240)
+        && data.portfolios is list && data.portfolios.size() <= 24
+        && (data.portfolios.size() == 0 || data.portfolios[0] is map)
+        && data.partners is list && data.partners.size() <= 24
+        && (data.partners.size() == 0 || data.partners[0] is map)
+        && data.clients is list && data.clients.size() <= 24
+        && (data.clients.size() == 0 || data.clients[0] is map)
         && data.updatedAt is timestamp;
     }
 
@@ -520,7 +545,17 @@ service cloud.firestore {
       allow list: if false;
       allow create: if isValidPromoBannerSetting(incoming()) && incoming().updatedAt == request.time && isAdmin();
       allow update: if isValidPromoBannerSetting(incoming()) && incoming().updatedAt == request.time && (
-        isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'subtitle', 'ctaText', 'contactText', 'items', 'updatedAt'])
+        isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'subtitle', 'ctaText', 'contactText', 'items', 'eventBanner', 'updatedAt'])
+      );
+      allow delete: if false;
+    }
+
+    match /settings/showcase {
+      allow get: if true;
+      allow list: if false;
+      allow create: if isValidShowcaseSetting(incoming()) && incoming().updatedAt == request.time && isAdmin();
+      allow update: if isValidShowcaseSetting(incoming()) && incoming().updatedAt == request.time && (
+        isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'subtitle', 'portfolios', 'partners', 'clients', 'updatedAt'])
       );
       allow delete: if false;
     }

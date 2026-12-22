@@ -319,12 +319,89 @@ function sanitizeStorePatch(body: any) {
           active: it.active !== false,
         };
       });
+    const cleanSvg = (raw: any): string => {
+      let s = String(raw || "").trim();
+      if (!s || s.length > 16000) return "";
+      if (!/^<svg[\s>]/i.test(s) && /^<\?xml/i.test(s)) {
+        s = s.replace(/<\?xml[\s\S]*?\?>/gi, "").trim();
+      }
+      if (!/^<svg[\s>]/i.test(s) || !/<\/svg>\s*$/i.test(s)) return "";
+      s = s
+        .replace(/<!DOCTYPE[\s\S]*?>/gi, "")
+        .replace(/<!ENTITY[\s\S]*?>/gi, "")
+        .replace(/<script[\s\S]*?<\/script>/gi, "")
+        .replace(/<foreignObject[\s\S]*?<\/foreignObject>/gi, "")
+        .replace(/<(iframe|object|embed|link|meta|base)[\s\S]*?(?:<\/\1>|\/?>)/gi, "")
+        .replace(/\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, "")
+        .replace(/(?:href|xlink:href)\s*=\s*(?:"\s*(?:javascript|vbscript|data:text\/html)[^"]*"|'\s*(?:javascript|vbscript|data:text\/html)[^']*')/gi, "");
+      if (s.length > 16000 || !/^<svg[\s>]/i.test(s)) return "";
+      return s;
+    };
+    const safeDate = (raw: any): string => {
+      const d = String(raw || "").trim();
+      return /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : "";
+    };
+    const ev = pb.eventBanner && typeof pb.eventBanner === "object" && !Array.isArray(pb.eventBanner) && !hasBadKey(pb.eventBanner)
+      ? {
+          enabled: pb.eventBanner.enabled === true,
+          label: stripCtrl(String(pb.eventBanner.label || ""), 80),
+          subtitle: stripCtrl(String(pb.eventBanner.subtitle || ""), 180),
+          startDate: safeDate(pb.eventBanner.startDate),
+          endDate: safeDate(pb.eventBanner.endDate),
+          preset: stripCtrl(String(pb.eventBanner.preset || ""), 40),
+          svgCode: cleanSvg(pb.eventBanner.svgCode),
+        }
+      : { enabled: false, label: "", subtitle: "", startDate: "", endDate: "", preset: "", svgCode: "" };
     patch.promoBanner = {
       title: stripCtrl(String(pb.title || "Kirim Paket Lebih Hemat, Lebih Cepat"), 140) || "Kirim Paket Lebih Hemat, Lebih Cepat",
       subtitle: stripCtrl(String(pb.subtitle || ""), 240),
       ctaText: stripCtrl(String(pb.ctaText || "Pesan Sekarang"), 60) || "Pesan Sekarang",
       contactText: stripCtrl(String(pb.contactText || "Hubungi kami untuk penawaran terbaik"), 120) || "Hubungi kami untuk penawaran terbaik",
       items,
+      eventBanner: ev,
+    };
+  }
+  if ("showcase" in body) {
+    const sc = body.showcase;
+    if (!sc || typeof sc !== "object" || Array.isArray(sc) || hasBadKey(sc)) return null;
+    const safeImg = (raw: any): string => {
+      const s = String(raw || "").trim();
+      if (!s) return "";
+      if (/^https?:\/\//i.test(s) || /^\/assets\//.test(s)) return s.slice(0, 500);
+      if (/^data:image\/(jpeg|jpg|png|webp);base64,[a-zA-Z0-9+/=]+$/i.test(s) && s.length <= 35000) return s;
+      return "";
+    };
+    const normList = (arr: any, prefix: string, mapper: (it: any, idx: number) => any) =>
+      (Array.isArray(arr) ? arr.slice(0, 24) : [])
+        .filter((it: any) => it && typeof it === "object" && !Array.isArray(it) && !hasBadKey(it))
+        .map((it: any, idx: number) => ({
+          id: stripCtrl(String(it.id || `${prefix}-${idx + 1}`).replace(/[^a-zA-Z0-9_-]/g, "_"), 40) || `${prefix}-${idx + 1}`,
+          ...mapper(it, idx),
+          imageUrl: safeImg(it.imageUrl),
+          active: it.active !== false,
+        }));
+    patch.showcase = {
+      title: stripCtrl(String(sc.title || "Portofolio, Mitra Pengiriman & Klien SOLAP"), 140) || "Portofolio, Mitra Pengiriman & Klien SOLAP",
+      subtitle: stripCtrl(String(sc.subtitle || "Dokumentasi pekerjaan, jaringan mitra ekspedisi, serta perusahaan yang mempercayakan kebutuhan logistik dan pengadaan kepada SOLAP."), 240),
+      portfolios: normList(sc.portfolios, "PTF", (it: any) => ({
+        judul: stripCtrl(String(it.judul || "Proyek SOLAP"), 140) || "Proyek SOLAP",
+        kategori: stripCtrl(String(it.kategori || "Cargo Darat"), 60) || "Cargo Darat",
+        lokasi: stripCtrl(String(it.lokasi || ""), 120),
+        periode: stripCtrl(String(it.periode || ""), 40),
+        deskripsi: stripCtrl(String(it.deskripsi || ""), 320),
+      })),
+      partners: normList(sc.partners, "MTR", (it: any) => ({
+        nama: stripCtrl(String(it.nama || "Mitra Ekspedisi"), 120) || "Mitra Ekspedisi",
+        layanan: stripCtrl(String(it.layanan || "Multi-Moda"), 60) || "Multi-Moda",
+        wilayah: stripCtrl(String(it.wilayah || ""), 120),
+        deskripsi: stripCtrl(String(it.deskripsi || ""), 240),
+      })),
+      clients: normList(sc.clients, "CLN", (it: any) => ({
+        nama: stripCtrl(String(it.nama || "Klien SOLAP"), 120) || "Klien SOLAP",
+        sektor: stripCtrl(String(it.sektor || ""), 80),
+        layanan: stripCtrl(String(it.layanan || ""), 120),
+        testimoni: stripCtrl(String(it.testimoni || ""), 280),
+      })),
     };
   }
   return patch;
