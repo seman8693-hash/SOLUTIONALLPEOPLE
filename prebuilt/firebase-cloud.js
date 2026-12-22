@@ -570,6 +570,53 @@ function scheduleAutoPush(patch) {
   }, 1200);
 }
 
+async function savePromoBanner(rawCfg) {
+  if (!db) return { synced: false, reason: "not_ready", message: "Modul Cloud Firestore belum siap." };
+  if (!getState().isAdmin) {
+    return {
+      synced: false,
+      reason: "not_admin",
+      message: "Silakan login Google Admin (" + ADMIN_EMAIL + ") agar promo otomatis masuk ke Cloud Firestore.",
+    };
+  }
+  const sanitized = sanitizePromoBanner(rawCfg);
+  try {
+    await setDoc(doc(db, "settings", "promo_banner"), {
+      ...sanitized,
+      updatedAt: serverTimestamp(),
+    });
+    try {
+      localStorage.setItem("sap_promo_banner_v1", JSON.stringify(sanitized));
+      window.dispatchEvent(new CustomEvent("solap-promo-updated", { detail: sanitized }));
+    } catch {}
+    return { synced: true, data: sanitized };
+  } catch (err) {
+    try {
+      handleFirestoreError(err, OperationType.WRITE, "settings/promo_banner");
+    } catch (wrapped) {
+      return { synced: false, reason: "error", message: wrapped.message };
+    }
+  }
+}
+
+async function pullPromoBanner() {
+  if (!db) return null;
+  try {
+    const pbSnap = await getDoc(doc(db, "settings", "promo_banner"));
+    if (pbSnap.exists()) {
+      const pb = sanitizePromoBanner(pbSnap.data());
+      try {
+        localStorage.setItem("sap_promo_banner_v1", JSON.stringify(pb));
+        window.dispatchEvent(new CustomEvent("solap-promo-updated", { detail: pb }));
+      } catch {}
+      return pb;
+    }
+  } catch (err) {
+    console.error("Promo banner cloud pull skipped:", err);
+  }
+  return null;
+}
+
 async function notifyBookingCreated(booking) {
   if (!booking || !db) return;
   try {
@@ -893,7 +940,7 @@ async function initFirebase() {
     });
 
     // Hydrate empty local store with public catalog/rates from cloud once on boot,
-    // and always refresh public promo banner if available in Firestore.
+    // and ALWAYS refresh public promo_banner (1 lightweight doc read) so Cloudflare/all devices stay in sync.
     (async () => {
       const local = (await fetchLocalStoreJson()) || readLocalStorageStore();
       const localEmpty =
@@ -906,14 +953,8 @@ async function initFirebase() {
           await saveLocalStoreJson(pubPatch);
           window.dispatchEvent(new CustomEvent("solap-cloud-hydrated", { detail: pubPatch }));
         }
-      } else if (!local.promoBanner) {
-        try {
-          const pbSnap = await getDoc(doc(db, "settings", "promo_banner"));
-          if (pbSnap.exists()) {
-            const pb = sanitizePromoBanner(pbSnap.data());
-            savePatchToLocalStorage({ promoBanner: pb });
-          }
-        } catch {}
+      } else {
+        await pullPromoBanner();
       }
     })().catch(() => {});
   } catch (err) {
@@ -945,6 +986,8 @@ window.__SOLAP_CLOUD = {
   pullAllFromCloud,
   pullPublicFromCloud,
   pushPatchToCloud,
+  savePromoBanner,
+  pullPromoBanner,
   notifyStoreSaved(patch) {
     if (patch && typeof patch === "object") {
       scheduleAutoPush(patch);
