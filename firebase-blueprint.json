@@ -150,6 +150,20 @@
       },
       "required": ["kpiTarget", "kriLimit", "updatedAt"]
     },
+    "PromoBannerSetting": {
+      "title": "PromoBannerSetting",
+      "description": "Publicly readable promo & bundling cargo banner configuration managed by verified admins.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "maxLength": 140 },
+        "subtitle": { "type": "string", "maxLength": 240 },
+        "ctaText": { "type": "string", "maxLength": 60 },
+        "contactText": { "type": "string", "maxLength": 120 },
+        "items": { "type": "array", "description": "Bounded list (max 30) of promo and bundling cargo cards." },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "items", "updatedAt"]
+    },
     "BpjsRequest": {
       "title": "BpjsRequest",
       "description": "Independent BPJS Ketenagakerjaan claim assistance request (no PIN/OTP/password/NIK).",

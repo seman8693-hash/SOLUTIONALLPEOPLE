@@ -185,6 +185,19 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidPromoBannerSetting(data) {
+      return data.keys().hasAll(['title', 'items', 'updatedAt'])
+        && data.keys().hasOnly(['title', 'subtitle', 'ctaText', 'contactText', 'items', 'updatedAt'])
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 140
+        && isOptString(data, 'subtitle', 240)
+        && isOptString(data, 'ctaText', 60)
+        && isOptString(data, 'contactText', 120)
+        && data.items is list
+        && data.items.size() <= 30
+        && (data.items.size() == 0 || data.items[0] is map)
+        && data.updatedAt is timestamp;
+    }
+
     function isValidBpjsRequest(data) {
       return data.keys().hasAll(['id', 'status', 'nama', 'hp', 'layanan', 'createdAt', 'updatedAt'])
         && data.keys().hasOnly(['id', 'status', 'nama', 'hp', 'layanan', 'estimasiSaldo', 'catatanAdmin', 'payload', 'createdAt', 'updatedAt'])
@@ -498,6 +511,16 @@ service cloud.firestore {
       allow create: if isValidWorkspaceSetting(incoming()) && incoming().updatedAt == request.time && isAdmin();
       allow update: if isValidWorkspaceSetting(incoming()) && incoming().updatedAt == request.time && (
         isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['kpiTarget', 'kriLimit', 'chats', 'updatedAt'])
+      );
+      allow delete: if false;
+    }
+
+    match /settings/promo_banner {
+      allow get: if true;
+      allow list: if false;
+      allow create: if isValidPromoBannerSetting(incoming()) && incoming().updatedAt == request.time && isAdmin();
+      allow update: if isValidPromoBannerSetting(incoming()) && incoming().updatedAt == request.time && (
+        isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'subtitle', 'ctaText', 'contactText', 'items', 'updatedAt'])
       );
       allow delete: if false;
     }

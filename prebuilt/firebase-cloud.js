@@ -503,7 +503,55 @@ async function pushPatchToCloud(patch) {
       handleFirestoreError(err, OperationType.WRITE, "settings/workspace");
     }
   }
+  if (patch.promoBanner && typeof patch.promoBanner === "object") {
+    try {
+      const sanitized = sanitizePromoBanner(patch.promoBanner);
+      await setDoc(doc(db, "settings", "promo_banner"), {
+        ...sanitized,
+        updatedAt: serverTimestamp(),
+      });
+      counts.promoBanner = 1;
+    } catch (err) {
+      handleFirestoreError(err, OperationType.WRITE, "settings/promo_banner");
+    }
+  }
   return { synced: true, counts };
+}
+
+function sanitizePromoBanner(raw) {
+  const pb = raw && typeof raw === "object" ? raw : {};
+  const list = Array.isArray(pb.items) ? pb.items.slice(0, 30) : [];
+  const items = list
+    .filter((it) => it && typeof it === "object")
+    .map((it, idx) => {
+      const m = String(it.moda || "darat").toLowerCase();
+      const moda = m === "udara" || m === "laut" ? m : "darat";
+      const c = String(it.color || "green").toLowerCase();
+      const color = ["green", "gold", "orange", "blue"].includes(c) ? c : "green";
+      const tipe = String(it.tipe || "promo").toLowerCase() === "bundling" ? "bundling" : "promo";
+      return {
+        id: safeId(it.id, `PRM_${idx + 1}`).slice(0, 40),
+        badge: trunc(it.badge || "PROMO", 32) || "PROMO",
+        color,
+        moda,
+        asal: trunc(it.asal || "Tangerang Raya", 120) || "Tangerang Raya",
+        tujuan: trunc(it.tujuan || "Indonesia", 120) || "Indonesia",
+        harga: nonNeg(it.harga, 0, 1000000000),
+        satuan: trunc(it.satuan || "/kg", 24) || "/kg",
+        estimasi: trunc(it.estimasi || "1-3 Hari Kerja", 80),
+        catatan: trunc(it.catatan || "", 160),
+        tipe,
+        paketDetail: trunc(it.paketDetail || "", 200),
+        active: it.active !== false,
+      };
+    });
+  return {
+    title: trunc(pb.title || "Kirim Paket Lebih Hemat, Lebih Cepat", 140) || "Kirim Paket Lebih Hemat, Lebih Cepat",
+    subtitle: trunc(pb.subtitle || "", 240),
+    ctaText: trunc(pb.ctaText || "Pesan Sekarang", 60) || "Pesan Sekarang",
+    contactText: trunc(pb.contactText || "Hubungi kami untuk penawaran terbaik", 120) || "Hubungi kami untuk penawaran terbaik",
+    items,
+  };
 }
 
 function scheduleAutoPush(patch) {
@@ -583,10 +631,11 @@ async function pullPublicFromCloud() {
   if (!db) return null;
   const patch = {};
   try {
-    const [pSnap, rSnap, cSnap] = await Promise.all([
+    const [pSnap, rSnap, cSnap, pbSnap] = await Promise.all([
       getDocs(query(collection(db, "products"), limit(DEFAULT_LIMIT))),
       getDocs(query(collection(db, "shipping_rates"), limit(DEFAULT_LIMIT))),
       getDoc(doc(db, "settings", "company")),
+      getDoc(doc(db, "settings", "promo_banner")),
     ]);
     if (!pSnap.empty) {
       patch.products = pSnap.docs.map((d) => {
@@ -624,6 +673,9 @@ async function pullPublicFromCloud() {
         email: c.email || "",
         bank: c.bank || "",
       };
+    }
+    if (pbSnap.exists()) {
+      patch.promoBanner = sanitizePromoBanner(pbSnap.data());
     }
   } catch (err) {
     console.error("Public cloud pull skipped:", err);
@@ -693,6 +745,15 @@ async function pullAllFromCloud() {
     handleFirestoreError(err, OperationType.GET, "settings/workspace");
   }
 
+  try {
+    const pbSnap = await getDoc(doc(db, "settings", "promo_banner"));
+    if (pbSnap.exists()) {
+      patch.promoBanner = sanitizePromoBanner(pbSnap.data());
+    }
+  } catch (err) {
+    handleFirestoreError(err, OperationType.GET, "settings/promo_banner");
+  }
+
   if (Object.keys(patch).length > 0) {
     savePatchToLocalStorage(patch);
     await saveLocalStoreJson(patch);
@@ -739,6 +800,10 @@ function savePatchToLocalStorage(patch) {
     if (Array.isArray(patch.customers)) localStorage.setItem("sap_customers_v2", JSON.stringify(patch.customers));
     if (Array.isArray(patch.sales)) localStorage.setItem("sap_sales_v2", JSON.stringify(patch.sales));
     if (patch.company && typeof patch.company === "object") localStorage.setItem("sap_company_v2", JSON.stringify(patch.company));
+    if (patch.promoBanner && typeof patch.promoBanner === "object") {
+      localStorage.setItem("sap_promo_banner_v1", JSON.stringify(sanitizePromoBanner(patch.promoBanner)));
+      window.dispatchEvent(new CustomEvent("solap-promo-updated", { detail: patch.promoBanner }));
+    }
   } catch {
     // ignore storage quota errors
   }
@@ -766,6 +831,7 @@ function readLocalStorageStore() {
     customers: safeRead("sap_customers_v2", []),
     sales: safeRead("sap_sales_v2", []),
     company: safeRead("sap_company_v2", {}),
+    promoBanner: safeRead("sap_promo_banner_v1", null),
     kpiTarget: Number(safeRead("sap_kpi_target", 100)) || 100,
     kriLimit: Number(safeRead("sap_kri_limit", 5)) || 5,
     chats: safeRead("sap_chats_v2", {}),
@@ -790,6 +856,7 @@ async function syncNow() {
     customers: dbData.customers || [],
     sales: dbData.sales || [],
     company: dbData.company || {},
+    ...(dbData.promoBanner ? { promoBanner: dbData.promoBanner } : {}),
     kpiTarget: typeof dbData.kpiTarget === "number" ? dbData.kpiTarget : 100,
     kriLimit: typeof dbData.kriLimit === "number" ? dbData.kriLimit : 5,
     chats: dbData.chats || {},
@@ -825,7 +892,8 @@ async function initFirebase() {
       notify();
     });
 
-    // Hydrate empty local store with public catalog/rates from cloud once on boot
+    // Hydrate empty local store with public catalog/rates from cloud once on boot,
+    // and always refresh public promo banner if available in Firestore.
     (async () => {
       const local = (await fetchLocalStoreJson()) || readLocalStorageStore();
       const localEmpty =
@@ -833,11 +901,19 @@ async function initFirebase() {
         (!Array.isArray(local.shippingRates) || local.shippingRates.length === 0);
       if (localEmpty) {
         const pubPatch = await pullPublicFromCloud();
-        if (pubPatch && (pubPatch.products?.length || pubPatch.shippingRates?.length || pubPatch.company)) {
+        if (pubPatch && (pubPatch.products?.length || pubPatch.shippingRates?.length || pubPatch.company || pubPatch.promoBanner)) {
           savePatchToLocalStorage(pubPatch);
           await saveLocalStoreJson(pubPatch);
           window.dispatchEvent(new CustomEvent("solap-cloud-hydrated", { detail: pubPatch }));
         }
+      } else if (!local.promoBanner) {
+        try {
+          const pbSnap = await getDoc(doc(db, "settings", "promo_banner"));
+          if (pbSnap.exists()) {
+            const pb = sanitizePromoBanner(pbSnap.data());
+            savePatchToLocalStorage({ promoBanner: pb });
+          }
+        } catch {}
       }
     })().catch(() => {});
   } catch (err) {

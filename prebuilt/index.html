@@ -1528,6 +1528,241 @@
         color: #46617d;
         line-height: 1.5;
       }
+
+      /* Promo Banner Enhancements: Tabs, Colors, Bundling, Admin Shortcut */
+      .solap-promo-toprow {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 12px;
+      }
+      .solap-promo-editbtn {
+        appearance: none;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 8px 14px;
+        border-radius: 9999px;
+        border: 1px solid rgba(255, 255, 255, 0.45);
+        background: rgba(4, 34, 62, 0.45);
+        color: #ffffff;
+        font-size: 11.5px;
+        font-weight: 800;
+        letter-spacing: 0.02em;
+        cursor: pointer;
+        backdrop-filter: blur(8px);
+        transition: background-color 0.16s ease, transform 0.16s ease;
+        white-space: nowrap;
+      }
+      .solap-promo-editbtn:hover {
+        background: rgba(255, 255, 255, 0.22);
+        transform: translateY(-1px);
+      }
+      .solap-promo-tabs {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-top: 2px;
+      }
+      .solap-promo-tab {
+        appearance: none;
+        border: 1px solid rgba(255, 255, 255, 0.28);
+        background: rgba(4, 34, 62, 0.36);
+        color: rgba(232, 244, 255, 0.94);
+        border-radius: 9999px;
+        padding: 6px 14px;
+        font-size: 11px;
+        font-weight: 800;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        cursor: pointer;
+        transition: transform 0.14s ease, filter 0.14s ease, background-color 0.14s ease;
+      }
+      .solap-promo-tab:hover {
+        background: rgba(255, 255, 255, 0.18);
+      }
+      .solap-promo-tab-active {
+        background: linear-gradient(180deg, #ff9d4c 0%, #f16a1f 58%, #d24b0a 100%);
+        color: #ffffff;
+        border-color: transparent;
+        box-shadow: 0 3px 0 #993204, inset 0 1px 1px rgba(255, 224, 188, 0.65);
+        text-shadow: 0 1px 2px rgba(102, 28, 0, 0.35);
+      }
+      .solap-promo-pill-orange {
+        background: linear-gradient(180deg, #ff9d4c 0%, #f16a1f 58%, #d24b0a 100%);
+        box-shadow: 0 3px 0 #993204, 0 6px 12px rgba(210, 75, 10, 0.35), inset 0 1px 1px rgba(255, 224, 188, 0.65);
+      }
+      .solap-promo-pill-blue {
+        background: linear-gradient(180deg, #3baef5 0%, #1678bd 62%, #0e5991 100%);
+        box-shadow: 0 3px 0 #09416c, 0 6px 12px rgba(14, 89, 145, 0.35), inset 0 1px 1px rgba(255, 255, 255, 0.55);
+      }
+      .solap-promo-pills-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px;
+      }
+      .solap-promo-type-tag {
+        display: inline-flex;
+        align-items: center;
+        padding: 4px 10px;
+        border-radius: 9999px;
+        font-size: 9.5px;
+        font-weight: 900;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        background: #e6f3fc;
+        color: #0b5d94;
+        border: 1px solid #b7dcf5;
+      }
+      .solap-promo-bundle-detail {
+        font-size: 11.5px;
+        font-weight: 700;
+        color: #0b5d94;
+        background: #e9f4fc;
+        border: 1px solid #c3e0f4;
+        border-radius: 10px;
+        padding: 5px 10px;
+        line-height: 1.35;
+      }
+
+      /* Admin Promo & Bundling Studio */
+      .solap-pb-wrap {
+        display: flex;
+        flex-direction: column;
+        gap: 20px;
+      }
+      .solap-pb-card {
+        background: #ffffff;
+        border: 1px solid #d5e4f0;
+        border-radius: 20px;
+        padding: 20px;
+        box-shadow: 0 8px 24px -14px rgba(7, 56, 95, 0.16);
+      }
+      .solap-pb-head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 14px;
+      }
+      .solap-pb-title {
+        margin: 0;
+        font-size: 18px;
+        font-weight: 900;
+        color: #071e36;
+      }
+      .solap-pb-sub {
+        margin: 2px 0 0;
+        font-size: 12px;
+        font-weight: 600;
+        color: #46617d;
+      }
+      .solap-pb-grid2 {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 12px;
+      }
+      @media (min-width: 720px) {
+        .solap-pb-grid2 {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+      }
+      .solap-pb-grid3 {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 12px;
+      }
+      @media (min-width: 720px) {
+        .solap-pb-grid3 {
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+      }
+      .solap-pb-label {
+        display: block;
+        font-size: 11px;
+        font-weight: 800;
+        color: #163d60;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        margin-bottom: 5px;
+      }
+      .solap-pb-input {
+        width: 100%;
+        padding: 9px 12px;
+        border-radius: 12px;
+        border: 1px solid #c3d9ea;
+        background: #f8fbfe;
+        color: #071e36;
+        font-size: 13px;
+        font-weight: 700;
+        outline: none;
+        box-sizing: border-box;
+      }
+      .solap-pb-input:focus {
+        border-color: #0b5d94;
+        background: #ffffff;
+        box-shadow: 0 0 0 3px rgba(11, 93, 148, 0.14);
+      }
+      .solap-pb-btn {
+        appearance: none;
+        border: 1px solid transparent;
+        border-radius: 12px;
+        padding: 9px 15px;
+        font-size: 12px;
+        font-weight: 800;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        white-space: nowrap;
+        transition: filter 0.15s ease, transform 0.15s ease;
+      }
+      .solap-pb-btn:hover {
+        filter: brightness(1.04);
+      }
+      .solap-pb-btn-primary {
+        background: linear-gradient(180deg, #ff9d4c 0%, #f16a1f 60%, #d24b0a 100%);
+        color: #ffffff;
+        box-shadow: 0 3px 0 #993204;
+      }
+      .solap-pb-btn-ocean {
+        background: linear-gradient(180deg, #1b7ec2 0%, #0b5d94 100%);
+        color: #ffffff;
+        box-shadow: 0 3px 0 #052c4a;
+      }
+      .solap-pb-btn-green {
+        background: linear-gradient(180deg, #42da6e 0%, #1ba64a 65%, #138038 100%);
+        color: #ffffff;
+        box-shadow: 0 3px 0 #0d5e28;
+      }
+      .solap-pb-btn-soft {
+        background: #eef5fb;
+        color: #0b4a78;
+        border-color: #c3d9ea;
+      }
+      .solap-pb-btn-danger {
+        background: #fef2f2;
+        color: #b91c1c;
+        border-color: #fecaca;
+      }
+      .solap-pb-itemrow {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 14px 16px;
+        border-radius: 16px;
+        border: 1px solid #d5e4f0;
+        background: #f9fcff;
+      }
+      .solap-pb-itemrow-off {
+        opacity: 0.6;
+        background: #f1f5f9;
+      }
     </style>
   </head>
   <body>

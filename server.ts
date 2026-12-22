@@ -291,6 +291,42 @@ function sanitizeStorePatch(body: any) {
     if (typeof body.kriLimit !== "number" || !Number.isFinite(body.kriLimit) || body.kriLimit < 0 || body.kriLimit > 1_000_000_000) return null;
     patch.kriLimit = body.kriLimit;
   }
+  if ("promoBanner" in body) {
+    const pb = body.promoBanner;
+    if (!pb || typeof pb !== "object" || Array.isArray(pb) || hasBadKey(pb)) return null;
+    const rawItems = Array.isArray(pb.items) ? pb.items.slice(0, 30) : [];
+    const items = rawItems
+      .filter((it: any) => it && typeof it === "object" && !Array.isArray(it) && !hasBadKey(it))
+      .map((it: any, idx: number) => {
+        const modaRaw = String(it.moda || "darat").toLowerCase();
+        const moda = modaRaw === "udara" || modaRaw === "laut" ? modaRaw : "darat";
+        const colorRaw = String(it.color || "green").toLowerCase();
+        const color = ["green", "gold", "orange", "blue"].includes(colorRaw) ? colorRaw : "green";
+        const tipe = String(it.tipe || "promo").toLowerCase() === "bundling" ? "bundling" : "promo";
+        return {
+          id: stripCtrl(String(it.id || `PRM-${idx + 1}`).replace(/[^a-zA-Z0-9_-]/g, "_"), 40) || `PRM-${idx + 1}`,
+          badge: stripCtrl(String(it.badge || "PROMO"), 32) || "PROMO",
+          color,
+          moda,
+          asal: stripCtrl(String(it.asal || "Tangerang Raya"), 120) || "Tangerang Raya",
+          tujuan: stripCtrl(String(it.tujuan || "Indonesia"), 120) || "Indonesia",
+          harga: clampMoney(it.harga, 1_000_000_000),
+          satuan: stripCtrl(String(it.satuan || "/kg"), 24) || "/kg",
+          estimasi: stripCtrl(String(it.estimasi || "1-3 Hari Kerja"), 80),
+          catatan: stripCtrl(String(it.catatan || ""), 160),
+          tipe,
+          paketDetail: stripCtrl(String(it.paketDetail || ""), 200),
+          active: it.active !== false,
+        };
+      });
+    patch.promoBanner = {
+      title: stripCtrl(String(pb.title || "Kirim Paket Lebih Hemat, Lebih Cepat"), 140) || "Kirim Paket Lebih Hemat, Lebih Cepat",
+      subtitle: stripCtrl(String(pb.subtitle || ""), 240),
+      ctaText: stripCtrl(String(pb.ctaText || "Pesan Sekarang"), 60) || "Pesan Sekarang",
+      contactText: stripCtrl(String(pb.contactText || "Hubungi kami untuk penawaran terbaik"), 120) || "Hubungi kami untuk penawaran terbaik",
+      items,
+    };
+  }
   return patch;
 }
 
