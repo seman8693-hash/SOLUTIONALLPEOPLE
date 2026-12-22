@@ -219,6 +219,22 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidScrapRequest(data) {
+      return data.keys().hasAll(['id', 'status', 'nama', 'hp', 'jenisBarang', 'lokasi', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'status', 'nama', 'hp', 'jenisBarang', 'perkiraanBerat', 'lokasi', 'catatanAdmin', 'payload', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && data.status in ['pending', 'survei', 'deal', 'selesai', 'batal']
+        && data.nama is string && data.nama.size() >= 1 && data.nama.size() <= 120
+        && data.hp is string && data.hp.size() >= 5 && data.hp.size() <= 40
+        && data.jenisBarang is string && data.jenisBarang.size() >= 1 && data.jenisBarang.size() <= 160
+        && isOptString(data, 'perkiraanBerat', 80)
+        && data.lokasi is string && data.lokasi.size() >= 1 && data.lokasi.size() <= 300
+        && isOptString(data, 'catatanAdmin', 400)
+        && (!('payload' in data) || data.payload is map)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     // ---- Admin Registry (no client writes) ----
     match /admins/{adminUid} {
       allow get: if isSignedIn() && isValidId(adminUid) && request.auth.uid == adminUid;
@@ -360,6 +376,32 @@ service cloud.firestore {
         && (
           isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly([
             'status', 'nama', 'hp', 'paket', 'namaUsaha', 'domainPilihan', 'ekstensiDomain', 'catatanAdmin', 'payload', 'updatedAt'
+          ])
+        );
+      allow delete: if isValidId(requestId) && isAdmin();
+    }
+
+    // ---- Used Electronics, Batteries & Scrap Purchase Requests (Public CREATE pending only; Admin full access) ----
+    match /scrap_requests/{requestId} {
+      allow get: if isValidId(requestId) && isAdmin();
+      allow list: if isAdmin() && request.query.limit <= 300;
+      allow create: if isValidId(requestId)
+        && isValidScrapRequest(incoming())
+        && incoming().id == requestId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (incoming().status == 'pending' && (!('catatanAdmin' in incoming()) || incoming().catatanAdmin == ''))
+        );
+      allow update: if isValidScrapRequest(incoming())
+        && isValidId(requestId)
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().id == existing().id
+        && (
+          isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly([
+            'status', 'nama', 'hp', 'jenisBarang', 'perkiraanBerat', 'lokasi', 'catatanAdmin', 'payload', 'updatedAt'
           ])
         );
       allow delete: if isValidId(requestId) && isAdmin();

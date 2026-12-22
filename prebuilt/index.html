@@ -6,11 +6,11 @@
     <title>Solution All People (SOLAP) – Cargo Darat, Udara, Laut &amp; K3</title>
     <meta
       name="description"
-      content="Layanan koordinasi cargo darat, udara, dan laut (kapal) dari Tangerang Raya, pengadaan K3/APAR, jasa pendampingan pencairan BPJS (JHT), serta jasa tukang bangunan &amp; renovasi."
+      content="Layanan koordinasi cargo darat, udara, dan laut (kapal) dari Tangerang Raya, pengadaan K3/APAR, jasa pendampingan pencairan BPJS (JHT), jasa tukang bangunan, jasa pembuatan website UMKM, serta pembelian barang bekas elektronik, baterai/aki, dan limbah."
     />
     <meta
       name="keywords"
-      content="cargo tangerang raya, jasa pengiriman cargo, cargo darat, cargo udara, cargo laut, booking cargo online, pengadaan K3 APAR, jasa pencairan BPJS, pendampingan klaim JHT, jasa tukang bangunan, renovasi rumah, borongan bangunan, Solution All People, SOLAP"
+      content="cargo tangerang raya, jasa pengiriman cargo, cargo darat, cargo udara, cargo laut, booking cargo online, pengadaan K3 APAR, jasa pencairan BPJS, pendampingan klaim JHT, jasa tukang bangunan, renovasi rumah, jasa pembuatan website UMKM, pembelian barang bekas elektronik, beli baterai aki bekas, pembelian limbah scrap, Solution All People, SOLAP"
     />
     <meta name="author" content="CV. Solution All People (SOLAP)" />
     <meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1" />
@@ -165,6 +165,14 @@
                     "@type": "Service",
                     "name": "Jasa Pembuatan Website UMKM & Bisnis (Solution All)",
                     "description": "Paket Website Dasar UMKM mulai Rp 499.000, bebas pilih domain .com atau .id gratis setahun, hosting gratis setahun, CMS mudah diedit sendiri, dan revisi gratis selama pengerjaan."
+                  }
+                },
+                {
+                  "@type": "Offer",
+                  "itemOffered": {
+                    "@type": "Service",
+                    "name": "Pembelian Barang Bekas Elektronik, Baterai & Limbah",
+                    "description": "Layanan pembelian barang bekas kantor/pabrik: elektronik bekas (PC, laptop, server, AC, TV), baterai & aki bekas (lithium, VRLA, aki kendaraan), kabel, logam, dan limbah non-B3 dengan survei & penjemputan lokasi."
                   }
                 }
               ]
@@ -340,39 +348,16 @@
           grid-template-columns: repeat(2, minmax(0, 1fr));
         }
         .solap-nc-col {
-          padding: 26px 24px 24px;
+          padding: 30px 30px 28px;
         }
         .solap-nc-col + .solap-nc-col {
           border-top: 0;
+        }
+        .solap-nc-col:nth-child(even) {
           border-left: 1px solid rgba(148, 163, 184, 0.14);
         }
-        .solap-nc-col:nth-child(3) {
-          grid-column: 1 / -1;
-          border-left: 0;
+        .solap-nc-col:nth-child(n + 3) {
           border-top: 1px solid rgba(148, 163, 184, 0.14);
-        }
-      }
-      @media (min-width: 1280px) {
-        .solap-nc-grid {
-          grid-template-columns: repeat(3, minmax(0, 1fr));
-        }
-        .solap-nc-col:nth-child(3) {
-          grid-column: auto;
-          border-top: 0;
-          border-left: 1px solid rgba(148, 163, 184, 0.14);
-        }
-        .solap-nc-tile {
-          min-height: 124px;
-          padding: 13px 12px 12px;
-        }
-        .solap-nc-tile-label {
-          font-size: 11px;
-        }
-        .solap-nc-tile-sub {
-          font-size: 9.5px;
-        }
-        .solap-nc-title {
-          font-size: 21px;
         }
       }
       .solap-nc-eyebrow-sky {

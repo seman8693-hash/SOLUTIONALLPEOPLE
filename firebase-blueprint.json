@@ -208,6 +208,25 @@
       },
       "required": ["id", "status", "nama", "hp", "paket", "createdAt", "updatedAt"]
     },
+    "ScrapRequest": {
+      "title": "ScrapRequest",
+      "description": "Purchase inquiry for used electronics, batteries/accumulators, and scrap/waste materials managed by admin.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "status": { "type": "string", "enum": ["pending", "survei", "deal", "selesai", "batal"] },
+        "nama": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "hp": { "type": "string", "minLength": 5, "maxLength": 40 },
+        "jenisBarang": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "perkiraanBerat": { "type": "string", "maxLength": 80 },
+        "lokasi": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "catatanAdmin": { "type": "string", "maxLength": 400 },
+        "payload": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "status", "nama", "hp", "jenisBarang", "lokasi", "createdAt", "updatedAt"]
+    },
     "AdminRecord": {
       "title": "AdminRecord",
       "description": "Read-only admin membership registry entry.",
@@ -247,6 +266,10 @@
     "/website_requests/{requestId}": {
       "schema": { "$ref": "#/entities/WebsiteRequest" },
       "description": "Website creation requests created publicly (pending status only) and managed by verified admins."
+    },
+    "/scrap_requests/{requestId}": {
+      "schema": { "$ref": "#/entities/ScrapRequest" },
+      "description": "Used electronics, batteries, and scrap/waste purchase inquiries created publicly (pending status only) and managed by verified admins."
     },
     "/shipments/{shipmentId}": {
       "schema": { "$ref": "#/entities/Shipment" },

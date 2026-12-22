@@ -21,10 +21,11 @@
   },
   "kpiTarget": 100,
   "kriLimit": 5,
-  "updatedAt": "2026-12-21T11:09:09.130Z",
+  "updatedAt": "2026-12-22T10:28:47.330Z",
   "bookings": [],
   "vendorRates": [],
   "bpjsRequests": [],
   "builderRequests": [],
-  "websiteRequests": []
+  "websiteRequests": [],
+  "scrapRequests": []
 }

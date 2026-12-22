@@ -336,6 +336,32 @@ function mapWebsiteDoc(item, isPublicCreate = false) {
   };
 }
 
+function normScrapStatus(val) {
+  const st = String(val || "pending").toLowerCase();
+  if (st === "survei" || st === "deal" || st === "selesai" || st === "batal") return st;
+  return "pending";
+}
+
+function mapScrapDoc(item, isPublicCreate = false) {
+  const id = safeId(item?.id, "BKS");
+  return {
+    id,
+    data: {
+      id,
+      status: isPublicCreate ? "pending" : normScrapStatus(item?.status),
+      nama: trunc(item?.nama || "Penjual", 120) || "Penjual",
+      hp: trunc(item?.hp || "00000", 40) || "00000",
+      jenisBarang: trunc(item?.jenisBarang || "Elektronik Bekas", 160) || "Elektronik Bekas",
+      perkiraanBerat: trunc(item?.perkiraanBerat || "", 80),
+      lokasi: trunc(item?.lokasi || "Indonesia", 300) || "Indonesia",
+      catatanAdmin: isPublicCreate ? "" : trunc(item?.catatanAdmin || "", 400),
+      payload: item && typeof item === "object" ? item : {},
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    },
+  };
+}
+
 async function syncCollectionFull(colName, items, mapper) {
   if (!db || !Array.isArray(items)) return 0;
   let existingIds = [];
@@ -407,6 +433,9 @@ async function pushPatchToCloud(patch) {
   }
   if (Array.isArray(patch.websiteRequests)) {
     counts.websiteRequests = await syncCollectionFull("website_requests", patch.websiteRequests, (r) => mapWebsiteDoc(r, false));
+  }
+  if (Array.isArray(patch.scrapRequests)) {
+    counts.scrapRequests = await syncCollectionFull("scrap_requests", patch.scrapRequests, (r) => mapScrapDoc(r, false));
   }
   if (Array.isArray(patch.shipments)) {
     counts.shipments = await syncCollectionFull("shipments", patch.shipments, mapShipmentDoc);
@@ -512,6 +541,17 @@ async function notifyWebsiteCreated(reqItem) {
   }
 }
 
+async function notifyScrapCreated(reqItem) {
+  if (!reqItem || !db) return;
+  try {
+    const isAdm = getState().isAdmin;
+    const mapped = mapScrapDoc(reqItem, !isAdm);
+    await setDoc(doc(db, "scrap_requests", mapped.id), mapped.data);
+  } catch (err) {
+    console.error("Cloud Scrap sync skipped:", err);
+  }
+}
+
 const origFetch = (...args) => globalThis.fetch(...args);
 
 async function pullPublicFromCloud() {
@@ -589,6 +629,7 @@ async function pullAllFromCloud() {
     ["bpjs_requests", "bpjsRequests", (d) => d.data().payload || d.data()],
     ["builder_requests", "builderRequests", (d) => d.data().payload || d.data()],
     ["website_requests", "websiteRequests", (d) => d.data().payload || d.data()],
+    ["scrap_requests", "scrapRequests", (d) => d.data().payload || d.data()],
     ["shipments", "shipments", (d) => d.data().payload || d.data()],
     ["customers", "customers", (d) => d.data().payload || d.data()],
     ["sales", "sales", (d) => d.data().payload || d.data()],
@@ -668,6 +709,7 @@ function savePatchToLocalStorage(patch) {
     if (Array.isArray(patch.bpjsRequests)) localStorage.setItem("sap_bpjs_v2", JSON.stringify(patch.bpjsRequests));
     if (Array.isArray(patch.builderRequests)) localStorage.setItem("sap_builder_v2", JSON.stringify(patch.builderRequests));
     if (Array.isArray(patch.websiteRequests)) localStorage.setItem("sap_website_v2", JSON.stringify(patch.websiteRequests));
+    if (Array.isArray(patch.scrapRequests)) localStorage.setItem("sap_scrap_v2", JSON.stringify(patch.scrapRequests));
     if (Array.isArray(patch.shipments)) localStorage.setItem("sap_shipments_v2", JSON.stringify(patch.shipments));
     if (Array.isArray(patch.customers)) localStorage.setItem("sap_customers_v2", JSON.stringify(patch.customers));
     if (Array.isArray(patch.sales)) localStorage.setItem("sap_sales_v2", JSON.stringify(patch.sales));
@@ -694,6 +736,7 @@ function readLocalStorageStore() {
     bpjsRequests: safeRead("sap_bpjs_v2", []),
     builderRequests: safeRead("sap_builder_v2", []),
     websiteRequests: safeRead("sap_website_v2", []),
+    scrapRequests: safeRead("sap_scrap_v2", []),
     shipments: safeRead("sap_shipments_v2", []),
     customers: safeRead("sap_customers_v2", []),
     sales: safeRead("sap_sales_v2", []),
@@ -717,6 +760,7 @@ async function syncNow() {
     bpjsRequests: dbData.bpjsRequests || [],
     builderRequests: dbData.builderRequests || [],
     websiteRequests: dbData.websiteRequests || [],
+    scrapRequests: dbData.scrapRequests || [],
     shipments: dbData.shipments || [],
     customers: dbData.customers || [],
     sales: dbData.sales || [],
@@ -809,6 +853,7 @@ window.__SOLAP_CLOUD = {
   notifyBpjsCreated,
   notifyBuilderCreated,
   notifyWebsiteCreated,
+  notifyScrapCreated,
 };
 
 initFirebase();
