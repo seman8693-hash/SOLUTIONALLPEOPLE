@@ -11,17 +11,17 @@
     "pass": "123"
   },
   "company": {
-    "nama": "CV. SOLUTION ALL PEOPLE",
-    "slogan": "Cargo Darat, Udara, Laut & Pengadaan Perlengkapan K3 Terpercaya",
+    "nama": "SOLUTION ALL PEOPLE",
+    "slogan": "SOLAP Cargo Pengiriman - Darat, Udara, Laut ke Seluruh Indonesia",
     "alamat": "Palanyar, Kec. Cipeucang, Kabupaten Pandeglang, Banten 14722",
     "hp": "0856-9431-0979",
     "wa": "6285694310979",
     "email": "procurement@solutionallpeople.co.id",
-    "bank": "BCA 8830192831 a/n CV. Solution All People"
+    "bank": "BCA 8830192831 a/n Solution All People"
   },
   "kpiTarget": 100,
   "kriLimit": 5,
-  "updatedAt": "2026-12-22T12:54:45.792Z",
+  "updatedAt": "2026-12-23T11:07:54.169Z",
   "bookings": [],
   "vendorRates": [],
   "bpjsRequests": [],
@@ -46,9 +46,115 @@
   },
   "showcase": {
     "title": "Portofolio, Mitra Pengiriman & Klien SOLAP",
-    "subtitle": "Dokumentasi pekerjaan, jaringan mitra ekspedisi, serta perusahaan yang mempercayakan kebutuhan logistik dan pengadaan kepada SOLAP.",
+    "subtitle": "Dokumentasi pengiriman, jaringan mitra ekspedisi, serta perusahaan yang mempercayakan kebutuhan cargo darat, udara, dan laut kepada SOLAP.",
     "portfolios": [],
     "partners": [],
     "clients": []
+  },
+  "ftlConfig": {
+    "title": "Kalkulator FTL (Full Truck Load) & Hitungan Kubikasi",
+    "subtitle": "Hitung total kubikasi (m³) dari dimensi barang, dapatkan rekomendasi armada FTL otomatis, cek estimasi tarif, dan nikmati promo aktif.",
+    "enabled": true,
+    "multiDropFee": 0,
+    "fleets": [
+      {
+        "id": "FTL-BV",
+        "nama": "Blind Van",
+        "panjangCm": 240,
+        "lebarCm": 140,
+        "tinggiCm": 120,
+        "kapasitasM3": 4.03,
+        "kapasitasKg": 800,
+        "hargaDasar": 0,
+        "estimasiRute": "Jabodetabek / Dalam Kota",
+        "active": true
+      },
+      {
+        "id": "FTL-PU",
+        "nama": "Pickup Box / Bak",
+        "panjangCm": 240,
+        "lebarCm": 160,
+        "tinggiCm": 120,
+        "kapasitasM3": 4.61,
+        "kapasitasKg": 1000,
+        "hargaDasar": 0,
+        "estimasiRute": "Jabodetabek / Antar Kota",
+        "active": true
+      },
+      {
+        "id": "FTL-CDE",
+        "nama": "CDE / Engkel Box",
+        "panjangCm": 310,
+        "lebarCm": 170,
+        "tinggiCm": 170,
+        "kapasitasM3": 8.96,
+        "kapasitasKg": 2000,
+        "hargaDasar": 0,
+        "estimasiRute": "Jawa & Bali",
+        "active": true
+      },
+      {
+        "id": "FTL-CDE-BAK",
+        "nama": "CDE / Engkel Bak Terbuka",
+        "panjangCm": 310,
+        "lebarCm": 170,
+        "tinggiCm": 120,
+        "kapasitasM3": 6.32,
+        "kapasitasKg": 2000,
+        "hargaDasar": 0,
+        "estimasiRute": "Jawa & Bali (Barang Terbuka/Tinggi)",
+        "active": true
+      },
+      {
+        "id": "FTL-CDD",
+        "nama": "CDD / Double Box",
+        "panjangCm": 420,
+        "lebarCm": 190,
+        "tinggiCm": 190,
+        "kapasitasM3": 15.16,
+        "kapasitasKg": 4000,
+        "hargaDasar": 0,
+        "estimasiRute": "Jawa, Bali & Sumatera",
+        "active": true
+      },
+      {
+        "id": "FTL-FUSO",
+        "nama": "Fuso Box / Bak",
+        "panjangCm": 600,
+        "lebarCm": 230,
+        "tinggiCm": 220,
+        "kapasitasM3": 30.36,
+        "kapasitasKg": 8000,
+        "hargaDasar": 0,
+        "estimasiRute": "Lintas Provinsi",
+        "active": true
+      },
+      {
+        "id": "FTL-TRN",
+        "nama": "Tronton Box",
+        "panjangCm": 750,
+        "lebarCm": 240,
+        "tinggiCm": 230,
+        "kapasitasM3": 41.4,
+        "kapasitasKg": 15000,
+        "hargaDasar": 0,
+        "estimasiRute": "Lintas Pulau / Proyek",
+        "active": true
+      },
+      {
+        "id": "FTL-WBX",
+        "nama": "Wingbox",
+        "panjangCm": 940,
+        "lebarCm": 240,
+        "tinggiCm": 240,
+        "kapasitasM3": 54.14,
+        "kapasitasKg": 20000,
+        "hargaDasar": 0,
+        "estimasiRute": "Distribusi Besar / Pabrik",
+        "active": true
+      }
+    ],
+    "routes": [],
+    "promos": []
   }
 }

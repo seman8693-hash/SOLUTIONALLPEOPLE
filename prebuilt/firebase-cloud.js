@@ -120,7 +120,7 @@ function sanitizePublicPayload(item, isPublicCreate, extra = {}) {
     }
   }
   const out = {};
-  for (const [k, v] of Object.entries(src).slice(0, 44)) {
+  for (const [k, v] of Object.entries(src).slice(0, 56)) {
     if (k === "__proto__" || k === "constructor" || k === "prototype") continue;
     out[k] = v;
   }
@@ -474,7 +474,7 @@ async function pushPatchToCloud(patch) {
   if (patch.company && typeof patch.company === "object") {
     try {
       await setDoc(doc(db, "settings", "company"), {
-        nama: trunc(patch.company.nama || "CV. SOLUTION ALL PEOPLE", 150) || "CV. SOLUTION ALL PEOPLE",
+        nama: trunc(patch.company.nama || "SOLUTION ALL PEOPLE", 150) || "SOLUTION ALL PEOPLE",
         slogan: trunc(patch.company.slogan || "", 240),
         alamat: trunc(patch.company.alamat || "", 300),
         hp: trunc(patch.company.hp || "", 40),
@@ -525,6 +525,19 @@ async function pushPatchToCloud(patch) {
       counts.showcase = 1;
     } catch (err) {
       handleFirestoreError(err, OperationType.WRITE, "settings/showcase");
+    }
+  }
+
+  if (patch.ftlConfig && typeof patch.ftlConfig === "object") {
+    try {
+      const sanitized = sanitizeFtlConfig(patch.ftlConfig);
+      await setDoc(doc(db, "settings", "ftl_config"), {
+        ...sanitized,
+        updatedAt: serverTimestamp(),
+      });
+      counts.ftlConfig = 1;
+    } catch (err) {
+      handleFirestoreError(err, OperationType.WRITE, "settings/ftl_config");
     }
   }
   return { synced: true, counts };
@@ -685,7 +698,7 @@ function sanitizeShowcase(raw) {
       }));
   return {
     title: trunc(sc.title || "Portofolio, Mitra Pengiriman & Klien SOLAP", 140) || "Portofolio, Mitra Pengiriman & Klien SOLAP",
-    subtitle: trunc(sc.subtitle || "Dokumentasi pekerjaan, jaringan mitra ekspedisi, serta perusahaan yang mempercayakan kebutuhan logistik dan pengadaan kepada SOLAP.", 240),
+    subtitle: trunc(sc.subtitle || "Dokumentasi pengiriman, jaringan mitra ekspedisi, serta perusahaan yang mempercayakan kebutuhan cargo darat, udara, dan laut kepada SOLAP.", 240),
     portfolios: mapList(sc.portfolios, "PTF", (it) => ({
       judul: trunc(it.judul || "Proyek SOLAP", 140) || "Proyek SOLAP",
       kategori: trunc(it.kategori || "Cargo Darat", 60) || "Cargo Darat",
@@ -763,6 +776,133 @@ async function pullShowcase() {
   return null;
 }
 
+function sanitizeFtlConfig(raw) {
+  const fc = raw && typeof raw === "object" ? raw : {};
+  const clampNum = (v, max) => {
+    const n = Number(v);
+    return Number.isFinite(n) && n >= 0 ? Math.min(n, max) : 0;
+  };
+  const safeDate = (v) => {
+    const d = String(v || "").trim();
+    return /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : "";
+  };
+  const fleets = (Array.isArray(fc.fleets) ? fc.fleets.slice(0, 20) : [])
+    .filter((it) => it && typeof it === "object")
+    .map((it, idx) => {
+      const p = clampNum(it.panjangCm, 2500);
+      const l = clampNum(it.lebarCm, 500);
+      const t = clampNum(it.tinggiCm, 500);
+      const autoM3 = p > 0 && l > 0 && t > 0 ? Math.round(((p * l * t) / 1000000) * 100) / 100 : 0;
+      const capM3 = clampNum(it.kapasitasM3, 500) || autoM3;
+      return {
+        id: trunc(String(it.id || "FTL-" + (idx + 1)).replace(/[^a-zA-Z0-9_-]/g, "_"), 40) || "FTL-" + (idx + 1),
+        nama: trunc(it.nama || "Armada FTL", 80) || "Armada FTL",
+        panjangCm: p,
+        lebarCm: l,
+        tinggiCm: t,
+        kapasitasM3: capM3,
+        kapasitasKg: clampNum(it.kapasitasKg, 100000),
+        hargaDasar: clampNum(it.hargaDasar, 1000000000),
+        estimasiRute: trunc(it.estimasiRute || "", 120),
+        active: it.active !== false,
+      };
+    });
+  const promos = (Array.isArray(fc.promos) ? fc.promos.slice(0, 20) : [])
+    .filter((it) => it && typeof it === "object")
+    .map((it, idx) => {
+      const tipeDiskon = String(it.tipeDiskon || "persen").toLowerCase() === "nominal" ? "nominal" : "persen";
+      const nilaiDiskon = tipeDiskon === "persen" ? Math.min(clampNum(it.nilaiDiskon, 100), 100) : clampNum(it.nilaiDiskon, 1000000000);
+      return {
+        id: trunc(String(it.id || "FPR-" + (idx + 1)).replace(/[^a-zA-Z0-9_-]/g, "_"), 40) || "FPR-" + (idx + 1),
+        label: trunc(it.label || "Promo FTL", 80) || "Promo FTL",
+        tipeDiskon,
+        nilaiDiskon,
+        armadaId: trunc(String(it.armadaId || "").replace(/[^a-zA-Z0-9_-]/g, "_"), 40),
+        minM3: clampNum(it.minM3, 500),
+        startDate: safeDate(it.startDate),
+        endDate: safeDate(it.endDate),
+        catatan: trunc(it.catatan || "", 180),
+        active: it.active !== false,
+      };
+    });
+  const routes = (Array.isArray(fc.routes) ? fc.routes.slice(0, 500) : [])
+    .filter((it) => it && typeof it === "object")
+    .map((it, idx) => ({
+      id: trunc(String(it.id || "FRT-" + (idx + 1)).replace(/[^a-zA-Z0-9_-]/g, "_"), 40) || "FRT-" + (idx + 1),
+      asal: trunc(it.asal || "Tangerang Raya", 120) || "Tangerang Raya",
+      tujuan: trunc(it.tujuan || "", 120),
+      kabupaten: trunc(it.kabupaten || "", 120),
+      armadaId: trunc(String(it.armadaId || "").replace(/[^a-zA-Z0-9_-]/g, "_"), 40),
+      harga: clampNum(it.harga, 1000000000),
+      biayaMultiDrop: clampNum(it.biayaMultiDrop, 100000000),
+      estimasiHari: trunc(it.estimasiHari || "", 60),
+      catatan: trunc(it.catatan || "", 160),
+      active: it.active !== false,
+    }))
+    .filter((it) => (it.tujuan.length > 0 || it.kabupaten.length > 0) && it.armadaId.length > 0);
+  return {
+    title: trunc(fc.title || "Kalkulator FTL (Full Truck Load) & Hitungan Kubikasi", 140) || "Kalkulator FTL (Full Truck Load) & Hitungan Kubikasi",
+    subtitle: trunc(fc.subtitle || "Hitung total kubikasi (m³) dari dimensi barang, dapatkan rekomendasi armada FTL otomatis, cek estimasi tarif, dan nikmati promo aktif.", 240),
+    enabled: fc.enabled !== false,
+    multiDropFee: clampNum(fc.multiDropFee, 100000000),
+    fleets,
+    routes,
+    promos,
+  };
+}
+
+async function saveFtlConfig(rawCfg) {
+  if (!db) return { synced: false, reason: "offline" };
+  const sanitized = sanitizeFtlConfig(rawCfg);
+  const st = getState();
+  if (!st.isAdmin) {
+    try {
+      await fetch("/api/store-data", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ftlConfig: sanitized }),
+      });
+    } catch {}
+    return { synced: false, reason: "not_admin" };
+  }
+  try {
+    await setDoc(doc(db, "settings", "ftl_config"), {
+      ...sanitized,
+      updatedAt: serverTimestamp(),
+    });
+    try {
+      localStorage.setItem("sap_ftl_config_v1", JSON.stringify(sanitized));
+      window.dispatchEvent(new CustomEvent("solap-ftl-updated", { detail: sanitized }));
+    } catch {}
+    return { synced: true };
+  } catch (err) {
+    console.error("FTL config cloud save error:", err);
+    try {
+      handleFirestoreError(err, OperationType.WRITE, "settings/ftl_config");
+    } catch {}
+    return { synced: false, reason: String((err && err.message) || err || "error") };
+  }
+}
+
+async function pullFtlConfig() {
+  if (!db) return null;
+  try {
+    const fcSnap = await getDoc(doc(db, "settings", "ftl_config"));
+    if (fcSnap.exists()) {
+      const fc = sanitizeFtlConfig(fcSnap.data());
+      try {
+        localStorage.setItem("sap_ftl_config_v1", JSON.stringify(fc));
+        window.dispatchEvent(new CustomEvent("solap-ftl-updated", { detail: fc }));
+      } catch {}
+      return fc;
+    }
+  } catch (err) {
+    console.error("FTL config cloud pull skipped:", err);
+  }
+  return null;
+}
+
+
 async function notifyBookingCreated(booking) {
   if (!booking || !db) return;
   try {
@@ -824,12 +964,13 @@ async function pullPublicFromCloud() {
   if (!db) return null;
   const patch = {};
   try {
-    const [pSnap, rSnap, cSnap, pbSnap, scSnap] = await Promise.all([
+    const [pSnap, rSnap, cSnap, pbSnap, scSnap, fcSnap] = await Promise.all([
       getDocs(query(collection(db, "products"), limit(DEFAULT_LIMIT))),
       getDocs(query(collection(db, "shipping_rates"), limit(DEFAULT_LIMIT))),
       getDoc(doc(db, "settings", "company")),
       getDoc(doc(db, "settings", "promo_banner")),
       getDoc(doc(db, "settings", "showcase")),
+      getDoc(doc(db, "settings", "ftl_config")),
     ]);
     if (!pSnap.empty) {
       patch.products = pSnap.docs.map((d) => {
@@ -873,6 +1014,9 @@ async function pullPublicFromCloud() {
     }
     if (scSnap.exists()) {
       patch.showcase = sanitizeShowcase(scSnap.data());
+    }
+    if (fcSnap.exists()) {
+      patch.ftlConfig = sanitizeFtlConfig(fcSnap.data());
     }
   } catch (err) {
     console.error("Public cloud pull skipped:", err);
@@ -960,6 +1104,15 @@ async function pullAllFromCloud() {
     handleFirestoreError(err, OperationType.GET, "settings/showcase");
   }
 
+  try {
+    const fcSnap = await getDoc(doc(db, "settings", "ftl_config"));
+    if (fcSnap.exists()) {
+      patch.ftlConfig = sanitizeFtlConfig(fcSnap.data());
+    }
+  } catch (err) {
+    handleFirestoreError(err, OperationType.GET, "settings/ftl_config");
+  }
+
   if (Object.keys(patch).length > 0) {
     savePatchToLocalStorage(patch);
     await saveLocalStoreJson(patch);
@@ -1015,6 +1168,11 @@ function savePatchToLocalStorage(patch) {
       localStorage.setItem("sap_showcase_v1", JSON.stringify(sc));
       window.dispatchEvent(new CustomEvent("solap-showcase-updated", { detail: sc }));
     }
+    if (patch.ftlConfig && typeof patch.ftlConfig === "object") {
+      const fc = sanitizeFtlConfig(patch.ftlConfig);
+      localStorage.setItem("sap_ftl_config_v1", JSON.stringify(fc));
+      window.dispatchEvent(new CustomEvent("solap-ftl-updated", { detail: fc }));
+    }
   } catch {
     // ignore storage quota errors
   }
@@ -1044,6 +1202,7 @@ function readLocalStorageStore() {
     company: safeRead("sap_company_v2", {}),
     promoBanner: safeRead("sap_promo_banner_v1", null),
     showcase: safeRead("sap_showcase_v1", null),
+    ftlConfig: safeRead("sap_ftl_config_v1", null),
     kpiTarget: Number(safeRead("sap_kpi_target", 100)) || 100,
     kriLimit: Number(safeRead("sap_kri_limit", 5)) || 5,
     chats: safeRead("sap_chats_v2", {}),
@@ -1070,6 +1229,7 @@ async function syncNow() {
     company: dbData.company || {},
     ...(dbData.promoBanner ? { promoBanner: dbData.promoBanner } : {}),
     ...(dbData.showcase ? { showcase: dbData.showcase } : {}),
+    ...(dbData.ftlConfig ? { ftlConfig: dbData.ftlConfig } : {}),
     kpiTarget: typeof dbData.kpiTarget === "number" ? dbData.kpiTarget : 100,
     kriLimit: typeof dbData.kriLimit === "number" ? dbData.kriLimit : 5,
     chats: dbData.chats || {},
@@ -1114,13 +1274,13 @@ async function initFirebase() {
         (!Array.isArray(local.shippingRates) || local.shippingRates.length === 0);
       if (localEmpty) {
         const pubPatch = await pullPublicFromCloud();
-        if (pubPatch && (pubPatch.products?.length || pubPatch.shippingRates?.length || pubPatch.company || pubPatch.promoBanner || pubPatch.showcase)) {
+        if (pubPatch && (pubPatch.products?.length || pubPatch.shippingRates?.length || pubPatch.company || pubPatch.promoBanner || pubPatch.showcase || pubPatch.ftlConfig)) {
           savePatchToLocalStorage(pubPatch);
           await saveLocalStoreJson(pubPatch);
           window.dispatchEvent(new CustomEvent("solap-cloud-hydrated", { detail: pubPatch }));
         }
       } else {
-        await Promise.all([pullPromoBanner(), pullShowcase()]);
+        await Promise.all([pullPromoBanner(), pullShowcase(), pullFtlConfig()]);
       }
     })().catch(() => {});
   } catch (err) {
@@ -1156,6 +1316,8 @@ window.__SOLAP_CLOUD = {
   pullPromoBanner,
   saveShowcase,
   pullShowcase,
+  saveFtlConfig,
+  pullFtlConfig,
   notifyStoreSaved(patch) {
     if (patch && typeof patch === "object") {
       scheduleAutoPush(patch);

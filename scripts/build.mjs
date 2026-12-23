@@ -36,6 +36,12 @@ if (fs.existsSync(srcMain)) {
     }
   }
   fs.writeFileSync(distHtmlPath, html, "utf-8");
+  const truckPosterSrc = path.join(root, "public", "assets", "aistudio", "image_066562d1.png");
+  if (fs.existsSync(truckPosterSrc)) {
+    const truckPosterDestDir = path.join(distDir, "assets", "aistudio");
+    fs.mkdirSync(truckPosterDestDir, { recursive: true });
+    fs.copyFileSync(truckPosterSrc, path.join(truckPosterDestDir, "image_066562d1.png"));
+  }
   console.log("Copied recovered frontend bundle from prebuilt/ to dist/ with content-hash cache busting.");
 } else {
   throw new Error("Neither src/main.tsx nor prebuilt/index.html was found.");

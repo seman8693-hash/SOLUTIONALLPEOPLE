@@ -1,9 +1,9 @@
-# CV. Solution All People (SOLAP)
+# Solution All People (SOLAP)
 
-> Layanan koordinasi pengiriman cargo darat, udara, dan laut (kapal) dari wilayah Tangerang Raya & Banten ke berbagai kota di Indonesia melalui jaringan transporter mitra, serta pengadaan perlengkapan K3 & APAR untuk perusahaan dan industri.
+> Layanan koordinasi pengiriman cargo darat, udara, dan laut (kapal) dari wilayah Tangerang Raya & Banten ke berbagai kota di Indonesia melalui jaringan transporter mitra, termasuk layanan FTL (Full Truck Load) dengan kalkulator kubikasi otomatis.
 
 ## Informasi Utama & Alamat Resmi
-- **Nama Perusahaan**: CV. Solution All People (SOLAP)
+- **Nama Perusahaan**: Solution All People (SOLAP)
 - **Alamat Kantor**: Palanyar, Kec. Cipeucang, Kabupaten Pandeglang, Banten 14722, Indonesia
 - **Google Maps**: https://www.google.com/maps/search/?api=1&query=Palanyar%2C+Kec.+Cipeucang%2C+Kabupaten+Pandeglang%2C+Banten+14722
 - **Cakupan Layanan**: Pengiriman dari Tangerang Raya / Banten ke seluruh Indonesia (antarkota & antarpulau)
@@ -14,6 +14,7 @@
 - **Cargo Darat**: Pengiriman antarkota via darat, trucking, dan charter armada.
 - **Cargo Udara (Air Freight)**: Pengiriman cepat via pesawat udara ke bandara tujuan di Indonesia.
 - **Cargo Laut (Kapal / Sea Freight)**: Pengiriman antarpulau via kapal laut untuk muatan besar & proyek.
+- **FTL (Full Truck Load) & Kalkulator Kubikasi (m³)**: Sewa armada penuh (Blind Van, Pickup, CDE, CDD, Fuso, Tronton, Wingbox) dengan hitungan kubikasi otomatis dan promo aktif.
 - **Pickup & Distribusi Barang**: Melayani pengiriman partai kecil maupun besar (B2B, pabrik, proyek industri).
 - **Booking & Issued Online**: Pemesanan muatan online (kode booking `BKG-xxxx`), penerbitan nomor Issued / AWB / BL / Surat Muat (`ISS-KRM-xxxx`), pelacakan resi, dan invoice pengiriman terpisah dari invoice pembelian barang.
 
@@ -36,7 +37,7 @@ Semua pengiriman cargo SOLAP memiliki estimasi *lead time* dengan ketentuan perh
 A: Setiap kiriman memiliki lead time. Untuk jalur darat dihitung dari pickup, untuk jalur laut/kapal dihitung dari keberangkatan kapal, dan untuk jalur udara dihitung dari keberangkatan pesawat.
 
 **Q: Di mana alamat dan nomor telepon resmi SOLAP?**
-A: Alamat kantor CV. Solution All People (SOLAP) berada di Palanyar, Kec. Cipeucang, Kabupaten Pandeglang, Banten 14722. Telepon / WhatsApp: 0856-9431-0979.
+A: Alamat kantor Solution All People (SOLAP) berada di Palanyar, Kec. Cipeucang, Kabupaten Pandeglang, Banten 14722. Telepon / WhatsApp: 0856-9431-0979.
 
 **Q: Apakah SOLAP melayani pengiriman B2B dari Tangerang Raya?**
 A: Ya. SOLAP terbuka menjadi mitra pengiriman perusahaan dengan penawaran tarif kompetitif dan koordinasi transparan dari Tangerang Raya ke seluruh Indonesia melalui jalur darat, udara, dan kapal laut.

@@ -1,6 +1,6 @@
 {
   "name": "Solution All People",
-  "description": "Enterprise product catalog, K3 & APAR procurement, cargo shipping coordination (land, air, sea) from Tangerang Raya across Indonesia, and admin dashboard.",
+  "description": "SOLAP Cargo — pengiriman cargo darat, udara, dan laut (kapal) dari Tangerang Raya ke seluruh Indonesia, dilengkapi kalkulator volume otomatis, booking online, cek issued, portofolio & mitra, dan dashboard admin.",
   "capabilities": [
     "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
   ],

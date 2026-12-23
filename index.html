@@ -3,16 +3,16 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
-    <title>Solution All People (SOLAP) – Cargo Darat, Udara, Laut &amp; K3</title>
+    <title>SOLAP Cargo – Pengiriman Darat, Udara, Laut &amp; FTL</title>
     <meta
       name="description"
-      content="Layanan koordinasi cargo darat, udara, dan laut (kapal) dari Tangerang Raya ke seluruh Indonesia. Booking online, cek issued, hitung volume &amp; pengadaan K3/APAR."
+      content="SOLAP Cargo — layanan pengiriman cargo darat, udara, laut (kapal), dan FTL (Full Truck Load) dari Tangerang Raya ke seluruh Indonesia. Kalkulator kubikasi (m³), volumetrik, booking online &amp; cek issued."
     />
     <meta
       name="keywords"
-      content="cargo tangerang raya, jasa pengiriman cargo, cargo darat, cargo udara, cargo laut, kapal cargo, trucking charter, booking cargo online, cek issued awb bl, kalkulator volume cargo, volumetrik 4000 5000 6000, pengadaan K3 APAR, Solution All People, SOLAP"
+      content="solap cargo, cargo tangerang raya, jasa pengiriman cargo, cargo darat, cargo udara, cargo laut, kapal cargo, ftl full truck load, kalkulator kubikasi m3, trucking charter, booking cargo online, cek issued awb bl, volumetrik 4000 5000 6000, Solution All People, SOLAP"
     />
-    <meta name="author" content="CV. Solution All People (SOLAP)" />
+    <meta name="author" content="Solution All People (SOLAP)" />
     <meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1" />
     <meta name="googlebot" content="index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1" />
     <meta name="language" content="Indonesian" />
@@ -24,20 +24,20 @@
     <meta property="og:type" content="website" />
     <meta property="og:locale" content="id_ID" />
     <meta property="og:site_name" content="Solution All People (SOLAP)" />
-    <meta property="og:title" content="Solution All People (SOLAP) – Cargo Darat, Udara, Laut &amp; K3" />
+    <meta property="og:title" content="SOLAP Cargo – Pengiriman Darat, Udara, Laut &amp; FTL" />
     <meta
       property="og:description"
-      content="Koordinasi pengiriman cargo darat, udara, dan laut dari Tangerang Raya ke seluruh Indonesia. Hitung volume otomatis (÷4000, ÷5000, ÷6000), booking online &amp; cek issued."
+      content="SOLAP Cargo: pengiriman darat, udara, laut, dan FTL dari Tangerang Raya ke seluruh Indonesia. Kalkulator kubikasi (m³), volumetrik otomatis, booking online &amp; cek issued."
     />
     <meta property="og:image" content="/assets/solap_emblem_1797612779851-DkB2JRb9.jpg" />
-    <meta property="og:image:alt" content="Logo Resmi CV. Solution All People (SOLAP)" />
+    <meta property="og:image:alt" content="Logo Resmi Solution All People (SOLAP)" />
 
     <!-- Twitter / X Cards -->
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="Solution All People (SOLAP) – Cargo Darat, Udara, Laut &amp; K3" />
+    <meta name="twitter:title" content="SOLAP Cargo – Pengiriman Darat, Udara, Laut &amp; FTL" />
     <meta
       name="twitter:description"
-      content="Koordinasi pengiriman cargo darat, udara, dan laut dari Tangerang Raya ke seluruh Indonesia. Booking online, cek status issued &amp; kalkulator volumetrik."
+      content="SOLAP Cargo: pengiriman darat, udara, laut &amp; FTL ke seluruh Indonesia. Booking online, cek issued &amp; kalkulator kubikasi otomatis."
     />
     <meta name="twitter:image" content="/assets/solap_emblem_1797612779851-DkB2JRb9.jpg" />
 
@@ -68,9 +68,9 @@
           {
             "@type": ["Organization", "LocalBusiness"],
             "@id": "#solap-organization",
-            "name": "CV. Solution All People (SOLAP)",
-            "alternateName": "SOLAP Cargo & Procurement",
-            "description": "Penyedia layanan koordinasi pengiriman cargo darat, udara, dan laut (kapal) dari wilayah Tangerang Raya ke berbagai kota di Indonesia melalui jaringan transporter mitra, serta pengadaan perlengkapan K3 dan APAR.",
+            "name": "Solution All People (SOLAP)",
+            "alternateName": "SOLAP Cargo",
+            "description": "Penyedia layanan koordinasi pengiriman cargo darat, udara, laut (kapal), dan FTL (Full Truck Load) dari Tangerang Raya ke seluruh Indonesia melalui jaringan transporter mitra.",
             "telephone": "+62-856-9431-0979",
             "email": "procurement@solutionallpeople.co.id",
             "logo": "/assets/solap_emblem_1797612779851-DkB2JRb9.jpg",
@@ -87,6 +87,85 @@
             "areaServed": {
               "@type": "Country",
               "name": "Indonesia"
+            },
+            "contactPoint": {
+              "@type": "ContactPoint",
+              "telephone": "+62-856-9431-0979",
+              "contactType": "sales",
+              "areaServed": "ID",
+              "availableLanguage": ["Indonesian"]
+            }
+          },
+          {
+            "@type": "Service",
+            "@id": "#solap-cargo-service",
+            "name": "SOLAP Cargo – Pengiriman Darat, Udara, Laut & FTL",
+            "serviceType": "Freight Forwarding & Cargo Coordination",
+            "provider": { "@id": "#solap-organization" },
+            "areaServed": {
+              "@type": "Country",
+              "name": "Indonesia"
+            },
+            "hasOfferCatalog": {
+              "@type": "OfferCatalog",
+              "name": "Layanan Cargo SOLAP",
+              "itemListElement": [
+                {
+                  "@type": "Offer",
+                  "itemOffered": {
+                    "@type": "Service",
+                    "name": "Cargo Darat, Trucking & Charter",
+                    "description": "Pengiriman antarkota via darat, trucking, dan charter armada untuk partai kecil maupun besar dengan pembagi volumetrik 4000."
+                  }
+                },
+                {
+                  "@type": "Offer",
+                  "itemOffered": {
+                    "@type": "Service",
+                    "name": "FTL (Full Truck Load) & Kalkulator Kubikasi (m³)",
+                    "description": "Sewa armada penuh (Blind Van, Pickup, CDE, CDD, Fuso, Tronton, Wingbox) dengan perhitungan kubikasi otomatis dan rekomendasi truk."
+                  }
+                },
+                {
+                  "@type": "Offer",
+                  "itemOffered": {
+                    "@type": "Service",
+                    "name": "Cargo Udara (Air Freight)",
+                    "description": "Pengiriman barang cepat melalui jalur udara ke bandara seluruh Indonesia dengan pembagi volumetrik 5000 (express) atau 6000 (reguler/airline)."
+                  }
+                },
+                {
+                  "@type": "Offer",
+                  "itemOffered": {
+                    "@type": "Service",
+                    "name": "Cargo Laut (Kapal / Sea Freight)",
+                    "description": "Pengiriman antarpulau via kapal laut untuk muatan volume besar dan proyek dengan pembagi volumetrik 4000."
+                  }
+                },
+                {
+                  "@type": "Offer",
+                  "itemOffered": {
+                    "@type": "Service",
+                    "name": "Booking Cargo Online & Penerbitan Issued (AWB/BL/Surat Muat)",
+                    "description": "Pemesanan pengiriman online dengan kode booking otomatis, konfirmasi transporter, penerbitan nomor issued, pelacakan resi, dan invoice pengiriman."
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "@type": "WebApplication",
+            "@id": "#solap-webapp",
+            "name": "SOLAP Cargo – Booking, Kalkulator Kubikasi FTL & Ongkir Volumetrik",
+            "applicationCategory": "BusinessApplication",
+            "operatingSystem": "All",
+            "inLanguage": "id",
+            "description": "Platform SOLAP Cargo untuk simulasi kalkulator ongkir volume & berat volumetrik (darat/laut ÷4000, udara ÷5000 atau ÷6000), kalkulator FTL kubikasi (m³), booking cargo online, cek status issued, dan pelacakan resi.",
+            "provider": { "@id": "#solap-organization" },
+            "offers": {
+              "@type": "Offer",
+              "price": "0",
+              "priceCurrency": "IDR"
             }
           },
           {
@@ -95,18 +174,42 @@
             "mainEntity": [
               {
                 "@type": "Question",
-                "name": "Bagaimana rumus menghitung berat volume (volumetrik) cargo darat, laut, dan udara?",
+                "name": "SOLAP itu perusahaan apa?",
                 "acceptedAnswer": {
                   "@type": "Answer",
-                  "text": "Darat dan laut (kapal): Panjang × Lebar × Tinggi (cm) ÷ 4000. Cargo udara: ÷ 5000 (express) atau ÷ 6000 (reguler/maskapai). Chargeable weight adalah nilai terbesar antara berat aktual dan berat volumetrik."
+                  "text": "Solution All People (SOLAP) adalah layanan koordinasi pengiriman cargo darat, udara, laut (kapal), dan FTL (Full Truck Load) dari Tangerang Raya ke seluruh Indonesia."
                 }
               },
               {
                 "@type": "Question",
-                "name": "Apakah SOLAP menyediakan booking cargo online dan penerbitan issued?",
+                "name": "Bagaimana rumus menghitung berat volume (volumetrik) dan kubikasi FTL?",
                 "acceptedAnswer": {
                   "@type": "Answer",
-                  "text": "Ya, pelanggan dapat membuat booking online untuk mendapatkan kode BKG-xxxx dan memantau status hingga nomor Issued / AWB / BL / Surat Muat diterbitkan."
+                  "text": "Kubikasi (m³) dihitung dari (P × L × T dalam cm × koli) ÷ 1.000.000. Untuk berat volumetrik: Darat & Laut ÷ 4000, Udara ÷ 5000 (express) atau ÷ 6000 (reguler/maskapai)."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Apakah bisa melakukan booking cargo online dan cek status issued?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Ya. Pelanggan dapat mengisi formulir Booking Cargo Online langsung di website untuk mendapatkan kode booking (BKG-xxxx), lalu memantau status konfirmasi hingga nomor Issued / AWB / BL / Surat Muat diterbitkan."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Bagaimana cara menghitung lead time pengiriman cargo darat, kapal laut, dan udara?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Untuk cargo darat dihitung dari pickup (penjemputan barang), untuk cargo kapal laut dihitung dari keberangkatan kapal, dan untuk cargo udara dihitung dari keberangkatan pesawat."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Di mana alamat dan nomor telepon resmi SOLAP Cargo?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Alamat kantor Solution All People (SOLAP) adalah Palanyar, Kec. Cipeucang, Kabupaten Pandeglang, Banten 14722. Telepon & WhatsApp: 0856-9431-0979."
                 }
               }
             ]

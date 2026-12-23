@@ -93,13 +93,13 @@ const INITIAL_AUTH = {
 };
 
 const INITIAL_COMPANY = {
-  nama: 'CV. SOLUTION ALL PEOPLE',
-  slogan: 'Cargo Darat, Udara, Laut & Pengadaan Perlengkapan K3 Terpercaya',
+  nama: 'SOLUTION ALL PEOPLE',
+  slogan: 'SOLAP Cargo Pengiriman - Darat, Udara, Laut ke Seluruh Indonesia',
   alamat: 'Palanyar, Kec. Cipeucang, Kabupaten Pandeglang, Banten 14722',
   hp: '0856-9431-0979',
   wa: '6285694310979',
   email: 'procurement@solutionallpeople.co.id',
-  bank: 'BCA 8830192831 a/n CV. Solution All People'
+  bank: 'BCA 8830192831 a/n Solution All People'
 };
 
 const INITIAL_SHIPMENTS: any[] = [];
@@ -382,7 +382,7 @@ function sanitizeStorePatch(body: any) {
         }));
     patch.showcase = {
       title: stripCtrl(String(sc.title || "Portofolio, Mitra Pengiriman & Klien SOLAP"), 140) || "Portofolio, Mitra Pengiriman & Klien SOLAP",
-      subtitle: stripCtrl(String(sc.subtitle || "Dokumentasi pekerjaan, jaringan mitra ekspedisi, serta perusahaan yang mempercayakan kebutuhan logistik dan pengadaan kepada SOLAP."), 240),
+      subtitle: stripCtrl(String(sc.subtitle || "Dokumentasi pengiriman, jaringan mitra ekspedisi, serta perusahaan yang mempercayakan kebutuhan cargo darat, udara, dan laut kepada SOLAP."), 240),
       portfolios: normList(sc.portfolios, "PTF", (it: any) => ({
         judul: stripCtrl(String(it.judul || "Proyek SOLAP"), 140) || "Proyek SOLAP",
         kategori: stripCtrl(String(it.kategori || "Cargo Darat"), 60) || "Cargo Darat",
@@ -402,6 +402,81 @@ function sanitizeStorePatch(body: any) {
         layanan: stripCtrl(String(it.layanan || ""), 120),
         testimoni: stripCtrl(String(it.testimoni || ""), 280),
       })),
+    };
+  }
+  if ("ftlConfig" in body) {
+    const fc = body.ftlConfig;
+    if (!fc || typeof fc !== "object" || Array.isArray(fc) || hasBadKey(fc)) return null;
+    const clampNum = (v: any, max: number) => {
+      const n = Number(v);
+      return Number.isFinite(n) && n >= 0 ? Math.min(n, max) : 0;
+    };
+    const safeDate = (raw: any): string => {
+      const d = String(raw || "").trim();
+      return /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : "";
+    };
+    const fleets = (Array.isArray(fc.fleets) ? fc.fleets.slice(0, 20) : [])
+      .filter((it: any) => it && typeof it === "object" && !Array.isArray(it) && !hasBadKey(it))
+      .map((it: any, idx: number) => {
+        const p = clampNum(it.panjangCm, 2500);
+        const l = clampNum(it.lebarCm, 500);
+        const t = clampNum(it.tinggiCm, 500);
+        const autoM3 = p > 0 && l > 0 && t > 0 ? Math.round(((p * l * t) / 1_000_000) * 100) / 100 : 0;
+        const capM3 = clampNum(it.kapasitasM3, 500) || autoM3;
+        return {
+          id: stripCtrl(String(it.id || `FTL-${idx + 1}`).replace(/[^a-zA-Z0-9_-]/g, "_"), 40) || `FTL-${idx + 1}`,
+          nama: stripCtrl(String(it.nama || "Armada FTL"), 80) || "Armada FTL",
+          panjangCm: p,
+          lebarCm: l,
+          tinggiCm: t,
+          kapasitasM3: capM3,
+          kapasitasKg: clampNum(it.kapasitasKg, 100_000),
+          hargaDasar: clampMoney(it.hargaDasar, 1_000_000_000),
+          estimasiRute: stripCtrl(String(it.estimasiRute || ""), 120),
+          active: it.active !== false,
+        };
+      });
+    const promos = (Array.isArray(fc.promos) ? fc.promos.slice(0, 20) : [])
+      .filter((it: any) => it && typeof it === "object" && !Array.isArray(it) && !hasBadKey(it))
+      .map((it: any, idx: number) => {
+        const tipeDiskon = String(it.tipeDiskon || "persen").toLowerCase() === "nominal" ? "nominal" : "persen";
+        const nilaiDiskon = tipeDiskon === "persen" ? Math.min(clampNum(it.nilaiDiskon, 100), 100) : clampMoney(it.nilaiDiskon, 1_000_000_000);
+        return {
+          id: stripCtrl(String(it.id || `FPR-${idx + 1}`).replace(/[^a-zA-Z0-9_-]/g, "_"), 40) || `FPR-${idx + 1}`,
+          label: stripCtrl(String(it.label || "Promo FTL"), 80) || "Promo FTL",
+          tipeDiskon,
+          nilaiDiskon,
+          armadaId: stripCtrl(String(it.armadaId || "").replace(/[^a-zA-Z0-9_-]/g, "_"), 40),
+          minM3: clampNum(it.minM3, 500),
+          startDate: safeDate(it.startDate),
+          endDate: safeDate(it.endDate),
+          catatan: stripCtrl(String(it.catatan || ""), 180),
+          active: it.active !== false,
+        };
+      });
+    const routes = (Array.isArray(fc.routes) ? fc.routes.slice(0, 500) : [])
+      .filter((it: any) => it && typeof it === "object" && !Array.isArray(it) && !hasBadKey(it))
+      .map((it: any, idx: number) => ({
+        id: stripCtrl(String(it.id || `FRT-${idx + 1}`).replace(/[^a-zA-Z0-9_-]/g, "_"), 40) || `FRT-${idx + 1}`,
+        asal: stripCtrl(String(it.asal || "Tangerang Raya"), 120) || "Tangerang Raya",
+        tujuan: stripCtrl(String(it.tujuan || ""), 120),
+        kabupaten: stripCtrl(String(it.kabupaten || ""), 120),
+        armadaId: stripCtrl(String(it.armadaId || "").replace(/[^a-zA-Z0-9_-]/g, "_"), 40),
+        harga: clampMoney(it.harga, 1_000_000_000),
+        biayaMultiDrop: clampMoney(it.biayaMultiDrop, 100_000_000),
+        estimasiHari: stripCtrl(String(it.estimasiHari || ""), 60),
+        catatan: stripCtrl(String(it.catatan || ""), 160),
+        active: it.active !== false,
+      }))
+      .filter((it: any) => (it.tujuan.length > 0 || it.kabupaten.length > 0) && it.armadaId.length > 0);
+    patch.ftlConfig = {
+      title: stripCtrl(String(fc.title || "Kalkulator FTL (Full Truck Load) & Hitungan Kubikasi"), 140) || "Kalkulator FTL (Full Truck Load) & Hitungan Kubikasi",
+      subtitle: stripCtrl(String(fc.subtitle || "Hitung total kubikasi (m³) dari dimensi barang, dapatkan rekomendasi armada FTL otomatis, cek estimasi tarif, dan nikmati promo aktif."), 240),
+      enabled: fc.enabled !== false,
+      multiDropFee: clampMoney(fc.multiDropFee, 100_000_000),
+      fleets,
+      routes,
+      promos,
     };
   }
   return patch;
@@ -468,9 +543,32 @@ app.post("/api/bookings", submitLimiter, (req, res) => {
   const totalTagihan = Math.max(0, Number(body.totalTagihan) || (baseOngkir + biayaPacking + asuransi - diskonNominal));
   const db = readDb();
   const bookings = Array.isArray(db.bookings) ? db.bookings : [];
+  const tipeMuatan = String(body.tipeMuatan || "ltl").toLowerCase() === "ftl" ? "ftl" : "ltl";
+  const armadaFtlId = String(body.armadaFtlId || "").trim().replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 40);
+  const armadaFtlNama = String(body.armadaFtlNama || "").trim().slice(0, 80);
+  const armadaFtlUkuran = String(body.armadaFtlUkuran || "").trim().slice(0, 120);
+  const kapasitasM3 = Math.max(0, Number(body.kapasitasM3) || 0);
+  const kapasitasKg = Math.max(0, Number(body.kapasitasKg) || 0);
+  const kubikasiInputM3 = Math.max(0, Number(body.kubikasiInputM3) || 0);
+  const promoFtlLabel = String(body.promoFtlLabel || "").trim().slice(0, 80);
+  const kabupaten = stripCtrl(body.kabupaten || "", 120);
+  const multiDrops = Array.isArray(body.multiDrops)
+    ? body.multiDrops
+        .slice(0, 10)
+        .filter((d: any) => d && typeof d === "object")
+        .map((d: any) => ({
+          tujuan: stripCtrl(d.tujuan || "", 120),
+          kabupaten: stripCtrl(d.kabupaten || "", 120),
+          hargaRute: clampMoney(d.hargaRute, 0, 1_000_000_000),
+        }))
+        .filter((d: any) => d.tujuan || d.kabupaten)
+    : [];
+  const multiDropCount = Math.max(0, Math.min(10, Number(body.multiDropCount) || multiDrops.length));
+  const multiDropFee = clampMoney(body.multiDropFee, 0, 100_000_000);
+  const biayaDasarTrip = clampMoney(body.biayaDasarTrip, 0, 1_000_000_000);
   let code = String(body.id || "").trim().toUpperCase();
   if (!code || bookings.some((b: any) => b.id === code)) {
-    const tag = moda === "udara" ? "UDR" : moda === "laut" ? "LUT" : "DRT";
+    const tag = tipeMuatan === "ftl" ? "FTL" : moda === "udara" ? "UDR" : moda === "laut" ? "LUT" : "DRT";
     code = `BKG-${tag}-${Math.floor(1000 + Math.random() * 9000)}`;
   }
   const nowStr = new Date().toLocaleString("id-ID");
@@ -479,6 +577,21 @@ app.post("/api/bookings", submitLimiter, (req, res) => {
     noIssued: "",
     status: "pending",
     moda,
+    tipeMuatan,
+    ...(tipeMuatan === "ftl" ? {
+      armadaFtlId,
+      armadaFtlNama,
+      armadaFtlUkuran,
+      kapasitasM3,
+      kapasitasKg,
+      kubikasiInputM3,
+      promoFtlLabel,
+      kabupaten,
+      multiDrops,
+      multiDropCount,
+      multiDropFee,
+      biayaDasarTrip,
+    } : {}),
     pengirim,
     hp,
     email: String(body.email || "").trim().slice(0, 120),
@@ -487,20 +600,20 @@ app.post("/api/bookings", submitLimiter, (req, res) => {
     asal,
     tujuan,
     alamatPickup: String(body.alamatPickup || "").trim().slice(0, 300),
-    jenisBarang: String(body.jenisBarang || "Barang Cargo").trim().slice(0, 160),
+    jenisBarang: String(body.jenisBarang || (tipeMuatan === "ftl" ? "Muatan FTL" : "Barang Cargo")).trim().slice(0, 160),
     koli: Math.max(1, Number(body.koli) || 1),
     beratKg: w.beratKg,
     panjangCm: w.p,
     lebarCm: w.l,
     tinggiCm: w.t,
     divisorVolumetrik: w.divisor,
-    volumeM3: w.volumeM3,
+    volumeM3: tipeMuatan === "ftl" && kubikasiInputM3 > 0 ? kubikasiInputM3 : w.volumeM3,
     beratVolumetrik: w.beratVolumetrik,
     beratChargeable: w.beratChargeable,
     tglKirim: String(body.tglKirim || "").trim().slice(0, 40),
     catatan: String(body.catatan || "").trim().slice(0, 500),
     transporter: String(body.transporter || "").trim().slice(0, 120),
-    driverArmada: String(body.driverArmada || "").trim().slice(0, 120),
+    driverArmada: String(body.driverArmada || (tipeMuatan === "ftl" ? armadaFtlNama : "")).trim().slice(0, 120),
     estimasiTiba: String(body.estimasiTiba || "").trim().slice(0, 60),
     leadTime: String(body.leadTime || "").trim().slice(0, 80),
     leadTimeNote: getLeadTimeBasis(moda),
@@ -551,6 +664,11 @@ app.get("/api/bookings/track/:code", trackLimiter, (req, res) => {
       noIssued: found.noIssued || "",
       status: found.status,
       moda: found.moda,
+      tipeMuatan: found.tipeMuatan || "ltl",
+      armadaFtlNama: found.armadaFtlNama || "",
+      armadaFtlUkuran: found.armadaFtlUkuran || "",
+      kabupaten: found.kabupaten || "",
+      multiDrops: Array.isArray(found.multiDrops) ? found.multiDrops : [],
       pengirim: found.pengirim,
       asal: found.asal,
       tujuan: found.tujuan,
@@ -1006,7 +1124,7 @@ function answerLocallyFromAppData(
   const addr = company.alamat || "Palanyar, Kec. Cipeucang, Kabupaten Pandeglang, Banten 14722";
   const hp = company.hp || "0856-9431-0979";
   const email = company.email || "procurement@solutionallpeople.co.id";
-  const bank = company.bank || "BCA 8830192831 a/n CV. Solution All People";
+  const bank = company.bank || "BCA 8830192831 a/n Solution All People";
 
   const products: any[] = Array.isArray(ctx.produk) && ctx.produk.length > 0
     ? ctx.produk
@@ -1106,7 +1224,7 @@ function answerLocallyFromAppData(
           activeMode === "admin" && Number(found.biayaJasa) > 0 ? `• Biaya Jasa: **${formatRpLocal(found.biayaJasa)}**${found.invoiceId ? ` (${found.invoiceId})` : ""}` : "",
           found.catatanAdmin ? `• Catatan Admin: ${found.catatanAdmin}` : "",
           ``,
-          `_Catatan: Layanan pendampingan administrasi independen CV. Solution All People (bukan situs resmi BPJS). Jangan bagikan PIN, OTP, atau password._`,
+          `_Catatan: Layanan pendampingan administrasi independen Solution All People (bukan situs resmi BPJS). Jangan bagikan PIN, OTP, atau password._`,
         ].filter((x) => x !== undefined && x !== "").join("\n");
       }
       return `Kode pengajuan BPJS **${code}** belum ditemukan di data aplikasi.`;
@@ -1193,7 +1311,7 @@ function answerLocallyFromAppData(
   // 5. Alamat, Kontak, WhatsApp, Google Maps
   if (/alamat|kantor|lokasi|maps|peta|whatsapp|\bwa\b|telp|telepon|\bhp\b|email|kontak|hubungi|nomor/.test(q)) {
     return [
-      `📍 **Kontak & Lokasi Resmi ${company.nama || "CV. Solution All People (SOLAP)"}**`,
+      `📍 **Kontak & Lokasi Resmi ${company.nama || "Solution All People (SOLAP)"}**`,
       `• Alamat: **${addr}**`,
       `• Telepon / WhatsApp: **${hp}**`,
       `• Email: **${email}**`,
@@ -1220,7 +1338,7 @@ function answerLocallyFromAppData(
         `• **Data Admin Live:** Total **${bpjsList.length}** pengajuan (Menunggu: ${pending}, Proses: ${proses}, Selesai: ${selesai}) | Invoice BPJS: **${bpjsInv}** (otomatis \`INV-BPJ-xxxx\`).`
       );
     }
-    lines.push(`• _Catatan keamanan: Layanan independen oleh CV. Solution All People (bukan situs resmi BPJS). Jangan pernah membagikan PIN, OTP, atau password akun Anda._`);
+    lines.push(`• _Catatan keamanan: Layanan independen oleh Solution All People (bukan situs resmi BPJS). Jangan pernah membagikan PIN, OTP, atau password akun Anda._`);
     return lines.join("\n");
   }
 
@@ -1443,19 +1561,19 @@ function answerLocallyFromAppData(
           `• **Cargo Udara** (÷5000 / ÷6000, dari keberangkatan pesawat)`,
           `• **Cargo Laut / Kapal** (÷4000, dari keberangkatan kapal)`,
           `• **Booking Cargo Online & Cek Issued**`,
-          `• **Katalog Pengadaan K3 & APAR**`,
-        `• **Jasa BPJS, Tukang Bangunan, Website & Barang Bekas**`,
+          `• **Kalkulator Berat Volumetrik (÷4000 / ÷5000 / ÷6000)**`,
+          `• **Portofolio, Mitra Pengiriman & Klien**`,
       ];
     return [
-      `👋 **Halo! Saya Asisten Lokal SOLAP (${company.nama || "CV. Solution All People"})**`,
+      `👋 **Halo! Saya Asisten Lokal SOLAP (${company.nama || "Solution All People"})**`,
       `Saya menjawab langsung berdasarkan data real-time yang ada di aplikasi ini:`,
       ...svcLines,
       ``,
       `**Coba tanyakan:**`,
       `• \`rumus volumetrik\` atau ketik ukuran \`100x80x60\``,
-      `• \`tarif ongkir\` / \`daftar produk\` / \`alamat & whatsapp\``,
-      `• \`jasa bpjs\` / \`jasa tukang\` / \`jasa website\` / \`barang bekas\``,
-      `• Atau ketik kode lacak seperti \`BKG-xxxx\`, \`BPJ-xxxx\`, \`BGN-xxxx\`, \`WEB-xxxx\`, \`BKS-xxxx\``,
+      `• \`tarif ongkir\` / \`booking cargo\` / \`alamat & whatsapp\``,
+      `• \`visi & misi\` / \`portofolio & mitra\` / \`lacak resi\``,
+      `• Atau ketik kode booking/issued seperti \`BKG-xxxx\` atau \`ISS-KRM-xxxx\``,
     ].join("\n");
   }
 
@@ -1464,7 +1582,7 @@ function answerLocallyFromAppData(
     `ℹ️ Saya berjalan dalam **mode lokal** (membaca langsung data di aplikasi SOLAP). Pertanyaan "${qRaw}" belum cocok dengan kata kunci spesifik di data saat ini.`,
     activeMode === "admin"
       ? `Silakan coba: **ringkasan**, **stok menipis**, **invoice**, **tarif ongkir**, **jasa bpjs**, **tukang bangunan**, **jasa website**, **barang bekas**, **rumus volumetrik**, **alamat**, atau ketik kode \`BKG-\` / \`BPJ-\` / \`BGN-\` / \`WEB-\` / \`BKS-\` / \`INV-\`.`
-      : `Silakan coba: **layanan**, **daftar produk**, **tarif ongkir**, **jasa bpjs**, **tukang bangunan**, **jasa website**, **barang bekas**, **rumus volumetrik** (mis. \`100x80x60\`), **alamat & wa**, atau ketik kode \`BKG-\` / \`BPJ-\` / \`BGN-\` / \`WEB-\` / \`BKS-\`.`,
+      : `Silakan coba: **layanan cargo**, **tarif ongkir**, **rumus volumetrik** (mis. \`100x80x60\`), **booking cargo**, **visi & misi**, **portofolio & mitra**, **alamat & wa**, atau ketik kode \`BKG-\` / \`ISS-\`.`,
   ].join("\n");
 }
 

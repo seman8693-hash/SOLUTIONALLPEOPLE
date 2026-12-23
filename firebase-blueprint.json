@@ -179,6 +179,22 @@
       },
       "required": ["title", "portfolios", "partners", "clients", "updatedAt"]
     },
+    "FtlConfigSetting": {
+      "title": "FtlConfigSetting",
+      "description": "Publicly readable FTL (Full Truck Load) kubikasi calculator settings, fleet specs/prices, and promos managed by verified admins.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "subtitle": { "type": "string", "maxLength": 240 },
+        "enabled": { "type": "boolean" },
+        "multiDropFee": { "type": "number", "description": "Default additional fee (Rp) per extra drop stop when route-level biayaMultiDrop is 0." },
+        "fleets": { "type": "array", "description": "Bounded list (max 20) of FTL truck/armada specs (id, nama, panjangCm, lebarCm, tinggiCm, kapasitasM3, kapasitasKg, hargaDasar, estimasiRute, active)." },
+        "routes": { "type": "array", "description": "Bounded list (max 500) of FTL prices per destination, kabupaten, and truck (id, asal, tujuan, kabupaten, armadaId, harga, biayaMultiDrop, estimasiHari, catatan, active)." },
+        "promos": { "type": "array", "description": "Bounded list (max 20) of FTL discount promos (id, label, tipeDiskon, nilaiDiskon, armadaId, minM3, startDate, endDate, catatan, active)." },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "enabled", "fleets", "promos", "updatedAt"]
+    },
     "BpjsRequest": {
       "title": "BpjsRequest",
       "description": "Independent BPJS Ketenagakerjaan claim assistance request (no PIN/OTP/password/NIK).",
@@ -314,7 +330,7 @@
     },
     "/settings/{settingId}": {
       "schema": { "$ref": "#/entities/CompanySetting" },
-      "description": "Public settings at settings/company, settings/promo_banner, and settings/showcase; admin-only settings at settings/workspace."
+      "description": "Public settings at settings/company, settings/promo_banner, settings/showcase, and settings/ftl_config; admin-only settings at settings/workspace."
     },
     "/admins/{adminUid}": {
       "schema": { "$ref": "#/entities/AdminRecord" },

@@ -43,7 +43,7 @@ service cloud.firestore {
     function isCleanPublicPayload(data) {
       return !('payload' in data) || (
         data.payload is map
-        && data.payload.size() <= 45
+        && data.payload.size() <= 60
         && (!('status' in data.payload) || data.payload.status == 'pending')
         && (!('catatanAdmin' in data.payload) || data.payload.catatanAdmin == '')
         && (!('noIssued' in data.payload) || data.payload.noIssued == '')
@@ -220,6 +220,21 @@ service cloud.firestore {
         && (data.partners.size() == 0 || data.partners[0] is map)
         && data.clients is list && data.clients.size() <= 24
         && (data.clients.size() == 0 || data.clients[0] is map)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFtlConfigSetting(data) {
+      return data.keys().hasAll(['title', 'enabled', 'fleets', 'promos', 'updatedAt'])
+        && data.keys().hasOnly(['title', 'subtitle', 'enabled', 'multiDropFee', 'fleets', 'routes', 'promos', 'updatedAt'])
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 140
+        && isOptString(data, 'subtitle', 240)
+        && data.enabled is bool
+        && isOptNonNegNumber(data, 'multiDropFee')
+        && data.fleets is list && data.fleets.size() <= 20
+        && (data.fleets.size() == 0 || data.fleets[0] is map)
+        && (!('routes' in data) || (data.routes is list && data.routes.size() <= 500 && (data.routes.size() == 0 || data.routes[0] is map)))
+        && data.promos is list && data.promos.size() <= 20
+        && (data.promos.size() == 0 || data.promos[0] is map)
         && data.updatedAt is timestamp;
     }
 
@@ -556,6 +571,16 @@ service cloud.firestore {
       allow create: if isValidShowcaseSetting(incoming()) && incoming().updatedAt == request.time && isAdmin();
       allow update: if isValidShowcaseSetting(incoming()) && incoming().updatedAt == request.time && (
         isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'subtitle', 'portfolios', 'partners', 'clients', 'updatedAt'])
+      );
+      allow delete: if false;
+    }
+
+    match /settings/ftl_config {
+      allow get: if true;
+      allow list: if false;
+      allow create: if isValidFtlConfigSetting(incoming()) && incoming().updatedAt == request.time && isAdmin();
+      allow update: if isValidFtlConfigSetting(incoming()) && incoming().updatedAt == request.time && (
+        isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'subtitle', 'enabled', 'multiDropFee', 'fleets', 'routes', 'promos', 'updatedAt'])
       );
       allow delete: if false;
     }
