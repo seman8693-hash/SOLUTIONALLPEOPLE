@@ -46,11 +46,16 @@ if (fs.existsSync(srcMain)) {
     }
   }
   fs.writeFileSync(distHtmlPath, html, "utf-8");
-  const truckPosterSrc = path.join(root, "public", "assets", "aistudio", "image_066562d1.png");
-  if (fs.existsSync(truckPosterSrc)) {
-    const truckPosterDestDir = path.join(distDir, "assets", "aistudio");
-    fs.mkdirSync(truckPosterDestDir, { recursive: true });
-    fs.copyFileSync(truckPosterSrc, path.join(truckPosterDestDir, "image_066562d1.png"));
+  const aistudioSrcDir = path.join(root, "public", "assets", "aistudio");
+  if (fs.existsSync(aistudioSrcDir)) {
+    const aistudioDestDir = path.join(distDir, "assets", "aistudio");
+    fs.mkdirSync(aistudioDestDir, { recursive: true });
+    for (const fileName of ["image_066562d1.png", "image_5c3c8f0a.png"]) {
+      const srcFile = path.join(aistudioSrcDir, fileName);
+      if (fs.existsSync(srcFile)) {
+        fs.copyFileSync(srcFile, path.join(aistudioDestDir, fileName));
+      }
+    }
   }
   console.log("Copied recovered frontend bundle from prebuilt/ to dist/ with content-hash cache busting.");
 } else {
