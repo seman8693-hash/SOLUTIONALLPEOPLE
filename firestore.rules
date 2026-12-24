@@ -205,6 +205,14 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidErpWorkspaceSetting(data) {
+      return data.keys().hasAll(['erpConfig', 'erpMaster', 'updatedAt'])
+        && data.keys().hasOnly(['erpConfig', 'erpMaster', 'updatedAt'])
+        && data.erpConfig is map && data.erpConfig.size() <= 25
+        && data.erpMaster is map && data.erpMaster.size() <= 10
+        && data.updatedAt is timestamp;
+    }
+
     function isValidPromoBannerSetting(data) {
       return data.keys().hasAll(['title', 'items', 'updatedAt'])
         && data.keys().hasOnly(['title', 'subtitle', 'ctaText', 'contactText', 'items', 'eventBanner', 'updatedAt'])
@@ -574,6 +582,46 @@ service cloud.firestore {
       allow delete: if isValidId(recordId) && isAdmin();
     }
 
+    match /erp_orders/{recordId} {
+      allow get: if isValidId(recordId) && isAdmin();
+      allow list: if isAdmin() && request.query.limit >= 1 && request.query.limit <= 300;
+      allow create: if isValidId(recordId) && isValidCompanyGenericRecord(incoming()) && incoming().updatedAt == request.time && incoming().id == recordId && isAdmin();
+      allow update: if isValidCompanyGenericRecord(incoming()) && isValidId(recordId) && incoming().updatedAt == request.time && incoming().id == existing().id && isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'summary', 'payload', 'updatedAt']);
+      allow delete: if isValidId(recordId) && isAdmin();
+    }
+
+    match /purchases/{recordId} {
+      allow get: if isValidId(recordId) && isAdmin();
+      allow list: if isAdmin() && request.query.limit >= 1 && request.query.limit <= 300;
+      allow create: if isValidId(recordId) && isValidCompanyGenericRecord(incoming()) && incoming().updatedAt == request.time && incoming().id == recordId && isAdmin();
+      allow update: if isValidCompanyGenericRecord(incoming()) && isValidId(recordId) && incoming().updatedAt == request.time && incoming().id == existing().id && isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'summary', 'payload', 'updatedAt']);
+      allow delete: if isValidId(recordId) && isAdmin();
+    }
+
+    match /other_incomes/{recordId} {
+      allow get: if isValidId(recordId) && isAdmin();
+      allow list: if isAdmin() && request.query.limit >= 1 && request.query.limit <= 300;
+      allow create: if isValidId(recordId) && isValidCompanyGenericRecord(incoming()) && incoming().updatedAt == request.time && incoming().id == recordId && isAdmin();
+      allow update: if isValidCompanyGenericRecord(incoming()) && isValidId(recordId) && incoming().updatedAt == request.time && incoming().id == existing().id && isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'summary', 'payload', 'updatedAt']);
+      allow delete: if isValidId(recordId) && isAdmin();
+    }
+
+    match /erp_costs/{recordId} {
+      allow get: if isValidId(recordId) && isAdmin();
+      allow list: if isAdmin() && request.query.limit >= 1 && request.query.limit <= 300;
+      allow create: if isValidId(recordId) && isValidCompanyGenericRecord(incoming()) && incoming().updatedAt == request.time && incoming().id == recordId && isAdmin();
+      allow update: if isValidCompanyGenericRecord(incoming()) && isValidId(recordId) && incoming().updatedAt == request.time && incoming().id == existing().id && isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'summary', 'payload', 'updatedAt']);
+      allow delete: if isValidId(recordId) && isAdmin();
+    }
+
+    match /cash_adjustments/{recordId} {
+      allow get: if isValidId(recordId) && isAdmin();
+      allow list: if isAdmin() && request.query.limit >= 1 && request.query.limit <= 300;
+      allow create: if isValidId(recordId) && isValidCompanyGenericRecord(incoming()) && incoming().updatedAt == request.time && incoming().id == recordId && isAdmin();
+      allow update: if isValidCompanyGenericRecord(incoming()) && isValidId(recordId) && incoming().updatedAt == request.time && incoming().id == existing().id && isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'summary', 'payload', 'updatedAt']);
+      allow delete: if isValidId(recordId) && isAdmin();
+    }
+
     // Immutable append-only audit trail (NO updates or deletes allowed)
     match /audit_logs/{recordId} {
       allow get: if isValidId(recordId) && isAdmin();
@@ -629,6 +677,16 @@ service cloud.firestore {
       allow create: if isValidFtlConfigSetting(incoming()) && incoming().updatedAt == request.time && isAdmin();
       allow update: if isValidFtlConfigSetting(incoming()) && incoming().updatedAt == request.time && (
         isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'subtitle', 'enabled', 'multiDropFee', 'fleets', 'routes', 'promos', 'updatedAt'])
+      );
+      allow delete: if false;
+    }
+
+    match /settings/erp_workspace {
+      allow get: if isAdmin();
+      allow list: if false;
+      allow create: if isValidErpWorkspaceSetting(incoming()) && incoming().updatedAt == request.time && isAdmin();
+      allow update: if isValidErpWorkspaceSetting(incoming()) && incoming().updatedAt == request.time && (
+        isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['erpConfig', 'erpMaster', 'updatedAt'])
       );
       allow delete: if false;
     }

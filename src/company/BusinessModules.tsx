@@ -1,29 +1,46 @@
-import React, { useRef, useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import {
   ArrowRightLeft,
   CheckCircle2,
   ClipboardCheck,
   Download,
+  Edit3,
   FileBarChart,
+  FileSpreadsheet,
   Megaphone,
   Plus,
   RefreshCw,
+  Search,
   ShieldAlert,
   Trash2,
   Truck,
   Upload,
+  Users,
   Wallet,
 } from "lucide-react";
-import type { CompanySnapshotMetrics, LeadStage } from "../../server/types";
+import * as XLSX from "xlsx";
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
+import type { CompanySnapshotMetrics, CustomerRecord, LeadStage } from "../../server/types";
 import {
   convertQuotationToOrder,
   createCompanyRecord,
   downloadCompanyBackup,
+  fetchCompanyState,
   fmtIdr,
   generateCeoReport,
+  pushCloudSnapshot,
   requestDeleteCompanyRecord,
   restoreCompanyBackup,
   runAiAuditScan,
+  triggerEcosystemSync,
   updateCompanyRecord,
   type CompanyDbSlice,
 } from "./api";
@@ -61,7 +78,26 @@ export function BusinessModules({ section, db, metrics, onStateChanged, onNaviga
   const [financeTab, setFinanceTab] = useState<
     "transactions" | "expenses" | "receivables" | "liabilities"
   >("transactions");
-  const [crmTab, setCrmTab] = useState<"leads" | "quotations" | "orders">("leads");
+  const [crmTab, setCrmTab] = useState<"customers" | "leads" | "quotations" | "orders">("customers");
+  const [custSearch, setCustSearch] = useState("");
+  const [custFilterSumber, setCustFilterSumber] = useState("ALL");
+  const [custFilterSegmen, setCustFilterSegmen] = useState("ALL");
+  const [custFilterStatus, setCustFilterStatus] = useState("ALL");
+  const [editingCustomerId, setEditingCustomerId] = useState<string | null>(null);
+  const [custForm, setCustForm] = useState({
+    nama: "",
+    perusahaan: "",
+    hp: "",
+    email: "",
+    kota: "",
+    alamat: "",
+    segmen: "Reguler LTL",
+    sumber: "Input Manual CRM",
+    pic: "",
+    npwp: "",
+    status: "active" as "active" | "prospek" | "vip" | "inactive",
+    catatan: "",
+  });
 
   // Finance forms
   const [trxForm, setTrxForm] = useState({
@@ -165,6 +201,13 @@ export function BusinessModules({ section, db, metrics, onStateChanged, onNaviga
             </p>
           </div>
           <div className="solap-cmp-actions">
+            <button
+              type="button"
+              className="solap-cmp-btn solap-cmp-btn-primary"
+              onClick={() => onNavigate("mini-erp")}
+            >
+              Mini-ERP v21 &amp; Neraca
+            </button>
             <button type="button" className="solap-cmp-btn" onClick={() => onNavigate("ceo-approvals")}>
               Buka CEO Approval ({metrics.pendingApprovalsCount})
             </button>
@@ -734,23 +777,467 @@ export function BusinessModules({ section, db, metrics, onStateChanged, onNaviga
   }
 
   /* ==================== SALES CRM ==================== */
+  const customersList: CustomerRecord[] = useMemo(
+    () => (Array.isArray(db.customers) ? db.customers : []),
+    [db.customers]
+  );
+
+  const customerSources = useMemo(() => {
+    const s = new Set<string>();
+    for (const c of customersList) {
+      if (c.sumber) s.add(String(c.sumber));
+    }
+    return Array.from(s).sort();
+  }, [customersList]);
+
+  const customerSegments = useMemo(() => {
+    const s = new Set<string>();
+    for (const c of customersList) {
+      if (c.segmen) s.add(String(c.segmen));
+    }
+    return Array.from(s).sort();
+  }, [customersList]);
+
+  const filteredCustomers = useMemo(() => {
+    const q = custSearch.trim().toLowerCase();
+    return customersList.filter((c) => {
+      if (custFilterSumber !== "ALL" && String(c.sumber || "Input Manual CRM") !== custFilterSumber) {
+        return false;
+      }
+      if (custFilterSegmen !== "ALL" && String(c.segmen || "Umum") !== custFilterSegmen) {
+        return false;
+      }
+      if (custFilterStatus !== "ALL" && String(c.status || "active") !== custFilterStatus) {
+        return false;
+      }
+      if (!q) return true;
+      const hay = [
+        c.id,
+        c.nama,
+        c.name,
+        c.perusahaan,
+        c.hp,
+        c.phone,
+        c.email,
+        c.kota,
+        c.tujuan,
+        c.alamat,
+        c.address,
+        c.pic,
+        c.sumber,
+        c.segmen,
+      ]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase();
+      return hay.includes(q);
+    });
+  }, [customersList, custSearch, custFilterSumber, custFilterSegmen, custFilterStatus]);
+
   if (section === "sales-crm") {
+    const totalCustRevenue = customersList.reduce(
+      (sum, c) => sum + Number(c.totalRevenue ?? c.totalSpend ?? 0),
+      0
+    );
+    const totalLeadPipelineVal = db.leads
+      .filter((l) => l.stage !== "LOST")
+      .reduce((sum, l) => sum + Number(l.estimatedValue || 0), 0);
+    const wonLeadsCount = db.leads.filter((l) => l.stage === "WON").length;
+    const wonRateText =
+      db.leads.length > 0 ? `${Math.round((wonLeadsCount / db.leads.length) * 100)}%` : "BELUM ADA DATA";
+
+    const sourceDistributionMap = new Map<string, number>();
+    for (const c of customersList) {
+      const src = String(c.sumber || "Lainnya");
+      sourceDistributionMap.set(src, (sourceDistributionMap.get(src) || 0) + 1);
+    }
+    const sourceChartData = Array.from(sourceDistributionMap.entries()).map(([sumber, total]) => ({
+      sumber: sumber.length > 16 ? sumber.slice(0, 15) + "…" : sumber,
+      total,
+    }));
+    const pipelineChartData = Object.entries(metrics.pipelineCounts).map(([stage, total]) => ({
+      stage: stage.replace("NEW LEAD", "NEW").replace("NEGOTIATION", "NEGO"),
+      total,
+    }));
+
+    const mapCustomerExportRows = (rows: CustomerRecord[]) =>
+      rows.map((c) => ({
+        "ID Customer": c.id,
+        "Nama Lengkap": c.nama || c.name || "-",
+        "Perusahaan / Usaha": c.perusahaan || "-",
+        "No HP / WhatsApp": c.hp || c.phone || "-",
+        Email: c.email || "-",
+        "Kota / Tujuan": c.kota || c.tujuan || "-",
+        "Alamat Lengkap": c.alamat || c.address || "-",
+        "Sumber Data": c.sumber || "Input Manual CRM",
+        Segmen: c.segmen || "Umum",
+        "PIC / Kontak": c.pic || "-",
+        NPWP: c.npwp || "-",
+        Status: String(c.status || "active").toUpperCase(),
+        "Total Order": Number(c.totalOrders ?? c.orderCount ?? 0),
+        "Total Revenue (IDR)": Number(c.totalRevenue ?? c.totalSpend ?? 0),
+        "Order Terakhir": c.lastOrderDate || "-",
+        "Auto-Sync Dari": c.autoSyncedFrom || "Manual CRM",
+        Catatan: c.catatan || "-",
+      }));
+
+    const exportCustomersWorkbook = (rows: CustomerRecord[]) => {
+      const today = new Date().toISOString().slice(0, 10);
+      const wb = XLSX.utils.book_new();
+      const ws = XLSX.utils.json_to_sheet(
+        rows.length > 0
+          ? mapCustomerExportRows(rows)
+          : [{ Info: "BELUM ADA DATA customer yang sesuai filter." }]
+      );
+      XLSX.utils.book_append_sheet(wb, ws, "Sumber Data Customer");
+      XLSX.writeFile(wb, `Sumber_Data_Customer_SOLAP_${today}.xlsx`);
+      setNotice(`File Excel Customer (${rows.length} baris) berhasil diunduh.`);
+    };
+
+    const exportFullCrmWorkbook = () => {
+      const today = new Date().toISOString().slice(0, 10);
+      const wb = XLSX.utils.book_new();
+      const summaryRows = [
+        { Indikator: "Periode Laporan", Nilai: metrics.reportingPeriod },
+        { Indikator: "Total Customer Terdaftar", Nilai: customersList.length },
+        { Indikator: "Total Revenue Customer (IDR)", Nilai: totalCustRevenue },
+        { Indikator: "Active Sales Leads", Nilai: Number(metrics.metrics.activeSalesLeads.value || 0) },
+        { Indikator: "Total Nilai Pipeline Leads (IDR)", Nilai: totalLeadPipelineVal },
+        { Indikator: "Won Rate Leads", Nilai: wonRateText },
+        { Indikator: "Total Quotations", Nilai: db.quotations.length },
+        { Indikator: "Confirmed Orders", Nilai: db.orders.length },
+      ];
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(summaryRows), "Dashboard CRM");
+      XLSX.utils.book_append_sheet(
+        wb,
+        XLSX.utils.json_to_sheet(
+          customersList.length > 0
+            ? mapCustomerExportRows(customersList)
+            : [{ Info: "BELUM ADA DATA Customer" }]
+        ),
+        "Sumber Data Customer"
+      );
+      XLSX.utils.book_append_sheet(
+        wb,
+        XLSX.utils.json_to_sheet(
+          db.leads.length > 0
+            ? db.leads.map((l) => ({
+                ID: l.id,
+                Pelanggan: l.customerName,
+                Perusahaan: l.companyName || "-",
+                Kontak: l.contact,
+                Kebutuhan: l.serviceRequirement,
+                "Estimasi Nilai (IDR)": l.estimatedValue,
+                Tahap: l.stage,
+                "Penanggung Jawab": l.responsiblePerson || "-",
+                Catatan: l.notes || "-",
+              }))
+            : [{ Info: "BELUM ADA DATA Leads" }]
+        ),
+        "Leads Pipeline"
+      );
+      XLSX.utils.book_append_sheet(
+        wb,
+        XLSX.utils.json_to_sheet(
+          db.quotations.length > 0
+            ? db.quotations.map((q) => ({
+                ID: q.id,
+                Pelanggan: q.customerName,
+                Asal: q.origin,
+                Tujuan: q.destination,
+                Moda: q.mode,
+                "Armada / Berat": q.weightOrFleet,
+                "Biaya Vendor (IDR)": q.vendorCost,
+                "Harga Jual (IDR)": q.sellingPrice,
+                "Estimasi Margin (IDR)": q.estimatedMargin,
+                Status: q.status,
+              }))
+            : [{ Info: "BELUM ADA DATA Quotations" }]
+        ),
+        "Quotations"
+      );
+      XLSX.utils.book_append_sheet(
+        wb,
+        XLSX.utils.json_to_sheet(
+          db.orders.length > 0
+            ? db.orders.map((o) => ({
+                ID: o.id,
+                "Tanggal Order": o.orderDate,
+                Pelanggan: o.customerName,
+                Deskripsi: o.description,
+                "Nilai Order (IDR)": o.amount,
+                "Biaya Vendor (IDR)": o.vendorCost,
+                "Gross Margin (IDR)": o.grossMargin,
+                Status: o.status,
+              }))
+            : [{ Info: "BELUM ADA DATA Confirmed Orders" }]
+        ),
+        "Confirmed Orders"
+      );
+      XLSX.writeFile(wb, `Laporan_CRM_SOLAP_${today}.xlsx`);
+      setNotice("Laporan Excel CRM Lengkap (5 sheet) berhasil diunduh.");
+    };
+
+    const exportCustomersCsv = (rows: CustomerRecord[]) => {
+      const today = new Date().toISOString().slice(0, 10);
+      const exportRows = mapCustomerExportRows(rows);
+      const ws = XLSX.utils.json_to_sheet(
+        exportRows.length > 0 ? exportRows : [{ Info: "BELUM ADA DATA" }]
+      );
+      const csv = XLSX.utils.sheet_to_csv(ws);
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `Sumber_Data_Customer_SOLAP_${today}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      setNotice(`File CSV Customer (${rows.length} baris) berhasil diunduh.`);
+    };
+
+    const resetCustForm = () => {
+      setEditingCustomerId(null);
+      setCustForm({
+        nama: "",
+        perusahaan: "",
+        hp: "",
+        email: "",
+        kota: "",
+        alamat: "",
+        segmen: "Reguler LTL",
+        sumber: "Input Manual CRM",
+        pic: "",
+        npwp: "",
+        status: "active",
+        catatan: "",
+      });
+    };
+
     return (
       <div className="solap-cmp-wrap">
         <div className="solap-cmp-hero">
           <div>
-            <div className="solap-cmp-hero-eyebrow">PIPELINE &amp; KONVERSI ORDER CARGO</div>
-            <h2 className="solap-cmp-hero-title">Sales CRM (AI SALES Orchestrated)</h2>
+            <div className="solap-cmp-hero-eyebrow">
+              DASHBOARD CRM &amp; SUMBER DATA CUSTOMER TERPADU
+            </div>
+            <h2 className="solap-cmp-hero-title">
+              Sales CRM Dashboard &amp; Sumber Customer (AI SALES)
+            </h2>
             <p className="solap-cmp-hero-sub">
-              Kelola Lead 7 tahap, Quotation berbasis margin aktual, hingga konversi ke Confirmed Order.
+              Otomatis terhubung dengan Booking Cargo, Invoice, Resi Pengiriman, Leads 7 Tahap, serta
+              unduhan Excel (.xlsx) lengkap.
             </p>
+          </div>
+          <div className="solap-cmp-actions">
+            <button
+              type="button"
+              className="solap-cmp-btn"
+              disabled={busy}
+              onClick={() =>
+                runAction(async () => {
+                  const res = await triggerEcosystemSync();
+                  await pushCloudSnapshot(res.db);
+                  return `Sinkronisasi selesai: ${res.db.customers?.length || 0} customer terhubung otomatis.`;
+                })
+              }
+            >
+              <RefreshCw size={14} />
+              Sinkronkan Customer
+            </button>
+            <button
+              type="button"
+              className="solap-cmp-btn solap-cmp-btn-green"
+              onClick={exportFullCrmWorkbook}
+            >
+              <FileSpreadsheet size={15} />
+              Download Excel CRM Lengkap (.xlsx)
+            </button>
+            <button
+              type="button"
+              className="solap-cmp-btn solap-cmp-btn-primary"
+              onClick={() => exportCustomersWorkbook(filteredCustomers)}
+            >
+              <Download size={14} />
+              Excel Customer ({filteredCustomers.length})
+            </button>
+            <button
+              type="button"
+              className="solap-cmp-btn"
+              onClick={() => exportCustomersCsv(filteredCustomers)}
+            >
+              <Download size={14} />
+              CSV Customer
+            </button>
           </div>
         </div>
 
         {error ? <div className="solap-cmp-alert solap-cmp-alert-crit">{error}</div> : null}
         {notice ? <div className="solap-cmp-alert solap-cmp-alert-ok">{notice}</div> : null}
 
+        {/* CRM Dashboard KPI Strip */}
+        <div className="solap-cmp-kpi-grid">
+          <div className="solap-cmp-kpi">
+            <div className="solap-cmp-kpi-top">
+              <span className="solap-cmp-kpi-label">Total Sumber Customer</span>
+              <span
+                className={`solap-cmp-status ${
+                  customersList.length > 0 ? "solap-cmp-status-ok" : "solap-cmp-status-empty"
+                }`}
+              >
+                {customersList.length > 0 ? "ADA DATA" : "BELUM ADA DATA"}
+              </span>
+            </div>
+            <div
+              className={
+                customersList.length > 0
+                  ? "solap-cmp-kpi-val"
+                  : "solap-cmp-kpi-val solap-cmp-kpi-val-empty"
+              }
+            >
+              {customersList.length > 0 ? `${customersList.length} Customer` : "BELUM ADA DATA"}
+            </div>
+            <div className="solap-cmp-kpi-meta">
+              Tersaring saat ini: {filteredCustomers.length} baris
+            </div>
+          </div>
+
+          <div className="solap-cmp-kpi">
+            <div className="solap-cmp-kpi-top">
+              <span className="solap-cmp-kpi-label">Total Revenue Customer</span>
+              <span
+                className={`solap-cmp-status ${
+                  totalCustRevenue > 0 ? "solap-cmp-status-ok" : "solap-cmp-status-empty"
+                }`}
+              >
+                {totalCustRevenue > 0 ? "ADA DATA" : "BELUM ADA DATA"}
+              </span>
+            </div>
+            <div
+              className={
+                totalCustRevenue > 0
+                  ? "solap-cmp-kpi-val"
+                  : "solap-cmp-kpi-val solap-cmp-kpi-val-empty"
+              }
+            >
+              {totalCustRevenue > 0 ? fmtIdr(totalCustRevenue) : "BELUM ADA DATA"}
+            </div>
+            <div className="solap-cmp-kpi-meta">Akumulasi order &amp; invoice terhubung</div>
+          </div>
+
+          <div className="solap-cmp-kpi">
+            <div className="solap-cmp-kpi-top">
+              <span className="solap-cmp-kpi-label">Active Leads &amp; Pipeline</span>
+              <span
+                className={`solap-cmp-status ${
+                  db.leads.length > 0 ? "solap-cmp-status-ok" : "solap-cmp-status-empty"
+                }`}
+              >
+                {db.leads.length > 0 ? "ADA DATA" : "BELUM ADA DATA"}
+              </span>
+            </div>
+            <div
+              className={
+                db.leads.length > 0
+                  ? "solap-cmp-kpi-val"
+                  : "solap-cmp-kpi-val solap-cmp-kpi-val-empty"
+              }
+            >
+              {db.leads.length > 0 ? fmtIdr(totalLeadPipelineVal) : "BELUM ADA DATA"}
+            </div>
+            <div className="solap-cmp-kpi-meta">
+              {metrics.metrics.activeSalesLeads.formatted} &bull; Won Rate: {wonRateText}
+            </div>
+          </div>
+
+          <div className="solap-cmp-kpi">
+            <div className="solap-cmp-kpi-top">
+              <span className="solap-cmp-kpi-label">Quotation &amp; Confirmed Order</span>
+              <span
+                className={`solap-cmp-status ${
+                  db.orders.length > 0 ? "solap-cmp-status-ok" : "solap-cmp-status-empty"
+                }`}
+              >
+                {db.orders.length > 0 ? "ADA DATA" : "BELUM ADA DATA"}
+              </span>
+            </div>
+            <div
+              className={
+                db.orders.length > 0
+                  ? "solap-cmp-kpi-val"
+                  : "solap-cmp-kpi-val solap-cmp-kpi-val-empty"
+              }
+            >
+              {db.orders.length > 0 ? `${db.orders.length} Order` : "BELUM ADA DATA"}
+            </div>
+            <div className="solap-cmp-kpi-meta">{db.quotations.length} Penawaran (Quotation)</div>
+          </div>
+        </div>
+
+        {/* CRM Dashboard Visual Charts */}
+        <div className="solap-cmp-two-col">
+          <div className="solap-cmp-card">
+            <div className="solap-cmp-card-head">
+              <h3 className="solap-cmp-card-title">
+                <Users size={17} />
+                Distribusi Sumber Data Customer
+              </h3>
+            </div>
+            {sourceChartData.length > 0 ? (
+              <div style={{ width: "100%", height: 220 }}>
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={sourceChartData}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#e2ecf5" />
+                    <XAxis dataKey="sumber" tick={{ fontSize: 10 }} />
+                    <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
+                    <Tooltip />
+                    <Bar dataKey="total" fill="#0b5d94" radius={[6, 6, 0, 0]} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            ) : (
+              <div className="solap-cmp-empty">
+                BELUM ADA DATA — Tambah customer di bawah atau klik Sinkronkan Customer.
+              </div>
+            )}
+          </div>
+
+          <div className="solap-cmp-card">
+            <div className="solap-cmp-card-head">
+              <h3 className="solap-cmp-card-title">
+                <FileBarChart size={17} />
+                Pipeline Sales CRM (7 Tahap)
+              </h3>
+            </div>
+            {pipelineChartData.some((p) => p.total > 0) ? (
+              <div style={{ width: "100%", height: 220 }}>
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={pipelineChartData}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#e2ecf5" />
+                    <XAxis dataKey="stage" tick={{ fontSize: 10 }} />
+                    <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
+                    <Tooltip />
+                    <Bar dataKey="total" fill="#16a34a" radius={[6, 6, 0, 0]} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            ) : (
+              <div className="solap-cmp-empty">
+                BELUM ADA DATA — Tambahkan lead di tab Leads Pipeline.
+              </div>
+            )}
+          </div>
+        </div>
+
         <div className="solap-cmp-tabs">
+          <button
+            type="button"
+            className={`solap-cmp-tab ${crmTab === "customers" ? "solap-cmp-tab-active" : ""}`}
+            onClick={() => setCrmTab("customers")}
+          >
+            Sumber Data Customer ({customersList.length})
+          </button>
           <button
             type="button"
             className={`solap-cmp-tab ${crmTab === "leads" ? "solap-cmp-tab-active" : ""}`}
@@ -773,6 +1260,380 @@ export function BusinessModules({ section, db, metrics, onStateChanged, onNaviga
             Confirmed Orders ({db.orders.length})
           </button>
         </div>
+
+        {crmTab === "customers" ? (
+          <div className="solap-cmp-card">
+            <div className="solap-cmp-card-head">
+              <h3 className="solap-cmp-card-title">
+                <Users size={17} />
+                {editingCustomerId
+                  ? `Edit Data Customer (${editingCustomerId})`
+                  : "Input Sumber Data Customer Lengkap"}
+              </h3>
+              {editingCustomerId ? (
+                <button type="button" className="solap-cmp-btn" onClick={resetCustForm}>
+                  Batal Edit
+                </button>
+              ) : null}
+            </div>
+
+            <form
+              className="solap-cmp-form-grid"
+              onSubmit={(e) => {
+                e.preventDefault();
+                runAction(async () => {
+                  const payload = {
+                    ...custForm,
+                    name: custForm.nama,
+                    phone: custForm.hp,
+                    address: custForm.alamat,
+                    tujuan: custForm.kota,
+                  };
+                  if (editingCustomerId) {
+                    await updateCompanyRecord("customers", editingCustomerId, payload);
+                    resetCustForm();
+                    const fresh = await fetchCompanyState();
+                    await pushCloudSnapshot(fresh.db);
+                    return `Data customer ${editingCustomerId} berhasil diperbarui.`;
+                  }
+                  const res = await createCompanyRecord("customers", payload);
+                  resetCustForm();
+                  const fresh = await fetchCompanyState();
+                  await pushCloudSnapshot(fresh.db);
+                  return `Customer ${res.record.id} berhasil disimpan ke Sumber Data CRM.`;
+                });
+              }}
+            >
+              <div className="solap-cmp-field">
+                <label>Nama Customer / PIC *</label>
+                <input
+                  className="solap-cmp-input"
+                  required
+                  value={custForm.nama}
+                  onChange={(e) => setCustForm({ ...custForm, nama: e.target.value })}
+                  placeholder="Contoh: Bpk. Ahmad / Ibu Sari"
+                />
+              </div>
+              <div className="solap-cmp-field">
+                <label>Nama Perusahaan / Usaha</label>
+                <input
+                  className="solap-cmp-input"
+                  value={custForm.perusahaan}
+                  onChange={(e) => setCustForm({ ...custForm, perusahaan: e.target.value })}
+                  placeholder="Contoh: PT Maju Jaya Logistik"
+                />
+              </div>
+              <div className="solap-cmp-field">
+                <label>No. HP / WhatsApp *</label>
+                <input
+                  className="solap-cmp-input"
+                  required
+                  value={custForm.hp}
+                  onChange={(e) => setCustForm({ ...custForm, hp: e.target.value })}
+                  placeholder="0812xxxxxxxx"
+                />
+              </div>
+              <div className="solap-cmp-field">
+                <label>Email</label>
+                <input
+                  type="email"
+                  className="solap-cmp-input"
+                  value={custForm.email}
+                  onChange={(e) => setCustForm({ ...custForm, email: e.target.value })}
+                  placeholder="email@perusahaan.com"
+                />
+              </div>
+              <div className="solap-cmp-field">
+                <label>Kota / Daerah Tujuan</label>
+                <input
+                  className="solap-cmp-input"
+                  value={custForm.kota}
+                  onChange={(e) => setCustForm({ ...custForm, kota: e.target.value })}
+                  placeholder="Jakarta, Surabaya, Medan..."
+                />
+              </div>
+              <div className="solap-cmp-field">
+                <label>Alamat Lengkap</label>
+                <input
+                  className="solap-cmp-input"
+                  value={custForm.alamat}
+                  onChange={(e) => setCustForm({ ...custForm, alamat: e.target.value })}
+                  placeholder="Jl. Raya Industri No. 12..."
+                />
+              </div>
+              <div className="solap-cmp-field">
+                <label>Segmen Customer</label>
+                <select
+                  className="solap-cmp-select"
+                  value={custForm.segmen}
+                  onChange={(e) => setCustForm({ ...custForm, segmen: e.target.value })}
+                >
+                  <option value="Reguler LTL">Reguler LTL</option>
+                  <option value="Korporat / FTL">Korporat / FTL</option>
+                  <option value="Korporat / B2B">Korporat / B2B</option>
+                  <option value="UMKM / Umum">UMKM / Umum</option>
+                  <option value="E-Commerce">E-Commerce</option>
+                  <option value="VIP Partner">VIP Partner</option>
+                </select>
+              </div>
+              <div className="solap-cmp-field">
+                <label>Sumber Data</label>
+                <select
+                  className="solap-cmp-select"
+                  value={custForm.sumber}
+                  onChange={(e) => setCustForm({ ...custForm, sumber: e.target.value })}
+                >
+                  <option value="Input Manual CRM">Input Manual CRM</option>
+                  <option value="Booking Website">Booking Website</option>
+                  <option value="Invoice Cargo">Invoice Cargo</option>
+                  <option value="Admin Cargo">Admin Cargo</option>
+                  <option value="Sales CRM Lead">Sales CRM Lead</option>
+                  <option value="WhatsApp / Direct">WhatsApp / Direct</option>
+                  <option value="Referral Partner">Referral Partner</option>
+                  <option value="Google / Ads">Google / Ads</option>
+                </select>
+              </div>
+              <div className="solap-cmp-field">
+                <label>Nama PIC / Kontak Bagian</label>
+                <input
+                  className="solap-cmp-input"
+                  value={custForm.pic}
+                  onChange={(e) => setCustForm({ ...custForm, pic: e.target.value })}
+                  placeholder="Purchasing / Logistik"
+                />
+              </div>
+              <div className="solap-cmp-field">
+                <label>NPWP</label>
+                <input
+                  className="solap-cmp-input"
+                  value={custForm.npwp}
+                  onChange={(e) => setCustForm({ ...custForm, npwp: e.target.value })}
+                  placeholder="Opsional"
+                />
+              </div>
+              <div className="solap-cmp-field">
+                <label>Status Relasi</label>
+                <select
+                  className="solap-cmp-select"
+                  value={custForm.status}
+                  onChange={(e) =>
+                    setCustForm({
+                      ...custForm,
+                      status: e.target.value as "active" | "prospek" | "vip" | "inactive",
+                    })
+                  }
+                >
+                  <option value="active">ACTIVE</option>
+                  <option value="prospek">PROSPEK</option>
+                  <option value="vip">VIP</option>
+                  <option value="inactive">INACTIVE</option>
+                </select>
+              </div>
+              <div className="solap-cmp-field">
+                <label>Catatan Kebutuhan / Rute</label>
+                <input
+                  className="solap-cmp-input"
+                  value={custForm.catatan}
+                  onChange={(e) => setCustForm({ ...custForm, catatan: e.target.value })}
+                  placeholder="Rute rutin, termin, preferensi armada..."
+                />
+              </div>
+              <div className="solap-cmp-field" style={{ justifyContent: "flex-end" }}>
+                <button type="submit" className="solap-cmp-btn solap-cmp-btn-primary" disabled={busy}>
+                  <Plus size={15} />
+                  {editingCustomerId ? "Simpan Perubahan Customer" : "Tambah ke Sumber Customer"}
+                </button>
+              </div>
+            </form>
+
+            {/* Filter Bar */}
+            <div className="solap-crm-filter-bar">
+              <div style={{ position: "relative", flex: "1 1 240px" }}>
+                <Search
+                  size={14}
+                  style={{ position: "absolute", left: 10, top: 11, color: "#64748b" }}
+                />
+                <input
+                  className="solap-cmp-input"
+                  style={{ paddingLeft: 30, width: "100%" }}
+                  value={custSearch}
+                  onChange={(e) => setCustSearch(e.target.value)}
+                  placeholder="Cari nama, perusahaan, No. HP, email, kota..."
+                />
+              </div>
+              <select
+                className="solap-cmp-select"
+                value={custFilterSumber}
+                onChange={(e) => setCustFilterSumber(e.target.value)}
+              >
+                <option value="ALL">Semua Sumber ({customersList.length})</option>
+                {customerSources.map((src) => (
+                  <option key={src} value={src}>
+                    {src}
+                  </option>
+                ))}
+              </select>
+              <select
+                className="solap-cmp-select"
+                value={custFilterSegmen}
+                onChange={(e) => setCustFilterSegmen(e.target.value)}
+              >
+                <option value="ALL">Semua Segmen</option>
+                {customerSegments.map((seg) => (
+                  <option key={seg} value={seg}>
+                    {seg}
+                  </option>
+                ))}
+              </select>
+              <select
+                className="solap-cmp-select"
+                value={custFilterStatus}
+                onChange={(e) => setCustFilterStatus(e.target.value)}
+              >
+                <option value="ALL">Semua Status</option>
+                <option value="active">ACTIVE</option>
+                <option value="prospek">PROSPEK</option>
+                <option value="vip">VIP</option>
+                <option value="inactive">INACTIVE</option>
+              </select>
+              {(custSearch ||
+                custFilterSumber !== "ALL" ||
+                custFilterSegmen !== "ALL" ||
+                custFilterStatus !== "ALL") ? (
+                <button
+                  type="button"
+                  className="solap-cmp-btn"
+                  onClick={() => {
+                    setCustSearch("");
+                    setCustFilterSumber("ALL");
+                    setCustFilterSegmen("ALL");
+                    setCustFilterStatus("ALL");
+                  }}
+                >
+                  Reset Filter
+                </button>
+              ) : null}
+            </div>
+
+            {filteredCustomers.length === 0 ? (
+              <div className="solap-cmp-empty">
+                {customersList.length === 0
+                  ? "BELUM ADA DATA Customer di CRM. Tambahkan customer lewat form di atas atau klik Sinkronkan Customer."
+                  : "Tidak ada data customer yang cocok dengan filter pencarian."}
+              </div>
+            ) : (
+              <div className="solap-cmp-table-wrap">
+                <table className="solap-cmp-table">
+                  <thead>
+                    <tr>
+                      <th>Nama &amp; Perusahaan</th>
+                      <th>Kontak (HP &amp; Email)</th>
+                      <th>Kota &amp; Alamat</th>
+                      <th>Sumber &amp; Segmen</th>
+                      <th>Order &amp; Revenue</th>
+                      <th>Status</th>
+                      <th>Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filteredCustomers.map((c) => {
+                      const orderCnt = Number(c.totalOrders ?? c.orderCount ?? 0);
+                      const revVal = Number(c.totalRevenue ?? c.totalSpend ?? 0);
+                      return (
+                        <tr key={c.id}>
+                          <td>
+                            <strong>{c.nama || c.name || "-"}</strong>
+                            <div style={{ fontSize: 11, color: "#526a82" }}>
+                              {c.perusahaan || "-"} &bull; {c.id}
+                            </div>
+                            {c.autoSyncedFrom ? (
+                              <div style={{ fontSize: 10.5, color: "#0b5d94" }}>
+                                Auto-sync: {c.autoSyncedFrom}
+                              </div>
+                            ) : null}
+                          </td>
+                          <td>
+                            <div>{c.hp || c.phone || "-"}</div>
+                            <div style={{ fontSize: 11, color: "#526a82" }}>
+                              {c.email || "-"} {c.pic ? `• PIC: ${c.pic}` : ""}
+                            </div>
+                          </td>
+                          <td>
+                            <strong>{c.kota || c.tujuan || "-"}</strong>
+                            <div style={{ fontSize: 11, color: "#526a82" }}>
+                              {c.alamat || c.address || "-"}
+                            </div>
+                          </td>
+                          <td>
+                            <div>{c.sumber || "Input Manual CRM"}</div>
+                            <div style={{ fontSize: 11, color: "#526a82" }}>{c.segmen || "Umum"}</div>
+                          </td>
+                          <td>
+                            <div>{orderCnt} order</div>
+                            <div style={{ fontSize: 11, fontWeight: 700, color: "#0d8a45" }}>
+                              {revVal > 0 ? fmtIdr(revVal) : "Rp 0"}
+                            </div>
+                          </td>
+                          <td>
+                            <span
+                              className={`solap-cmp-status ${
+                                c.status === "inactive"
+                                  ? "solap-cmp-status-empty"
+                                  : "solap-cmp-status-ok"
+                              }`}
+                            >
+                              {String(c.status || "active").toUpperCase()}
+                            </span>
+                          </td>
+                          <td style={{ display: "flex", gap: 6 }}>
+                            <button
+                              type="button"
+                              className="solap-cmp-btn"
+                              onClick={() => {
+                                setEditingCustomerId(c.id);
+                                setCustForm({
+                                  nama: c.nama || c.name || "",
+                                  perusahaan: c.perusahaan || "",
+                                  hp: c.hp || c.phone || "",
+                                  email: c.email || "",
+                                  kota: c.kota || c.tujuan || "",
+                                  alamat: c.alamat || c.address || "",
+                                  segmen: c.segmen || "Reguler LTL",
+                                  sumber: c.sumber || "Input Manual CRM",
+                                  pic: c.pic || "",
+                                  npwp: c.npwp || "",
+                                  status: (c.status as any) || "active",
+                                  catatan: c.catatan || "",
+                                });
+                              }}
+                              title="Edit Customer"
+                            >
+                              <Edit3 size={13} />
+                            </button>
+                            <button
+                              type="button"
+                              className="solap-cmp-btn solap-cmp-btn-danger"
+                              onClick={() =>
+                                handleRequestDelete(
+                                  "customers",
+                                  c.id,
+                                  c.nama || c.name || c.id
+                                )
+                              }
+                              title="Ajukan Hapus via CEO Approval"
+                            >
+                              <Trash2 size={13} />
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        ) : null}
 
         {crmTab === "leads" ? (
           <div className="solap-cmp-card">

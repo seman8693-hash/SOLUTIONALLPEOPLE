@@ -1,0 +1,1263 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>SOLAP Mini-ERP v21 — Pilah Q1–Q4, Pilar, Neraca & Auto-BEP</title>
+  <style>
+    body{font-family:system-ui,-apple-system,sans-serif;margin:0;background:#f4f7f9;color:#0f172a}
+    header{background:#1f3a4d;color:#fff;padding:16px 24px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px}
+    main{max-width:1340px;margin:20px auto;padding:0 16px;display:grid;gap:16px}
+    .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(185px,1fr));gap:12px}
+    .card{background:#fff;border:1px solid #cbd5e1;border-radius:10px;padding:14px}
+    .kpi{font-size:18px;font-weight:700;margin-top:4px}
+    .sub{font-size:12px;color:#475569}
+    label{display:block;font-size:12px;color:#334155;margin-bottom:4px}
+    input,select{width:100%;padding:7px 8px;border:1px solid #cbd5e1;border-radius:6px;box-sizing:border-box;font-size:13px}
+    .form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px}
+    button{background:#1f3a4d;color:#fff;border:0;padding:8px 13px;border-radius:6px;cursor:pointer;font-weight:600;font-size:13px}
+    button.sec{background:#e2e8f0;color:#0f172a}
+    button.warn{background:#fef3c7;color:#92400e}
+    button.danger{background:#fee2e2;color:#991b1b}
+    table{width:100%;border-collapse:collapse;font-size:12.5px}
+    th,td{border-bottom:1px solid #e2e8f0;padding:7px;text-align:left;vertical-align:middle}
+    th{background:#f1f5f9;white-space:nowrap}
+    .ok{background:#dcfce7;color:#166534;padding:2px 8px;border-radius:999px;font-weight:700;font-size:11.5px;white-space:nowrap}
+    .hold{background:#fee2e2;color:#991b1b;padding:2px 8px;border-radius:999px;font-weight:700;font-size:11.5px;white-space:nowrap}
+    .pos{color:#166534;font-weight:700}
+    .neg{color:#991b1b;font-weight:700}
+    .row-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+    .tabs{display:flex;gap:8px;flex-wrap:wrap}
+    .tab.active{background:#0f172a;color:#fff}
+    .hidden{display:none}
+    .pnl-table td.num, .pnl-table th.num{text-align:right}
+    .pnl-total td{background:#f1f5f9;font-weight:700;border-top:2px solid #1f3a4d}
+    .bar-wrap{background:#e2e8f0;border-radius:999px;height:10px;overflow:hidden;margin-top:6px}
+    .bar{background:#1f3a4d;height:100%;transition:width .2s}
+    .bs-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:14px}
+    .badge-warn{background:#fef3c7;color:#92400e;padding:2px 8px;border-radius:999px;font-size:11.5px;font-weight:700}
+    .chip-group{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+    .chip{display:inline-flex;align-items:center;gap:5px;background:#f1f5f9;border:1px solid #cbd5e1;padding:5px 10px;border-radius:999px;font-size:12.5px;cursor:pointer;user-select:none}
+    .chip input{width:auto;margin:0}
+  </style>
+</head>
+<body>
+<header>
+  <div>
+    <strong>SOLAP Mini-ERP v21 — Pilah Q1–Q4, Pilar, Neraca Tahunan &amp; Auto-BEP</strong>
+    <div class="sub" style="color:#cbd5e1">Multi-Pilah Kuartal • Breakdown Pilar • Varians Target Minus • Neraca Rekonsiliasi</div>
+  </div>
+  <div class="row-actions" style="margin:0">
+    <button class="sec" onclick="exportBackupJSON()">Backup JSON</button>
+    <button class="sec" onclick="document.getElementById('importFile').click()">Import JSON</button>
+    <input id="importFile" type="file" accept=".json" class="hidden" onchange="importBackupJSON(event)">
+    <button class="sec" onclick="exportQuarterCSV()">Export Q1–Q4 CSV</button>
+    <button class="sec" onclick="exportCashflowCSV()">Export Cashflow CSV</button>
+    <button class="sec" onclick="exportPayoutCSV()">Export Payout CSV</button>
+    <button class="danger" onclick="clearAllWorkspace()">Kosongkan Data</button>
+  </div>
+</header>
+
+<main>
+  <section class="grid" id="kpis"></section>
+
+  <section class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:10px">
+      <h3 style="margin:0">Parameter, Pemilah Periode &amp; Pilar</h3>
+      <div class="chip-group">
+        <label style="margin:0">Tahun</label>
+        <input id="fiscalYear" type="number" placeholder="YYYY" value="" style="width:88px" onchange="saveCfg()">
+        <label class="chip"><input type="checkbox" id="allYearsMode" onchange="saveCfg()">Semua Tahun</label>
+        <label class="chip"><input type="checkbox" id="q_Q1" checked onchange="saveCfg()">Q1</label>
+        <label class="chip"><input type="checkbox" id="q_Q2" checked onchange="saveCfg()">Q2</label>
+        <label class="chip"><input type="checkbox" id="q_Q3" checked onchange="saveCfg()">Q3</label>
+        <label class="chip"><input type="checkbox" id="q_Q4" checked onchange="saveCfg()">Q4</label>
+        <button class="sec" style="padding:5px 9px;font-size:12px" onclick="setQuarters(['Q1'])">Hanya Q1</button>
+        <button class="sec" style="padding:5px 9px;font-size:12px" onclick="setQuarters(['Q2'])">Hanya Q2</button>
+        <button class="sec" style="padding:5px 9px;font-size:12px" onclick="setQuarters(['Q3'])">Hanya Q3</button>
+        <button class="sec" style="padding:5px 9px;font-size:12px" onclick="setQuarters(['Q4'])">Hanya Q4</button>
+        <button class="sec" style="padding:5px 9px;font-size:12px" onclick="setQuarters(['Q1','Q2','Q3','Q4'])">Semua</button>
+      </div>
+    </div>
+    <div class="form-grid">
+      <div><label>Filter Pilar</label>
+        <select id="pillarFilter" onchange="saveCfg()">
+          <option value="ALL">Semua Pilar</option>
+          <option>Digital &amp; AI</option>
+          <option>Logistics</option>
+          <option>Fulfillment</option>
+          <option>Commerce</option>
+        </select>
+      </div>
+      <div>
+  <label>Modal Awal Pembelian (Modal_0)</label>
+  <input id="modal0" type="number" placeholder="0" value="" onchange="saveCfg()" oninput="syncAutoParams('modal0')">
+  <div class="sub" id="modalBaseInfo" style="margin-top:3px">Base: Rp0 • Selisih: Rp0 <a href="#" onclick="resetModalBase();return false;" style="color:#1f3a4d;font-weight:600">Set Base</a></div>
+</div>
+      <div><label>Target Omzet / Bln</label><input id="targetOmzet" type="number" placeholder="0" value="" onchange="saveCfg()" oninput="syncAutoParams('targetOmzet')"></div>
+      <div><label>FC Dasar Tetap / Bln</label><input id="fc0" type="number" placeholder="0" value="" onchange="saveCfg()" oninput="syncAutoParams('fc0')"></div>
+      <div><label>Bulan Mulai (YYYY-MM)</label><input id="startMonth" type="month" value="" onchange="saveCfg()"></div>
+      <div><label>Mode Auto-Up</label>
+        <select id="upMode" onchange="handleUpModeChange()">
+          <option value="AUTO_SYNC">AUTO + SYNC (1 Berubah Semua Berubah)</option>
+          <option value="AUTO">AUTO (Ikut Bulan)</option>
+          <option value="MANUAL">MANUAL (Input %)</option>
+        </select>
+      </div>
+      <div><label>Auto-Up / Bln (%) [AUTO]</label><input id="upRate" type="number" step="0.5" placeholder="0" value="" onchange="saveCfg()" oninput="syncAutoParams('upRate')"></div>
+      <div><label>Auto-Up Manual (%) [MANUAL]</label><input id="upManualPct" type="number" step="0.5" placeholder="0" value="" onchange="saveCfg()" oninput="syncAutoParams('upManualPct')"></div>
+      <div><label>Cap Auto-Up (%)</label><input id="upCap" type="number" step="1" placeholder="0" value="" onchange="saveCfg()" oninput="syncAutoParams('upCap')"></div>
+      <div><label>CMR Target (%)</label><input id="cmrTarget" type="number" step="0.1" placeholder="0" value="" onchange="saveCfg()" oninput="syncAutoParams('cmrTarget')"></div>
+      <div><label>Selisih Modal Masuk BEP (%)</label><input id="modalBepPct" type="number" step="1" placeholder="0" value="" onchange="saveCfg()" oninput="syncAutoParams('modalBepPct')"></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h3 style="margin:0 0 10px">Alokasi Modal Awal Pembelian &amp; Varians Target</h3>
+    <div class="grid" id="allocCards"></div>
+    <div style="margin-top:12px">
+      <div style="display:flex;justify-content:space-between;font-size:13px;gap:8px;flex-wrap:wrap">
+        <span>Varians Omzet vs Target Kuartal Terpilih</span>
+        <strong id="targetPctText">0%</strong>
+      </div>
+      <div class="bar-wrap"><div class="bar" id="targetBar" style="width:0%"></div></div>
+    </div>
+  </section>
+
+
+  <section class="card" id="masterSection">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px">
+      <h3 style="margin:0">Master Jenis Kerja (Pilar) &amp; Kategori (Bisa Tambah / Edit / Hapus)</h3>
+      <button class="sec" onclick="toggleMaster()">Buka / Sembunyikan Master</button>
+    </div>
+    <div id="masterBody" class="hidden">
+      <div class="bs-grid">
+        <div class="card" style="background:#f8fafc">
+          <h4 style="margin:0 0 8px">Jenis Kerja / Pilar</h4>
+          <div style="display:flex;gap:6px;margin-bottom:8px">
+            <input id="newPillarInput" placeholder="Nama pilar / jenis kerja baru">
+            <button onclick="addMasterItem('pillars')">Tambah</button>
+          </div>
+          <div id="masterPillarsList" class="chip-group"></div>
+        </div>
+        <div class="card" style="background:#f8fafc">
+          <h4 style="margin:0 0 8px">Status Order</h4>
+          <div style="display:flex;gap:6px;margin-bottom:8px">
+            <input id="newOrderStatusInput" placeholder="Status order baru">
+            <button onclick="addMasterItem('orderStatuses')">Tambah</button>
+          </div>
+          <div id="masterOrderStatusesList" class="chip-group"></div>
+        </div>
+        <div class="card" style="background:#f8fafc">
+          <h4 style="margin:0 0 8px">Kategori Pendapatan Lain</h4>
+          <div style="display:flex;gap:6px;margin-bottom:8px">
+            <input id="newIncCatInput" placeholder="Kategori pendapatan baru">
+            <button onclick="addMasterItem('incCats')">Tambah</button>
+          </div>
+          <div id="masterIncCatsList" class="chip-group"></div>
+        </div>
+        <div class="card" style="background:#f8fafc">
+          <h4 style="margin:0 0 8px">Kategori Cost / Biaya</h4>
+          <div style="display:flex;gap:6px;margin-bottom:8px">
+            <input id="newCostCatInput" placeholder="Kategori biaya baru">
+            <button onclick="addMasterItem('costCats')">Tambah</button>
+          </div>
+          <div id="masterCostCatsList" class="chip-group"></div>
+        </div>
+        <div class="card" style="background:#f8fafc">
+          <h4 style="margin:0 0 8px">Akun Kas / Bank / Rekening</h4>
+          <div style="display:flex;gap:6px;margin-bottom:8px">
+            <input id="newAccountsInput" placeholder="Contoh: BCA / Kas Tunai / QRIS">
+            <button onclick="addMasterItem('accounts')">Tambah</button>
+          </div>
+          <div id="masterAccountsList" class="chip-group"></div>
+        </div>
+        <div class="card" style="background:#f8fafc">
+          <h4 style="margin:0 0 8px">Edit Tahun Data (Rollover / Koreksi)</h4>
+          <div style="display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap">
+            <input id="yrFrom" type="number" placeholder="Tahun asal (mis. 2026)" style="width:130px">
+            <input id="yrTo" type="number" placeholder="Tahun tujuan (mis. 2027)" style="width:130px">
+            <button onclick="shiftDataYear()">Pindahkan Tahun</button>
+          </div>
+          <div class="sub">Mengubah tahun pada Order, Pendapatan, Cost, dan Penyesuaian Kas sekaligus agar bisa lanjut dipakai lintas tahun.</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="tabs">
+    <button id="tabBtnOrders" class="tab active" onclick="switchTab('orders')">Orders &amp; Hard Gate</button>
+    <button id="tabBtnPurchases" class="tab sec" onclick="switchTab('purchases')">Pembelian &amp; Jasa</button>
+    <button id="tabBtnIncome" class="tab sec" onclick="switchTab('income')">Pendapatan Lain</button>
+    <button id="tabBtnCosts" class="tab sec" onclick="switchTab('costs')">Cost Ledger</button>
+    <button id="tabBtnPnl" class="tab sec" onclick="switchTab('pnl')">Laba Rugi (P&amp;L)</button>
+    <button id="tabBtnQuarterly" class="tab sec" onclick="switchTab('quarterly')">Pilah Q1–Q4 &amp; Pilar</button>
+    <button id="tabBtnBalance" class="tab sec" onclick="switchTab('balance')">Neraca Tahunan</button>
+    <button id="tabBtnCashflow" class="tab sec" onclick="switchTab('cashflow')">Cashflow Berjalan</button>
+  </div>
+
+  <!-- TAB 1: ORDERS -->
+  <section id="tabOrders" class="card">
+    <h3 id="orderFormTitle" style="margin:0 0 10px">Tambah Order &amp; Hard Gate Otomatis</h3>
+    <div class="form-grid">
+      <div><label>ID Order (kosong = auto)</label><input id="o_id" placeholder="SLP-2026-005"></div>
+      <div><label>Tanggal</label><input id="o_date" type="date" value=""></div>
+      <div><label>Pilar</label>
+        <select id="o_pillar">
+          <option>Digital &amp; AI</option><option>Logistics</option><option>Fulfillment</option><option>Commerce</option>
+        </select>
+      </div>
+      <div><label>Wilayah</label><input id="o_region" placeholder="Tangerang"></div>
+      <div><label>Gross Billing</label><input id="o_gross" type="number" placeholder="0" value=""></div>
+      <div><label>Pass-Through Cost</label><input id="o_pass" type="number" placeholder="0" value=""></div>
+      <div><label>DP / Kas Masuk</label><input id="o_dp" type="number" placeholder="0" value=""></div>
+      <div><label>Fee Mitra</label><input id="o_fee" type="number" placeholder="0" value=""></div>
+      <div><label>Status Order</label>
+        <select id="o_status">
+          <option>DRAFT</option><option>DROP_VERIFIED</option><option>IN_TRANSIT</option><option selected>DELIVERED</option><option>CANCELLED</option>
+        </select>
+      </div>
+      <div><label>Klien / Mitra</label><input id="o_client" placeholder="Nama klien / mitra"></div>
+      <div><label>No. Invoice / Ref</label><input id="o_inv" placeholder="INV-001"></div>
+      <div><label>Pajak (%)</label><input id="o_tax" type="number" step="0.5" placeholder="0" value=""></div>
+      <div><label>Akun Kas/Bank</label><select id="o_acc"></select></div>
+      <div><label>BAST Foto</label><select id="o_bast"><option value="true">YA</option><option value="false">TIDAK</option></select></div>
+      <div><label>HOLD Dispute</label><select id="o_hold"><option value="false">TIDAK</option><option value="true">YA</option></select></div>
+      <div style="grid-column:span 2"><label>Catatan Order</label><input id="o_note" placeholder="Catatan pengiriman / termin"></div>
+    </div>
+    <div class="row-actions">
+      <button id="orderSaveBtn" onclick="saveOrder()">Tambah Order</button>
+      <button class="sec" onclick="clearOrderForm()">Batal / Bersihkan</button>
+      <span id="orderNotice" class="sub" style="align-self:center"></span>
+    </div>
+
+    <h3 style="margin:18px 0 10px">Ledger Order <span id="orderCountLabel" class="sub" style="font-weight:400"></span></h3>
+    <div style="overflow:auto">
+      <table>
+        <thead>
+          <tr>
+            <th>ID</th><th>Tgl</th><th>Q</th><th>Pilar</th><th>Klien / Wilayah</th><th>Gross</th><th>Pajak</th><th>Pass-Through</th>
+            <th>Net Margin</th><th>Kas Masuk</th><th>Status</th><th>Gate</th><th>Fee Mitra</th><th>Payout</th><th>Aksi</th>
+          </tr>
+        </thead>
+        <tbody id="orderRows"></tbody>
+      </table>
+    </div>
+  </section>
+
+
+  <!-- TAB 1A: PEMBELIAN & JASA -->
+  <section id="tabPurchases" class="card hidden">
+    <h3 id="purFormTitle" style="margin:0 0 10px">Tambah Pembelian (Barang/Stok) &amp; Jasa</h3>
+    <div class="form-grid">
+      <div><label>Tanggal</label><input id="p_date" type="date" value=""></div>
+      <div><label>Jenis</label>
+        <select id="p_kind">
+          <option value="BARANG">Pembelian Barang / Stok</option>
+          <option value="JASA">Pembelian Jasa / Vendor</option>
+        </select>
+      </div>
+      <div><label>Pilar / Jenis Kerja</label><select id="p_pillar"></select></div>
+      <div><label>Vendor / Supplier</label><input id="p_vendor" placeholder="Nama toko / vendor / teknisi"></div>
+      <div><label>No. Ref / Invoice</label><input id="p_ref" placeholder="PO-001 / INV-JASA"></div>
+      <div><label>Akun Kas/Bank</label><select id="p_acc"></select></div>
+      <div><label>Nominal (IDR)</label><input id="p_amt" type="number" placeholder="0" value=""></div>
+      <div><label>Status Bayar</label>
+        <select id="p_paid">
+          <option value="true">LUNAS (Kas Keluar)</option>
+          <option value="false">HUTANG (Belum Bayar)</option>
+        </select>
+      </div>
+      <div style="grid-column:span 2"><label>Keterangan Barang / Jasa</label><input id="p_note" placeholder="Contoh: beli dus/lakban atau jasa maintenance"></div>
+    </div>
+    <div class="row-actions">
+      <button id="purSaveBtn" onclick="savePurchase()">Tambah Pembelian / Jasa</button>
+      <button class="sec" onclick="clearPurForm()">Batal / Bersihkan</button>
+      <span id="purNotice" class="sub" style="align-self:center"></span>
+    </div>
+    <h3 style="margin:18px 0 10px">Daftar Pembelian &amp; Jasa</h3>
+    <div style="overflow:auto">
+      <table>
+        <thead>
+          <tr><th>Tanggal</th><th>Q</th><th>Jenis</th><th>Pilar</th><th>Vendor / Ref</th><th>Keterangan</th><th>Akun</th><th>Status</th><th>Nominal</th><th>Aksi</th></tr>
+        </thead>
+        <tbody id="purRows"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- TAB 1B: PENDAPATAN LAIN -->
+  <section id="tabIncome" class="card hidden">
+    <h3 id="incFormTitle" style="margin:0 0 10px">Tambah Pendapatan Lain / Non-Order</h3>
+    <div class="form-grid">
+      <div><label>Tanggal</label><input id="i_date" type="date" value=""></div>
+      <div><label>Kategori</label>
+        <select id="i_cat">
+          <option>JASA_KONSULTASI</option>
+          <option>KOMISI_PARTNER</option>
+          <option>SEWA_TITIK_KUMPUL</option>
+          <option>HIBAH_PROMO</option>
+          <option>LAINNYA</option>
+        </select>
+      </div>
+      <div><label>Nominal (IDR)</label><input id="i_amt" type="number" placeholder="0" value=""></div>
+      <div><label>Masuk Kas?</label>
+        <select id="i_cash"><option value="true">YA (Kas Masuk)</option><option value="false">TIDAK (Akrual/Piutang)</option></select>
+      </div>
+      <div><label>Keterangan</label><input id="i_note" placeholder="Fee partner / pendapatan tambahan"></div>
+    </div>
+    <div class="row-actions">
+      <button id="incSaveBtn" onclick="saveIncome()">Tambah Pendapatan</button>
+      <button class="sec" onclick="clearIncForm()">Batal / Bersihkan</button>
+      <span id="incNotice" class="sub" style="align-self:center"></span>
+    </div>
+    <h3 style="margin:18px 0 10px">Daftar Pendapatan Lain Tercatat</h3>
+    <div style="overflow:auto">
+      <table>
+        <thead>
+          <tr><th>Tanggal</th><th>Q</th><th>Kategori</th><th>Keterangan</th><th>Kas?</th><th>Nominal</th><th>Aksi</th></tr>
+        </thead>
+        <tbody id="incRows"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- TAB 2: COST LEDGER -->
+  <section id="tabCosts" class="card hidden">
+    <h3 id="costFormTitle" style="margin:0 0 10px">Tambah Cost Ledger</h3>
+    <div class="form-grid">
+      <div><label>Tanggal</label><input id="c_date" type="date" value=""></div>
+      <div><label>Kategori Cost</label>
+        <select id="c_cat">
+          <option>BIAYA_JALAN_RUTIN</option>
+          <option>FIXED_COST</option>
+          <option>TOOLS_AI</option>
+          <option>ADMIN_BANK</option>
+          <option>KLAIM_RETUR</option>
+        </select>
+      </div>
+      <div><label>Nominal (IDR)</label><input id="c_amt" type="number" placeholder="0" value=""></div>
+      <div><label>Keterangan</label><input id="c_note" placeholder="BBM/tol rute Banten-Tangerang"></div>
+    </div>
+    <div class="row-actions">
+      <button id="costSaveBtn" onclick="saveCost()">Tambah Cost</button>
+      <button class="sec" onclick="clearCostForm()">Batal / Bersihkan</button>
+    </div>
+
+    <h3 style="margin:18px 0 10px">Daftar Biaya Tercatat</h3>
+    <div style="overflow:auto">
+      <table>
+        <thead>
+          <tr><th>Tanggal</th><th>Q</th><th>Kategori</th><th>Keterangan</th><th>Nominal</th><th>Aksi</th></tr>
+        </thead>
+        <tbody id="costRows"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- TAB 3: P&L -->
+  <section id="tabPnl" class="card hidden">
+    <h3 style="margin:0 0 10px">Laporan Laba Rugi (P&amp;L) — <span id="pnlPeriodLabel"></span></h3>
+    <div style="overflow:auto">
+      <table class="pnl-table">
+        <thead>
+          <tr><th>Pos Laba Rugi</th><th class="num">Nilai (IDR)</th><th>Keterangan</th></tr>
+        </thead>
+        <tbody id="pnlRows"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- TAB 4: PILAH Q1-Q4 & PILAR -->
+  <section id="tabQuarterly" class="card hidden">
+    <h3 style="margin:0 0 10px">Rekap Terpilah per Kuartal (Q1, Q2, Q3, Q4)</h3>
+    <div style="overflow:auto">
+      <table class="pnl-table">
+        <thead>
+          <tr>
+            <th>Kuartal</th><th class="num">Omzet</th><th class="num">Pass-Through</th><th class="num">Net Margin</th>
+            <th class="num">Cost Ledger</th><th class="num">Fee READY</th><th class="num">Laba/Rugi</th><th class="num">Varians Target</th>
+          </tr>
+        </thead>
+        <tbody id="quarterRows"></tbody>
+      </table>
+    </div>
+
+    <h3 style="margin:20px 0 10px">Breakdown per Pilar (Pada Kuartal Terpilih)</h3>
+    <div style="overflow:auto">
+      <table class="pnl-table">
+        <thead>
+          <tr>
+            <th>Pilar</th><th class="num">Order Aktif</th><th class="num">Omzet</th><th class="num">Pass-Through</th>
+            <th class="num">Net Margin</th><th class="num">Fee READY</th><th class="num">Fee LOCKED</th>
+          </tr>
+        </thead>
+        <tbody id="pillarRows"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- TAB 5: NERACA TAHUNAN -->
+  <section id="tabBalance" class="card hidden">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px">
+      <h3 style="margin:0">Neraca Tahunan (Balance Sheet) — Tahun Buku <span id="bsYearLabel"></span></h3>
+      <span id="bsCheckBadge" class="badge-warn">Cek Selisih</span>
+    </div>
+    <div class="bs-grid">
+      <div>
+        <h4 style="margin:0 0 8px">ASET</h4>
+        <table class="pnl-table"><tbody id="bsAssetRows"></tbody></table>
+      </div>
+      <div>
+        <h4 style="margin:0 0 8px">KEWAJIBAN &amp; EKUITAS</h4>
+        <table class="pnl-table"><tbody id="bsLiabEqRows"></tbody></table>
+        <div class="card" style="background:#f8fafc">
+          <h4 style="margin:0 0 8px">Edit Tahun Data (Rollover / Koreksi)</h4>
+          <div style="display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap">
+            <input id="yrFrom" type="number" placeholder="Tahun asal (mis. 2026)" style="width:130px">
+            <input id="yrTo" type="number" placeholder="Tahun tujuan (mis. 2027)" style="width:130px">
+            <button onclick="shiftDataYear()">Pindahkan Tahun</button>
+          </div>
+          <div class="sub">Mengubah tahun pada Order, Pendapatan, Cost, dan Penyesuaian Kas sekaligus agar bisa lanjut dipakai lintas tahun.</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 6: CASHFLOW -->
+  <section id="tabCashflow" class="card hidden">
+    <h3 style="margin:0 0 10px">Cashflow Berjalan (Tambah / Edit / Hapus Penyesuaian Kas)</h3>
+    <div class="form-grid" style="margin-bottom:12px">
+      <div><label>Tanggal</label><input id="cf_date" type="date" value=""></div>
+      <div><label>Referensi</label><input id="cf_ref" placeholder="KAS-ADJ-01"></div>
+      <div><label>Jenis</label>
+        <select id="cf_type">
+          <option value="IN">Kas Masuk (+)</option>
+          <option value="OUT">Kas Keluar (-)</option>
+        </select>
+      </div>
+      <div><label>Nominal (IDR)</label><input id="cf_amt" type="number" placeholder="0" value=""></div>
+      <div><label>Keterangan</label><input id="cf_note" placeholder="Suntikan kas / koreksi mutasi"></div>
+    </div>
+    <div class="row-actions" style="margin-bottom:14px">
+      <button id="cfSaveBtn" onclick="saveCashAdj()">Tambah Penyesuaian Kas</button>
+      <button class="sec" onclick="clearCfForm()">Batal / Bersihkan</button>
+      <span id="cfNotice" class="sub" style="align-self:center"></span>
+    </div>
+    <div style="overflow:auto">
+      <table>
+        <thead>
+          <tr>
+            <th>Tanggal</th><th>Sumber / Referensi</th><th>Jenis</th><th>Kas Masuk</th><th>Kas Keluar</th><th>Saldo Berjalan</th><th>Aksi</th>
+          </tr>
+        </thead>
+        <tbody id="cashflowRows"></tbody>
+      </table>
+    </div>
+  </section>
+</main>
+
+<script>
+const KEY_CFG = "solap_erp_v21_cfg";
+const KEY_ORD = "solap_erp_v21_ord";
+const KEY_CST = "solap_erp_v21_cst";
+const KEY_CF  = "solap_erp_v21_cf_adj";
+const KEY_INC = "solap_erp_v21_inc";
+const KEY_PUR = "solap_erp_v21_pur";
+const KEY_MST = "solap_erp_v21_master";
+const memStore = {};
+function getStore(k){ try{ return localStorage.getItem(k); }catch(e){ return memStore[k] ?? null; } }
+function setStore(k,v){ try{ localStorage.setItem(k,v); }catch(e){ memStore[k] = v; } }
+function delStore(k){ try{ localStorage.removeItem(k); }catch(e){ delete memStore[k]; } }
+
+function setOrderNotice(msg, ok){
+  const el = document.getElementById("orderNotice");
+  if(!el) return;
+  el.textContent = msg;
+  el.className = ok ? "pos" : "neg";
+}
+
+let editOrderKey = null, editCostId = null, editCfId = null, editIncId = null, editPurId = null;
+
+const emptyOrders = [];
+const emptyCosts = [];
+const emptyIncome = [];
+const emptyCfAdj = [];
+const idr = n => "Rp" + Math.round(n || 0).toLocaleString("id-ID");
+
+function switchTab(name){
+  ["orders","purchases","income","costs","pnl","quarterly","balance","cashflow"].forEach(t=>{
+    const cap = t[0].toUpperCase() + t.slice(1);
+    document.getElementById("tab" + cap).classList.toggle("hidden", t !== name);
+    const btn = document.getElementById("tabBtn" + cap);
+    btn.classList.toggle("active", t === name);
+    btn.classList.toggle("sec", t !== name);
+  });
+}
+
+function getSelectedQuarters(){
+  const qs = [];
+  if(q_Q1.checked) qs.push("Q1");
+  if(q_Q2.checked) qs.push("Q2");
+  if(q_Q3.checked) qs.push("Q3");
+  if(q_Q4.checked) qs.push("Q4");
+  return qs;
+}
+function setQuarters(arr){
+  q_Q1.checked = arr.includes("Q1");
+  q_Q2.checked = arr.includes("Q2");
+  q_Q3.checked = arr.includes("Q3");
+  q_Q4.checked = arr.includes("Q4");
+  saveCfg();
+}
+
+function loadCfg(){
+  const c = JSON.parse(getStore(KEY_CFG) || "{}");
+  if(c.fiscalYear !== undefined) fiscalYear.value = c.fiscalYear;
+  if(c.allYearsMode !== undefined) allYearsMode.checked = !!c.allYearsMode;
+  if(Array.isArray(c.quarters)){
+    q_Q1.checked = c.quarters.includes("Q1");
+    q_Q2.checked = c.quarters.includes("Q2");
+    q_Q3.checked = c.quarters.includes("Q3");
+    q_Q4.checked = c.quarters.includes("Q4");
+  }
+  if(c.pillarFilter) pillarFilter.value = c.pillarFilter;
+  if(c.modal0 !== undefined) modal0.value = c.modal0;
+  if(c.targetOmzet !== undefined) targetOmzet.value = c.targetOmzet;
+  if(c.fc0 !== undefined) fc0.value = c.fc0;
+  if(c.startMonth) startMonth.value = c.startMonth;
+  upMode.value = c.upMode || "AUTO_SYNC";
+  if(c.upRate !== undefined) upRate.value = c.upRate;
+  if(c.upManualPct !== undefined) upManualPct.value = c.upManualPct;
+  if(c.upCap !== undefined) upCap.value = c.upCap;
+  if(c.cmrTarget !== undefined) cmrTarget.value = c.cmrTarget;
+  if(c.modalBepPct !== undefined) modalBepPct.value = c.modalBepPct;
+}
+function saveCfg(){
+  setStore(KEY_CFG, JSON.stringify({
+    fiscalYear:+fiscalYear.value||new Date().getFullYear(),
+    allYearsMode:!!(allYearsMode && allYearsMode.checked),
+    quarters:getSelectedQuarters(),
+    pillarFilter:pillarFilter.value||"ALL",
+    modal0:+modal0.value, targetOmzet:+targetOmzet.value, fc0:+fc0.value,
+    startMonth:startMonth.value, upMode:upMode.value||"AUTO", upRate:+upRate.value, upManualPct:+upManualPct.value, upCap:+upCap.value, cmrTarget:+cmrTarget.value, modalBepPct:+modalBepPct.value
+  }));
+  render();
+}
+function getOrders(){ const r = getStore(KEY_ORD); if(!r){ setStore(KEY_ORD, '[]'); return []; } return JSON.parse(r); }
+function getCosts(){ const r = getStore(KEY_CST); if(!r){ setStore(KEY_CST, '[]'); return []; } return JSON.parse(r); }
+function getCfAdj(){ const r = getStore(KEY_CF); if(!r){ setStore(KEY_CF, JSON.stringify(emptyCfAdj)); return [...emptyCfAdj]; } return JSON.parse(r); }
+function getIncome(){ const r = getStore(KEY_INC); if(!r){ setStore(KEY_INC, '[]'); return []; } return JSON.parse(r); }
+
+function getQuarter(dateStr){
+  const m = Number((dateStr || "2026-01-01").split("-")[1] || 1);
+  if(m <= 3) return "Q1";
+  if(m <= 6) return "Q2";
+  if(m <= 9) return "Q3";
+  return "Q4";
+}
+
+let isSyncingParams = false;
+function handleUpModeChange(){
+  if(upMode.value === "AUTO_SYNC"){
+    syncAutoParams("upRate");
+  }
+  saveCfg();
+}
+function syncAutoParams(sourceId){
+  if(isSyncingParams) return;
+  const mode = (upMode && upMode.value) || "AUTO_SYNC";
+  if(mode !== "AUTO_SYNC") return;
+  isSyncingParams = true;
+  try{
+    const rate = +upRate.value || 0;
+    const cap  = +upCap.value || 0;
+    const fc   = +fc0.value || 0;
+    const tgt  = +targetOmzet.value || 0;
+    const mod  = +modal0.value || 0;
+    const prevKey = "solap_erp_v21_prev_params";
+    const prev = JSON.parse(getStore(prevKey) || "{}");
+
+    if(sourceId === "upRate"){
+      const syncedManual = rate * 11;
+      upManualPct.value = Number(syncedManual.toFixed(2));
+      if(cap === 0 || cap < syncedManual){
+        upCap.value = Number(syncedManual.toFixed(2));
+      }
+    } else if(sourceId === "upManualPct"){
+      const man = +upManualPct.value || 0;
+      upRate.value = Number((man / 11).toFixed(2));
+      if(cap === 0 || cap < man){
+        upCap.value = Number(man.toFixed(2));
+      }
+    } else if(sourceId === "upCap"){
+      if(cap > 0 && (+upManualPct.value || 0) > cap){
+        upManualPct.value = cap;
+      }
+    } else if(sourceId === "modal0" && mod > 0){
+      if(prev.modal0 > 0){
+        const ratio = mod / prev.modal0;
+        if(fc > 0) fc0.value = Math.round(fc * ratio);
+        if(tgt > 0) targetOmzet.value = Math.round(tgt * ratio);
+      } else {
+        if(!fc) fc0.value = Math.round(mod * 0.08);
+        if(!tgt) targetOmzet.value = Math.round(mod * 0.20);
+      }
+      if(!(+upRate.value || 0)){
+        upRate.value = 5;
+        upManualPct.value = 55;
+        if(!(+upCap.value || 0)) upCap.value = 55;
+      }
+      if(!(+cmrTarget.value || 0)) cmrTarget.value = 40;
+      if(!(+modalBepPct.value || 0)) modalBepPct.value = 25;
+      const baseKey = "solap_erp_v21_base_modal";
+      if(getStore(baseKey) === null){
+        setStore(baseKey, "0");
+      }
+    } else if(sourceId === "fc0" && prev.fc0 > 0 && fc > 0){
+      const ratio = fc / prev.fc0;
+      if(tgt > 0) targetOmzet.value = Math.round(tgt * ratio);
+    } else if(sourceId === "targetOmzet" && prev.targetOmzet > 0 && tgt > 0){
+      const ratio = tgt / prev.targetOmzet;
+      if(fc > 0) fc0.value = Math.round(fc * ratio);
+    }
+
+    setStore(prevKey, JSON.stringify({
+      modal0: +modal0.value || 0,
+      fc0: +fc0.value || 0,
+      targetOmzet: +targetOmzet.value || 0,
+      upRate: +upRate.value || 0,
+      upManualPct: +upManualPct.value || 0,
+      upCap: +upCap.value || 0
+    }));
+    saveCfg();
+  }finally{
+    isSyncingParams = false;
+  }
+}
+
+function getQuarterUpPct(q, rate, cap){
+  const mode = (upMode && upMode.value) || "AUTO_SYNC";
+  if(mode === "MANUAL"){
+    return Math.min(cap, Math.max(0, +(upManualPct && upManualPct.value) || 0));
+  }
+  const qIdx = {Q1:3, Q2:6, Q3:9, Q4:12}[q] || 3;
+  return Math.min(cap, Math.max(0, (qIdx - 1) * rate));
+}
+function evalOrder(o){
+  let gate = "LOLOS";
+  if(o.pillar === "Digital & AI" && o.dp < 0.5 * o.gross) gate = "GAGAL_DP_50%";
+  else if(!o.bast) gate = "GAGAL_BAST";
+  else if(o.hold) gate = "HOLD_DISPUTE";
+  const stUp = String(o.status||"").toUpperCase(); const isDone = ["DELIVERED","DONE","SELESAI","PAID","LUNAS"].includes(stUp) || !stUp || stUp === "-"; const ready = (isDone && gate === "LOLOS");
+  return {gate, ready, net: o.gross - o.pass};
+}
+
+function saveOrder(){
+  try{
+    const idVal = o_id.value.trim() || ("SLP-" + Date.now().toString().slice(-5));
+    const dateVal = o_date.value || "2026-12-21";
+    const taxPct = +o_tax.value || 0;
+    const grossVal = +o_gross.value || 0;
+    const taxAmt = grossVal * (taxPct / 100);
+    const o = {
+      id:idVal, date:dateVal, pillar:o_pillar.value||"-", region:o_region.value.trim()||"-",
+      client:o_client.value.trim()||"-", inv:o_inv.value.trim()||"-", acc:o_acc.value||"-",
+      note:o_note.value.trim()||"-", taxPct, taxAmt,
+      gross:grossVal, pass:+o_pass.value||0, dp:+o_dp.value||0, fee:+o_fee.value||0,
+      status:o_status.value||"-", bast:o_bast.value==="true", hold:o_hold.value==="true"
+    };
+    let list = getOrders();
+    let dupNote = "";
+    if(editOrderKey){
+      list = list.map(x => x.id === editOrderKey ? o : x);
+    } else {
+      if(list.some(x => x.id === o.id)){
+        const base = o.id;
+        let n = 2;
+        while(list.some(x => x.id === `${base}-${n}`)) n++;
+        o.id = `${base}-${n}`;
+        dupNote = ` (ID ${base} sudah ada, disimpan sebagai ${o.id})`;
+      }
+      list.unshift(o);
+    }
+    setStore(KEY_ORD, JSON.stringify(list));
+
+    const yr = Number(dateVal.split("-")[0]) || (+fiscalYear.value || new Date().getFullYear());
+    const q = getQuarter(dateVal);
+    let switchedMsg = "";
+    if(Number(fiscalYear.value) !== yr){
+      fiscalYear.value = yr;
+      saveCfg();
+      switchedMsg = ` (tahun buku disesuaikan ke ${yr}; filter kuartal tetap sesuai pilihan kamu)`;
+    }
+    clearOrderForm(); render();
+    const isVisible = getSelectedQuarters().includes(q);
+    const hint = isVisible ? "" : ` — tersimpan di ${q} ${yr} (belum dicentang di filter, klik ${q} untuk melihat)`;
+    setOrderNotice(`Order ${o.id} tersimpan${dupNote}${switchedMsg}${hint}. Total order: ${getOrders().length}.`, true);
+  }catch(err){
+    setOrderNotice("Gagal simpan order: " + err.message, false);
+  }
+}
+function editOrder(id){
+  const o = getOrders().find(x => x.id === id); if(!o) return;
+  editOrderKey=o.id; o_id.value=o.id; o_date.value=o.date; o_pillar.value=o.pillar||""; o_region.value=o.region||"";
+  o_client.value=o.client||""; o_inv.value=o.inv||""; o_acc.value=o.acc||""; o_note.value=o.note||""; o_tax.value=o.taxPct||0;
+  o_gross.value=o.gross; o_pass.value=o.pass; o_dp.value=o.dp; o_fee.value=o.fee; o_status.value=o.status||"";
+  o_bast.value=String(o.bast); o_hold.value=String(o.hold);
+  orderFormTitle.textContent="Edit Order: "+o.id; orderSaveBtn.textContent="Update Order"; switchTab("orders");
+}
+function delOrder(id){ setStore(KEY_ORD, JSON.stringify(getOrders().filter(x=>x.id!==id))); if(editOrderKey===id) clearOrderForm(); render(); }
+function clearOrderForm(){ editOrderKey=null; o_id.value=""; o_region.value=""; o_client.value=""; o_inv.value=""; o_note.value=""; orderFormTitle.textContent="Tambah Order & Hard Gate Otomatis"; orderSaveBtn.textContent="Tambah Order"; }
+
+function saveCost(){
+  const item = {id:editCostId||("C-"+Date.now().toString().slice(-5)),date:c_date.value||"2026-12-21",cat:c_cat.value,amt:+c_amt.value||0,note:c_note.value.trim()||"-"};
+  let list = getCosts();
+  if(editCostId) list = list.map(x => x.id === editCostId ? item : x); else list.unshift(item);
+  setStore(KEY_CST, JSON.stringify(list)); clearCostForm(); render();
+}
+function editCost(id){
+  const c = getCosts().find(x=>x.id===id); if(!c) return;
+  editCostId=c.id; c_date.value=c.date; c_cat.value=c.cat; c_amt.value=c.amt; c_note.value=c.note;
+  costFormTitle.textContent="Edit Cost: "+c.id; costSaveBtn.textContent="Update Cost"; switchTab("costs");
+}
+function delCost(id){ setStore(KEY_CST, JSON.stringify(getCosts().filter(x=>x.id!==id))); if(editCostId===id) clearCostForm(); render(); }
+function clearCostForm(){ editCostId=null; c_note.value=""; costFormTitle.textContent="Tambah Cost Ledger"; costSaveBtn.textContent="Tambah Cost"; }
+
+function setCfNotice(msg, ok){
+  const el = document.getElementById("cfNotice");
+  if(!el) return;
+  el.textContent = msg;
+  el.className = ok ? "pos" : "neg";
+}
+function saveCashAdj(){
+  try{
+    const activeYr = +fiscalYear.value || new Date().getFullYear();
+    const fallbackDate = `${activeYr}-01-01`;
+    const dateVal = (cf_date.value || "").trim() || fallbackDate;
+    const amtVal = +cf_amt.value || 0;
+    if(!amtVal){
+      setCfNotice("Isi Nominal (IDR) lebih dari 0.", false);
+      return;
+    }
+    const item = {
+      id: editCfId || ("CF-" + Date.now().toString().slice(-5)),
+      date: dateVal,
+      ref: (cf_ref.value || "").trim() || "KAS-ADJ",
+      type: cf_type.value || "IN",
+      amt: amtVal,
+      note: (cf_note.value || "").trim() || "-"
+    };
+    let list = getCfAdj();
+    if(editCfId) list = list.map(x => x.id === editCfId ? item : x);
+    else list.unshift(item);
+    setStore(KEY_CF, JSON.stringify(list));
+    const txYr = Number(dateVal.split("-")[0]) || activeYr;
+    const allY = !!(typeof allYearsMode !== "undefined" && allYearsMode.checked);
+    let yrMsg = "";
+    if(!allY && Number(fiscalYear.value) !== txYr){
+      fiscalYear.value = txYr;
+      saveCfg();
+      yrMsg = ` (tahun buku disesuaikan ke ${txYr})`;
+    }
+    clearCfForm();
+    render();
+    setCfNotice(`Penyesuaian kas ${item.ref} (${idr(item.amt)}) tersimpan${yrMsg}.`, true);
+  }catch(err){
+    setCfNotice("Gagal simpan penyesuaian kas: " + err.message, false);
+  }
+}
+function editCfAdj(id){
+  const x = getCfAdj().find(a=>a.id===id); if(!x) return;
+  editCfId=x.id; cf_date.value=x.date; cf_ref.value=x.ref; cf_type.value=x.type; cf_amt.value=x.amt; cf_note.value=x.note;
+  cfSaveBtn.textContent="Update Penyesuaian Kas";
+}
+function delCfAdj(id){ setStore(KEY_CF, JSON.stringify(getCfAdj().filter(x=>x.id!==id))); if(editCfId===id) clearCfForm(); render(); }
+function clearCfForm(){ editCfId=null; cf_ref.value=""; cf_note.value=""; cfSaveBtn.textContent="Tambah Penyesuaian Kas"; }
+
+
+
+function getPurchases(){ const r = getStore(KEY_PUR); if(!r){ setStore(KEY_PUR, '[]'); return []; } return JSON.parse(r); }
+function setPurNotice(msg, ok){
+  const el = document.getElementById("purNotice");
+  if(!el) return;
+  el.textContent = msg;
+  el.className = ok ? "pos" : "neg";
+}
+function savePurchase(){
+  try{
+    const activeYr = +fiscalYear.value || new Date().getFullYear();
+    const dateVal = (p_date.value || "").trim() || `${activeYr}-01-01`;
+    const amtVal = +p_amt.value || 0;
+    if(!amtVal){ setPurNotice("Isi Nominal (IDR) lebih dari 0.", false); return; }
+    const item = {
+      id: editPurId || ("PUR-" + Date.now().toString().slice(-5)),
+      date: dateVal,
+      kind: p_kind.value || "BARANG",
+      pillar: p_pillar.value || "-",
+      vendor: (p_vendor.value || "").trim() || "-",
+      ref: (p_ref.value || "").trim() || "-",
+      acc: p_acc.value || "-",
+      amt: amtVal,
+      paid: p_paid.value === "true",
+      note: (p_note.value || "").trim() || "-"
+    };
+    let list = getPurchases();
+    if(editPurId) list = list.map(x => x.id === editPurId ? item : x);
+    else list.unshift(item);
+    setStore(KEY_PUR, JSON.stringify(list));
+    const txYr = Number(dateVal.split("-")[0]) || activeYr;
+    const allY = !!(typeof allYearsMode !== "undefined" && allYearsMode.checked);
+    let yrMsg = "";
+    if(!allY && Number(fiscalYear.value) !== txYr){
+      fiscalYear.value = txYr; saveCfg(); yrMsg = ` (tahun buku disesuaikan ke ${txYr})`;
+    }
+    clearPurForm(); render();
+    setPurNotice(`${item.kind === "JASA" ? "Jasa" : "Pembelian"} ${item.id} (${idr(item.amt)}) tersimpan${yrMsg}.`, true);
+  }catch(err){ setPurNotice("Gagal simpan: " + err.message, false); }
+}
+function editPurchase(id){
+  const x = getPurchases().find(a=>a.id===id); if(!x) return;
+  editPurId=x.id; p_date.value=x.date; p_kind.value=x.kind; p_pillar.value=x.pillar||""; p_vendor.value=x.vendor||"";
+  p_ref.value=x.ref||""; p_acc.value=x.acc||""; p_amt.value=x.amt; p_paid.value=String(x.paid); p_note.value=x.note||"";
+  purFormTitle.textContent="Edit Pembelian / Jasa: "+x.id; purSaveBtn.textContent="Update Pembelian / Jasa"; switchTab("purchases");
+}
+function delPurchase(id){ setStore(KEY_PUR, JSON.stringify(getPurchases().filter(x=>x.id!==id))); if(editPurId===id) clearPurForm(); render(); }
+function clearPurForm(){ editPurId=null; p_vendor.value=""; p_ref.value=""; p_amt.value=""; p_note.value=""; purFormTitle.textContent="Tambah Pembelian (Barang/Stok) & Jasa"; purSaveBtn.textContent="Tambah Pembelian / Jasa"; }
+
+function saveIncome(){
+  try{
+    const dateVal = i_date.value || "2026-12-21";
+    const item = {
+      id:editIncId || ("INC-" + Date.now().toString().slice(-5)),
+      date:dateVal, cat:i_cat.value, amt:+i_amt.value||0,
+      cash:i_cash.value==="true", note:i_note.value.trim()||"-"
+    };
+    let list = getIncome();
+    if(editIncId) list = list.map(x => x.id === editIncId ? item : x);
+    else list.unshift(item);
+    setStore(KEY_INC, JSON.stringify(list));
+    const yr = Number(dateVal.split("-")[0]) || (+fiscalYear.value || new Date().getFullYear());
+    const q = getQuarter(dateVal);
+    let msg = "";
+    if(Number(fiscalYear.value) !== yr){ fiscalYear.value = yr; saveCfg(); msg = ` (tahun buku ke ${yr})`; }
+    clearIncForm(); render();
+    const hint = getSelectedQuarters().includes(q) ? "" : ` — tersimpan di ${q} ${yr} (klik ${q} untuk melihat)`;
+    incNotice.textContent = `Pendapatan ${item.id} tersimpan${msg}${hint}.`;
+    incNotice.className = "pos";
+  }catch(err){ incNotice.textContent = "Gagal: " + err.message; incNotice.className = "neg"; }
+}
+function editIncome(id){
+  const x = getIncome().find(a=>a.id===id); if(!x) return;
+  editIncId=x.id; i_date.value=x.date; i_cat.value=x.cat; i_amt.value=x.amt; i_cash.value=String(x.cash); i_note.value=x.note;
+  incFormTitle.textContent="Edit Pendapatan: "+x.id; incSaveBtn.textContent="Update Pendapatan"; switchTab("income");
+}
+function delIncome(id){ setStore(KEY_INC, JSON.stringify(getIncome().filter(x=>x.id!==id))); if(editIncId===id) clearIncForm(); render(); }
+function clearIncForm(){ editIncId=null; i_note.value=""; incFormTitle.textContent="Tambah Pendapatan Lain / Non-Order"; incSaveBtn.textContent="Tambah Pendapatan"; }
+
+
+const defaultMaster = {
+  pillars: [],
+  orderStatuses: [],
+  incCats: [],
+  costCats: [],
+  accounts: []
+};
+function getMaster(){
+  const r = getStore(KEY_MST);
+  if(!r){ setStore(KEY_MST, JSON.stringify(defaultMaster)); return JSON.parse(JSON.stringify(defaultMaster)); }
+  try{ return JSON.parse(r); }catch(e){ return JSON.parse(JSON.stringify(defaultMaster)); }
+}
+function saveMaster(m){ setStore(KEY_MST, JSON.stringify(m)); syncMasterSelects(); renderMasterLists(); render(); }
+function toggleMaster(){ document.getElementById("masterBody").classList.toggle("hidden"); renderMasterLists(); }
+function addMasterItem(kind){
+  const map = {pillars:"newPillarInput", orderStatuses:"newOrderStatusInput", incCats:"newIncCatInput", costCats:"newCostCatInput", accounts:"newAccountsInput"};
+  const inp = document.getElementById(map[kind]);
+  const val = (inp.value || "").trim();
+  if(!val) return;
+  const m = getMaster();
+  if(!m[kind].includes(val)) m[kind].push(val);
+  inp.value = "";
+  saveMaster(m);
+}
+function editMasterItem(kind, idx){
+  const m = getMaster();
+  const cur = m[kind][idx];
+  const next = prompt("Ubah nama:", cur);
+  if(!next || !next.trim()) return;
+  m[kind][idx] = next.trim();
+  saveMaster(m);
+}
+function delMasterItem(kind, idx){
+  const m = getMaster();
+  m[kind].splice(idx, 1);
+  saveMaster(m);
+}
+function syncMasterSelects(){
+  const m = getMaster();
+  const fill = (sel, items, includeAll=false, allLabel="Semua") => {
+    if(!sel) return;
+    const prev = sel.value;
+    let html = includeAll ? `<option value="ALL">${allLabel}</option>` : `<option value="">-- Pilih / Kosong --</option>`;
+    html += (items||[]).map(x=>`<option value="${x}">${x}</option>`).join("");
+    sel.innerHTML = html;
+    if([...sel.options].some(o=>o.value===prev)) sel.value = prev;
+  };
+  fill(pillarFilter, m.pillars, true, "Semua Pilar");
+  fill(o_pillar, m.pillars, false);
+  fill(p_pillar, m.pillars, false);
+  fill(o_status, m.orderStatuses, false);
+  fill(o_acc, m.accounts, false);
+  fill(p_acc, m.accounts, false);
+  fill(i_cat, m.incCats, false);
+  fill(c_cat, m.costCats, false);
+}
+function renderMasterLists(){
+  const m = getMaster();
+  const draw = (kind, elId) => {
+    const el = document.getElementById(elId);
+    if(!el) return;
+    el.innerHTML = (m[kind]||[]).map((item, idx)=>`
+      <span class="chip">
+        <strong>${item}</strong>
+        <button class="warn" style="padding:2px 6px;font-size:11px" onclick="editMasterItem('${kind}',${idx})">Edit</button>
+        <button class="danger" style="padding:2px 6px;font-size:11px" onclick="delMasterItem('${kind}',${idx})">x</button>
+      </span>
+    `).join("") || '<span class="sub">Kosong — tambahkan di atas.</span>';
+  };
+  draw("pillars", "masterPillarsList");
+  draw("orderStatuses", "masterOrderStatusesList");
+  draw("incCats", "masterIncCatsList");
+  draw("costCats", "masterCostCatsList");
+  draw("accounts", "masterAccountsList");
+}
+
+
+function shiftDataYear(){
+  const fromY = String((yrFrom.value || "").trim());
+  const toY = String((yrTo.value || "").trim());
+  if(!/^\d{4}$/.test(fromY) || !/^\d{4}$/.test(toY)){
+    alert("Isi tahun asal dan tahun tujuan dengan 4 digit (mis. 2026 -> 2027).");
+    return;
+  }
+  const shiftList = (arr) => arr.map(item => {
+    if(!item || !item.date) return item;
+    if(item.date.startsWith(fromY + "-")) return {...item, date: toY + item.date.slice(4)};
+    return item;
+  });
+  setStore(KEY_ORD, JSON.stringify(shiftList(getOrders())));
+  setStore(KEY_INC, JSON.stringify(shiftList(getIncome())));
+  setStore(KEY_CST, JSON.stringify(shiftList(getCosts())));
+  setStore(KEY_CF,  JSON.stringify(shiftList(getCfAdj())));
+  setStore(KEY_PUR, JSON.stringify(shiftList(getPurchases())));
+  fiscalYear.value = toY;
+  saveCfg();
+  alert(`Data tahun ${fromY} berhasil dipindahkan ke ${toY}.`);
+}
+
+
+function resetModalBase(){
+  const cur = +modal0.value || 0;
+  setStore("solap_erp_v21_base_modal", String(cur));
+  render();
+}
+
+function clearAllWorkspace(){ [KEY_CFG,KEY_ORD,KEY_PUR,KEY_INC,KEY_CST,KEY_CF,KEY_MST,"solap_erp_v21_base_modal"].forEach(k=>delStore(k)); setStore(KEY_ORD,'[]'); setStore(KEY_INC,'[]'); setStore(KEY_CST,'[]'); setStore(KEY_CF,'[]'); setStore(KEY_PUR,'[]'); clearPurForm(); clearOrderForm(); clearCostForm(); clearCfForm(); clearIncForm(); loadCfg(); syncMasterSelects(); const mm=getMaster(); if(!mm.pillars.length && !mm.orderStatuses.length) document.getElementById("masterBody").classList.remove("hidden"); renderMasterLists(); render(); }
+
+function computeQuarterStats(orders, costs, incomes, q, fcDasar, upRate, upCap, cmrT, modalDeltaBepQ=0){
+  const active = orders.filter(o=>String(o.status||"").toUpperCase()!=="CANCELLED" && String(o.status||"").toUpperCase()!=="BATAL");
+  const gross = active.reduce((s,o)=>s+(+o.gross||0),0);
+  const pass  = active.reduce((s,o)=>s+(+o.pass||0),0);
+  const netMargin = gross - pass;
+  const piutang = active.reduce((s,o)=>s+Math.max(0,(+o.gross||0)-(+o.dp||0)),0);
+  let readyFee = 0, lockedFee = 0, holdCount = 0;
+  active.forEach(o=>{
+    const e = evalOrder(o);
+    if(e.ready) readyFee += (+o.fee||0); else lockedFee += (+o.fee||0);
+    if(o.hold) holdCount++;
+  });
+  const costLedger = costs.reduce((s,c)=>s+(+c.amt||0),0);
+  const fcQ = fcDasar * 3;
+  const upPct = getQuarterUpPct(q, upRate, upCap);
+  const bufferAutoUp = fcQ * (upPct / 100);
+  const fcBerjalan = fcQ + bufferAutoUp + costLedger + modalDeltaBepQ;
+  const bepBerjalan = cmrT > 0 ? fcBerjalan / cmrT : 0;
+  const otherIncome = (incomes || []).reduce((s,i)=>s+(+i.amt||0),0);
+  const totalRevenue = gross + otherIncome;
+  const labaRugi = (totalRevenue - pass) - fcBerjalan - readyFee;
+  return {gross, otherIncome, totalRevenue, pass, netMargin: totalRevenue - pass, piutang, readyFee, lockedFee, holdCount, costLedger, fcQ, upPct, bufferAutoUp, fcBerjalan, bepBerjalan, labaRugi};
+}
+
+function buildCashflow(orders, costs, incomes, cfAdj, modalAwal, fcDasar, upRate, upCap, year, purchases=[]){
+  const events = [];
+  events.push({id:null,date:year+"-01-01",ref:"MODAL_AWAL",type:"Modal Tetap",inAmt:modalAwal,outAmt:0,editable:false});
+  orders.filter(o=>String(o.status||"").toUpperCase()!=="CANCELLED" && String(o.status||"").toUpperCase()!=="BATAL" && (!year || (o.date||"").startsWith(String(year)))).forEach(o=>{
+    const e = evalOrder(o);
+    if(o.dp>0) events.push({id:null,date:o.date,ref:o.id,type:"DP / Kas Masuk ("+o.pillar+")",inAmt:o.dp,outAmt:0,editable:false});
+    if(o.pass>0) events.push({id:null,date:o.date,ref:o.id,type:"Pass-Through Cost",inAmt:0,outAmt:o.pass,editable:false});
+    if(e.ready&&o.fee>0) events.push({id:null,date:o.date,ref:o.id,type:"Fee Mitra (READY)",inAmt:0,outAmt:o.fee,editable:false});
+  });
+  costs.filter(c=>c.date.startsWith(String(year))).forEach(c=>{
+    events.push({id:null,date:c.date,ref:c.id,type:c.cat+" — "+c.note,inAmt:0,outAmt:c.amt,editable:false});
+  });
+  incomes.filter(i=>i.cash && i.date.startsWith(String(year))).forEach(i=>{
+    events.push({id:null,date:i.date,ref:i.id,type:"Pendapatan Lain ("+i.cat+") — "+i.note,inAmt:i.amt,outAmt:0,editable:false});
+  });
+  cfAdj.filter(a=>a.date.startsWith(String(year))).forEach(a=>{
+    events.push({id:a.id,date:a.date,ref:a.ref,type:"Penyesuaian — "+a.note,inAmt:a.type==="IN"?a.amt:0,outAmt:a.type==="OUT"?a.amt:0,editable:true});
+  });
+  (purchases||[]).filter(p=>p.paid && (!year || (p.date||"").startsWith(String(year)))).forEach(p=>{
+    events.push({id:null,date:p.date,ref:p.id,type:(p.kind==="JASA"?"Jasa":"Pembelian")+" ("+p.vendor+") — "+p.note,inAmt:0,outAmt:p.amt,editable:false});
+  });
+  events.sort((a,b)=>a.date.localeCompare(b.date));
+  let bal = 0;
+  return events.map(ev=>{ bal += (ev.inAmt - ev.outAmt); return {...ev, bal}; });
+}
+
+function render(){
+  const year = +fiscalYear.value || new Date().getFullYear();
+  const selQ = getSelectedQuarters();
+  const activeQuarters = selQ.length ? selQ : ["Q1","Q2","Q3","Q4"];
+  const pillar = pillarFilter.value || "ALL";
+
+  const modalAwal = +modal0.value||0;
+  const targetBln = +targetOmzet.value||0;
+  const fcDasar = +fc0.value||0;
+  const upRateVal = +upRate.value||0;
+  const upCapVal = (+upCap.value > 0) ? +upCap.value : Math.max(50, (upRateVal || 0) * 11);
+  const cmrT = (+cmrTarget.value||0)/100;
+  if((+modalBepPct.value||0) < 0) modalBepPct.value = 0;
+  const modalBepFactor = Math.max(0, (+modalBepPct.value||0)/100);
+  const baseKey = "solap_erp_v21_base_modal";
+  const rawBase = getStore(baseKey);
+  let baseModal = rawBase === null ? 0 : Number(rawBase);
+  if(rawBase === null || Number.isNaN(baseModal)){ baseModal = 0; setStore(baseKey, "0"); }
+  const deltaModal = Math.max(0, modalAwal - baseModal);
+  const modalDeltaBepYear = deltaModal * modalBepFactor;
+  const modalDeltaBepQ = modalDeltaBepYear / 4;
+  if(typeof modalBaseInfo !== "undefined" && modalBaseInfo){
+    modalBaseInfo.innerHTML = `Base: ${idr(baseModal)} • Selisih: <strong class="${deltaModal>0?'pos':''}">${idr(deltaModal)}</strong> <a href="#" onclick="resetModalBase();return false;" style="color:#1f3a4d;font-weight:600">Set Base</a>`;
+  }
+
+  const allY = !!(typeof allYearsMode !== "undefined" && allYearsMode.checked);
+  const matchY = d => allY || Number((d||"").split("-")[0]) === year;
+  const ordersYear  = getOrders().filter(o => matchY(o.date));
+  const costsYear   = getCosts().filter(c => matchY(c.date));
+  const incomesYear   = getIncome().filter(i => matchY(i.date));
+  const purchasesYear = getPurchases().filter(p => matchY(p.date));
+
+  const ordersFiltered    = ordersYear.filter(o => activeQuarters.includes(getQuarter(o.date)) && (pillar === "ALL" || o.pillar === pillar));
+  const costsFiltered     = costsYear.filter(c => activeQuarters.includes(getQuarter(c.date)));
+  const incomesFiltered   = incomesYear.filter(i => activeQuarters.includes(getQuarter(i.date)));
+  const purchasesFiltered = purchasesYear.filter(p => activeQuarters.includes(getQuarter(p.date)) && (pillar === "ALL" || p.pillar === pillar));
+
+  purRows.innerHTML = purchasesFiltered.map(p=>`<tr>
+    <td>${p.date}</td><td>${getQuarter(p.date)}</td><td><strong>${p.kind==="JASA"?"JASA":"BARANG"}</strong></td><td>${p.pillar}</td>
+    <td>${p.vendor} <span class="sub">(${p.ref})</span></td><td>${p.note}</td><td>${p.acc}</td>
+    <td>${p.paid?'<span class="ok">LUNAS</span>':'<span class="badge-warn">HUTANG</span>'}</td><td>${idr(p.amt)}</td>
+    <td style="white-space:nowrap"><button class="warn" onclick="editPurchase('${p.id}')">Edit</button> <button class="danger" onclick="delPurchase('${p.id}')">Hapus</button></td>
+  </tr>`).join("");
+
+  incRows.innerHTML = incomesFiltered.map(i=>`<tr>
+    <td>${i.date}</td><td>${getQuarter(i.date)}</td><td><strong>${i.cat}</strong></td><td>${i.note}</td>
+    <td>${i.cash?'<span class="ok">KAS</span>':'<span class="badge-warn">PIUTANG</span>'}</td><td>${idr(i.amt)}</td>
+    <td style="white-space:nowrap"><button class="warn" onclick="editIncome('${i.id}')">Edit</button> <button class="danger" onclick="delIncome('${i.id}')">Hapus</button></td>
+  </tr>`).join("");
+
+  // Order rows
+  if(typeof orderCountLabel !== "undefined") orderCountLabel.textContent = `(${ordersFiltered.length} tampil / ${ordersYear.length} di ${allY?"Semua Tahun":year} / ${getOrders().length} total)`;
+  orderRows.innerHTML = ordersFiltered.map(o=>{
+    const e = evalOrder(o);
+    return `<tr>
+      <td><strong>${o.id}</strong></td><td>${o.date}</td><td>${getQuarter(o.date)}</td><td>${o.pillar}</td><td>${o.client||"-"} <span class="sub">(${o.region||"-"})</span></td>
+      <td>${idr(o.gross)}</td><td>${idr(o.taxAmt||0)}</td><td>${idr(o.pass)}</td><td>${idr(e.net)}</td><td>${idr(o.dp)}</td>
+      <td>${o.status}</td><td><span class="${e.gate==='LOLOS'?'ok':'hold'}">${e.gate}</span></td>
+      <td>${idr(o.fee)}</td><td><span class="${e.ready?'ok':'hold'}">${e.ready?'READY':'LOCKED'}</span></td>
+      <td style="white-space:nowrap"><button class="warn" onclick="editOrder('${o.id}')">Edit</button> <button class="danger" onclick="delOrder('${o.id}')">Hapus</button></td>
+    </tr>`;
+  }).join("");
+
+  // Cost rows
+  costRows.innerHTML = costsFiltered.map(c=>`<tr>
+    <td>${c.date}</td><td>${getQuarter(c.date)}</td><td><strong>${c.cat}</strong></td><td>${c.note}</td><td>${idr(c.amt)}</td>
+    <td style="white-space:nowrap"><button class="warn" onclick="editCost('${c.id}')">Edit</button> <button class="danger" onclick="delCost('${c.id}')">Hapus</button></td>
+  </tr>`).join("");
+
+  // Rekap terpilah per kuartal
+  const allQs = ["Q1","Q2","Q3","Q4"];
+  let sumGross=0, sumPass=0, sumNet=0, sumCost=0, sumFcQ=0, sumAutoUp=0, sumReady=0, sumLocked=0, sumPiutang=0, sumHold=0, sumLaba=0, sumBep=0;
+  let qHtml = "";
+  allQs.forEach(q=>{
+    const oq = ordersYear.filter(o => getQuarter(o.date) === q && (pillar === "ALL" || o.pillar === pillar));
+    const cq = costsYear.filter(c => getQuarter(c.date) === q);
+    const iq = incomesYear.filter(i => getQuarter(i.date) === q);
+    const sq = computeQuarterStats(oq, cq, iq, q, fcDasar, upRateVal, upCapVal, cmrT, modalDeltaBepQ);
+    const tq = targetBln * 3;
+    const diffq = sq.gross - tq;
+    const pctq = tq > 0 ? (diffq / tq) * 100 : 0;
+    const isSel = activeQuarters.includes(q);
+    if(isSel){
+      sumGross += sq.gross; sumPass += sq.pass; sumNet += sq.netMargin; sumCost += sq.costLedger;
+      sumFcQ += sq.fcQ; sumAutoUp += sq.bufferAutoUp; sumReady += sq.readyFee; sumLocked += sq.lockedFee;
+      sumPiutang += sq.piutang; sumHold += sq.holdCount; sumLaba += sq.labaRugi; sumBep += sq.bepBerjalan;
+    }
+    qHtml += `<tr style="${isSel?'':'opacity:.55'}">
+      <td><strong>${q} ${year}</strong> ${isSel?'<span class="ok">AKTIF</span>':''}</td>
+      <td class="num">${idr(sq.gross)}</td><td class="num">${idr(sq.pass)}</td><td class="num">${idr(sq.netMargin)}</td>
+      <td class="num">${idr(sq.costLedger)}</td><td class="num">${idr(sq.readyFee)}</td>
+      <td class="num ${sq.labaRugi>=0?'pos':'neg'}">${idr(sq.labaRugi)}</td>
+      <td class="num ${diffq<0?'neg':'pos'}">${pctq>0?'+':''}${pctq.toFixed(1)}%</td>
+    </tr>`;
+  });
+  quarterRows.innerHTML = qHtml;
+
+  // Breakdown per Pilar (kuartal terpilih)
+  const pillars = getMaster().pillars || [];
+  pillarRows.innerHTML = pillars.map(p=>{
+    const op = ordersFiltered.filter(o => String(o.status||"").toUpperCase() !== "CANCELLED" && String(o.status||"").toUpperCase() !== "BATAL" && o.pillar === p);
+    const g = op.reduce((s,o)=>s+(+o.gross||0),0);
+    const pa = op.reduce((s,o)=>s+(+o.pass||0),0);
+    let rFee=0, lFee=0;
+    op.forEach(o=>{ const e=evalOrder(o); if(e.ready) rFee+=(+o.fee||0); else lFee+=(+o.fee||0); });
+    return `<tr>
+      <td><strong>${p}</strong></td><td class="num">${op.length}</td><td class="num">${idr(g)}</td>
+      <td class="num">${idr(pa)}</td><td class="num">${idr(g-pa)}</td><td class="num">${idr(rFee)}</td><td class="num">${idr(lFee)}</td>
+    </tr>`;
+  }).join("");
+
+  // Alokasi Modal
+  const stokCap = modalAwal*0.50, jalanCap = modalAwal*0.25, bastCap = modalAwal*0.15, klaimCap = modalAwal*0.10;
+  const sisaStok = stokCap - sumPass;
+  allocCards.innerHTML = `
+    <div class="card"><div class="sub">Stok / Pass-Through (50%)</div><div class="kpi">${idr(stokCap)}</div><div class="sub">Sisa kuota: <strong class="${sisaStok>=0?'pos':'neg'}">${idr(sisaStok)}</strong></div></div>
+    <div class="card"><div class="sub">Buffer Kas &amp; Jalan (25%)</div><div class="kpi">${idr(jalanCap)}</div><div class="sub">Cost ledger: ${idr(sumCost)}</div></div>
+    <div class="card"><div class="sub">BAST &amp; Operasional (15%)</div><div class="kpi">${idr(bastCap)}</div><div class="sub">FC dasar (${activeQuarters.length*3} bln): ${idr(sumFcQ)}</div></div>
+    <div class="card"><div class="sub">Cadangan Klaim / HOLD (10%)</div><div class="kpi">${idr(klaimCap)}</div><div class="sub">HOLD aktif: ${sumHold} order</div></div>
+  `;
+
+  // Varians Target
+  const targetSel = targetBln * activeQuarters.length * 3;
+  const selisihTarget = sumGross - targetSel;
+  const pctVar = targetSel > 0 ? (selisihTarget / targetSel) * 100 : 0;
+  const barFill = targetSel > 0 ? Math.max(0, Math.min(100, (sumGross / targetSel) * 100)) : 0;
+  targetPctText.className = selisihTarget < 0 ? "neg" : "pos";
+  targetPctText.textContent = `${idr(sumGross)} / ${idr(targetSel)} (${pctVar>0?'+':''}${pctVar.toFixed(1)}% | ${idr(selisihTarget)})`;
+  targetBar.style.width = `${barFill}%`;
+  targetBar.style.background = selisihTarget < 0 ? "#991b1b" : "#166534";
+
+  // P&L
+  pnlPeriodLabel.textContent = `${activeQuarters.join(", ")} ${year} • ${pillar}`;
+  pnlRows.innerHTML = `
+    <tr><td>Omzet Kotor (Gross Billing)</td><td class="num pos">${idr(sumGross)}</td><td>Order non-CANCELLED</td></tr>
+    <tr><td>Pass-Through Cost</td><td class="num neg">-${idr(sumPass)}</td><td>Biaya langsung</td></tr>
+    <tr class="pnl-total"><td>Net Margin</td><td class="num">${idr(sumNet)}</td><td>Gross - Pass-Through</td></tr>
+    <tr><td>Fixed Cost Dasar (${activeQuarters.length*3} bln)</td><td class="num neg">-${idr(sumFcQ)}</td><td>Acuan tetap</td></tr>
+    <tr><td>Buffer Auto-Up (akumulasi kuartal)</td><td class="num neg">-${idr(sumAutoUp)}</td><td>Sesuai kuartal aktif</td></tr>
+    <tr><td>Selisih Modal Masuk BEP</td><td class="num neg">-${idr(modalDeltaBepQ * activeQuarters.length)}</td><td>Delta Modal (${idr(deltaModal)}) x ${(modalBepFactor*100).toFixed(0)}% / 4Q</td></tr>
+    <tr><td>Cost Ledger</td><td class="num neg">-${idr(sumCost)}</td><td>Biaya tercatat</td></tr>
+    <tr><td>Pembelian Barang &amp; Jasa</td><td class="num neg">-${idr(sumPur)}</td><td>PO / vendor / jasa</td></tr>
+    <tr><td>Fee Mitra Siap Cair (READY)</td><td class="num neg">-${idr(sumReady)}</td><td>Order lolos gate</td></tr>
+    <tr class="pnl-total"><td>Laba / Rugi Bersih</td><td class="num ${sumLaba>=0?'pos':'neg'}">${idr(sumLaba)}</td><td>${sumLaba>=0?'UNTUNG':'RUGI'}</td></tr>
+  `;
+
+  // Cashflow & Neraca Tahunan (konsolidasi tahun penuh)
+  const cfOrders = allY ? getOrders().map(o=>({...o, date: year + (o.date||"").slice(4)})) : getOrders();
+  const cfCosts  = allY ? getCosts().map(c=>({...c, date: year + (c.date||"").slice(4)})) : getCosts();
+  const cfInc    = allY ? getIncome().map(i=>({...i, date: year + (i.date||"").slice(4)})) : getIncome();
+  const cfAdjY   = allY ? getCfAdj().map(a=>({...a, date: year + (a.date||"").slice(4)})) : getCfAdj();
+  const cfPur = allY ? getPurchases().map(p=>({...p, date: year + (p.date||"").slice(4)})) : getPurchases();
+  const cf = buildCashflow(cfOrders, cfCosts, cfInc, cfAdjY, modalAwal, fcDasar, upRateVal, upCapVal, year, cfPur);
+  const kasAkhir = cf.length ? cf[cf.length-1].bal : 0;
+  cashflowRows.innerHTML = cf.map(ev=>`<tr>
+    <td>${ev.date}</td><td><strong>${ev.ref}</strong></td><td>${ev.type}</td>
+    <td class="pos">${ev.inAmt?idr(ev.inAmt):"-"}</td><td class="neg">${ev.outAmt?idr(ev.outAmt):"-"}</td>
+    <td><strong>${idr(ev.bal)}</strong></td>
+    <td style="white-space:nowrap">${ev.editable?`<button class="warn" onclick="editCfAdj('${ev.id}')">Edit</button> <button class="danger" onclick="delCfAdj('${ev.id}')">Hapus</button>`:"-"}</td>
+  </tr>`).join("");
+
+  let yGross=0, yPass=0, yCost=0, yFc=0, yUp=0, yReady=0, yLocked=0, yPiutang=0;
+  allQs.forEach(q=>{
+    const sq = computeQuarterStats(ordersYear.filter(o=>getQuarter(o.date)===q), costsYear.filter(c=>getQuarter(c.date)===q), incomesYear.filter(i=>getQuarter(i.date)===q), q, fcDasar, upRateVal, upCapVal, cmrT, modalDeltaBepQ);
+    yGross+=sq.gross; yPass+=sq.pass; yCost+=sq.costLedger; yFc+=sq.fcQ; yUp+=sq.bufferAutoUp; yReady+=sq.readyFee; yLocked+=sq.lockedFee; yPiutang+=sq.piutang;
+  });
+  const yPurAll = purchasesYear.reduce((s,p)=>s+(+p.amt||0),0);
+  const yHutangPur = purchasesYear.filter(p=>!p.paid).reduce((s,p)=>s+(+p.amt||0),0);
+  const yIncAll = incomesYear.reduce((s,i)=>s+(+i.amt||0),0);
+  const yLaba = (yGross + yIncAll - yPass) - (yFc + yUp + yCost + yPurAll + yReady);
+  bsYearLabel.textContent = year;
+  const totalAsset = kasAkhir + yPiutang;
+  const totalLiab = yReady + yLocked + yHutangPur;
+  const ekuitasTotal = modalAwal + yLaba;
+  const selisihNeraca = totalAsset - (totalLiab + ekuitasTotal);
+
+  bsAssetRows.innerHTML = `
+    <tr><td>Kas &amp; Setara Kas (Cashflow)</td><td class="num">${idr(kasAkhir)}</td></tr>
+    <tr><td>Piutang Usaha (Gross - DP)</td><td class="num">${idr(yPiutang)}</td></tr>
+    <tr class="pnl-total"><td>Total Aset</td><td class="num">${idr(totalAsset)}</td></tr>
+  `;
+  bsLiabEqRows.innerHTML = `
+    <tr><td>Hutang Fee Mitra READY</td><td class="num">${idr(yReady)}</td></tr>
+    <tr><td>Cadangan / Kewajiban LOCKED</td><td class="num">${idr(yLocked)}</td></tr>
+    <tr><td>Hutang Pembelian &amp; Jasa</td><td class="num">${idr(yHutangPur)}</td></tr>
+    <tr><td>Modal Awal Tetap</td><td class="num">${idr(modalAwal)}</td></tr>
+    <tr><td>Laba / Rugi Tahun Berjalan</td><td class="num ${yLaba>=0?'pos':'neg'}">${idr(yLaba)}</td></tr>
+    <tr class="pnl-total"><td>Total Kewajiban &amp; Ekuitas</td><td class="num">${idr(totalLiab + ekuitasTotal)}</td></tr>
+  `;
+  bsCheckBadge.textContent = selisihNeraca === 0 ? "SEIMBANG (0)" : "SELISIH: " + idr(selisihNeraca);
+  bsCheckBadge.className = selisihNeraca === 0 ? "ok" : "badge-warn";
+
+  kpis.innerHTML = `
+    <div class="card"><div class="sub">Kuartal Aktif</div><div class="kpi">${activeQuarters.join("+")} ${year}</div></div>
+    <div class="card"><div class="sub">BEP Terpilih</div><div class="kpi">${idr(sumBep)}</div><div class="sub">Selisih Modal: ${idr(deltaModal)} • +BEP: ${idr(modalDeltaBepQ * activeQuarters.length)}</div></div>
+    <div class="card"><div class="sub">Laba / Rugi Terpilih</div><div class="kpi ${sumLaba>=0?'pos':'neg'}">${idr(sumLaba)}</div></div>
+    <div class="card"><div class="sub">Kas Akhir Tahun</div><div class="kpi ${kasAkhir>=0?'pos':'neg'}">${idr(kasAkhir)}</div></div>
+    <div class="card"><div class="sub">Varians Target</div><div class="kpi ${selisihTarget<0?'neg':'pos'}">${pctVar>0?'+':''}${pctVar.toFixed(1)}%</div></div>
+  `;
+}
+
+function exportBackupJSON(){
+  const payload = {cfg:JSON.parse(getStore(KEY_CFG)||"{}"),master:getMaster(),orders:getOrders(),purchases:getPurchases(),incomes:getIncome(),costs:getCosts(),cfAdj:getCfAdj()};
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(payload,null,2)],{type:"application/json"}));
+  a.download = "solap_erp_v21_backup.json"; a.click();
+}
+function importBackupJSON(ev){
+  const file = ev.target.files[0]; if(!file) return;
+  const reader = new FileReader();
+  reader.onload = ()=>{ try{ const d=JSON.parse(reader.result); if(d.cfg)setStore(KEY_CFG,JSON.stringify(d.cfg)); if(d.master)setStore(KEY_MST,JSON.stringify(d.master)); if(Array.isArray(d.orders))setStore(KEY_ORD,JSON.stringify(d.orders)); if(Array.isArray(d.purchases))setStore(KEY_PUR,JSON.stringify(d.purchases)); if(Array.isArray(d.incomes))setStore(KEY_INC,JSON.stringify(d.incomes)); if(Array.isArray(d.costs))setStore(KEY_CST,JSON.stringify(d.costs)); if(Array.isArray(d.cfAdj))setStore(KEY_CF,JSON.stringify(d.cfAdj)); loadCfg(); syncMasterSelects(); const mm=getMaster(); if(!mm.pillars.length && !mm.orderStatuses.length) document.getElementById("masterBody").classList.remove("hidden"); renderMasterLists(); render(); }catch(e){ alert("JSON tidak valid"); } };
+  reader.readAsText(file);
+}
+function exportQuarterCSV(){
+  const year = +fiscalYear.value || 2026, fcDasar = +fc0.value||0, upRateVal = +upRate.value||0, upCapVal = +upCap.value||50, cmrT = (+cmrTarget.value||0)/100, targetBln = +targetOmzet.value||0;
+  const ordersYear = getOrders().filter(o=>Number((o.date||"").split("-")[0])===year);
+  const costsYear  = getCosts().filter(c=>Number((c.date||"").split("-")[0])===year);
+  const rows = [["kuartal","omzet","pass_through","net_margin","cost_ledger","fee_ready","laba_rugi","target_q","varians_idr"]];
+  ["Q1","Q2","Q3","Q4"].forEach(q=>{
+    const s = computeQuarterStats(ordersYear.filter(o=>getQuarter(o.date)===q),costsYear.filter(c=>getQuarter(c.date)===q),getIncome().filter(i=>Number((i.date||"").split("-")[0])===year && getQuarter(i.date)===q),q,fcDasar,upRateVal,upCapVal,cmrT);
+    const tq = targetBln*3;
+    rows.push([q+" "+year,s.gross,s.pass,s.netMargin,s.costLedger,s.readyFee,s.labaRugi,tq,s.gross-tq]);
+  });
+  downloadCSV(rows,`solap_q1_q4_${year}.csv`);
+}
+function exportPayoutCSV(){
+  const rows = [["id_order","pillar","region","gate_status","payout_status","fee_ready"]];
+  getOrders().forEach(o=>{ const e=evalOrder(o); rows.push([o.id,o.pillar,o.region,e.gate,e.ready?"READY":"LOCKED",e.ready?o.fee:0]); });
+  downloadCSV(rows,"solap_payout_queue.csv");
+}
+function exportCashflowCSV(){
+  const year = +fiscalYear.value||2026;
+  const cf = buildCashflow(getOrders(),getCosts(),getIncome(),getCfAdj(),+modal0.value||0,+fc0.value||0,+upRate.value||0,+upCap.value||50,year);
+  const rows = [["date","ref","type","cash_in","cash_out","balance"]];
+  cf.forEach(ev=>rows.push([ev.date,ev.ref,`"${ev.type}"`,ev.inAmt,ev.outAmt,ev.bal]));
+  downloadCSV(rows,`solap_cashflow_${year}.csv`);
+}
+function downloadCSV(rows,name){
+  const csv = rows.map(r=>r.join(",")).join("\n");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([csv],{type:"text/csv"}));
+  a.download = name; a.click();
+}
+loadCfg(); syncMasterSelects(); const mm=getMaster(); if(!mm.pillars.length && !mm.orderStatuses.length) document.getElementById("masterBody").classList.remove("hidden"); renderMasterLists(); render();
+</script>
+</body>
+</html>

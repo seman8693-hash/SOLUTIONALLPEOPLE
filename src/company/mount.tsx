@@ -7,12 +7,14 @@ import { CeoDashboard } from "./CeoDashboard";
 import { ExecutiveCenter } from "./ExecutiveCenter";
 import { ApprovalCenter } from "./ApprovalCenter";
 import { BusinessModules } from "./BusinessModules";
+import { MiniErpWorkspace } from "./MiniErpWorkspace";
 
 type CompanySection =
   | "ceo-dashboard"
   | "ai-executives"
   | "ceo-approvals"
   | "finance"
+  | "mini-erp"
   | "sales-crm"
   | "marketing"
   | "operations"
@@ -112,6 +114,7 @@ function CompanySuiteHost({ section, onNavigate }: HostProps) {
       "ai-executives",
       "ceo-approvals",
       "finance",
+      "mini-erp",
       "sales-crm",
       "marketing",
       "operations",
@@ -141,6 +144,17 @@ function CompanySuiteHost({ section, onNavigate }: HostProps) {
 
   if (normalized === "ceo-approvals") {
     return <ApprovalCenter db={state.db} onStateChanged={loadState} />;
+  }
+
+  if (normalized === "mini-erp") {
+    return (
+      <MiniErpWorkspace
+        db={state.db}
+        metrics={state.metrics}
+        onStateChanged={loadState}
+        onNavigate={onNavigate}
+      />
+    );
   }
 
   return (

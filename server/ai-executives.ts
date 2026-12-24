@@ -151,9 +151,41 @@ function buildScopedContext(db: Record<string, any>, executive: ExecutiveRole) {
     counts: snapshot.counts,
   };
 
+  const customers = Array.isArray(db.customers) ? db.customers : [];
+  const sourceDist: Record<string, number> = {};
+  for (const cu of customers) {
+    const src = String(cu?.sumber || "Belum Dikategorikan").trim() || "Belum Dikategorikan";
+    sourceDist[src] = (sourceDist[src] || 0) + 1;
+  }
+  const customersDigest = {
+    totalCustomers: customers.length,
+    distribusiSumber: sourceDist,
+    samplePelanggan: customers.slice(0, 15).map((cu: any) => ({
+      id: cu.id,
+      nama: cu.nama || cu.name,
+      perusahaan: cu.perusahaan || "",
+      kota: cu.kota || cu.tujuan || "",
+      sumber: cu.sumber || "",
+      segmen: cu.segmen || "",
+      totalOrders: cu.totalOrders ?? cu.orderCount ?? 0,
+      totalRevenue: cu.totalRevenue ?? cu.totalSpend ?? 0,
+    })),
+  };
+  const erpDigest = snapshot.erpSummary
+    ? {
+        fiscalYear: snapshot.erpSummary.fiscalYear,
+        activeQuarters: snapshot.erpSummary.activeQuarters,
+        activePeriodSummary: snapshot.erpSummary.activePeriodSummary,
+        balanceSheet: snapshot.erpSummary.balanceSheet,
+        quarterRows: snapshot.erpSummary.quarterRows,
+        pillarRows: snapshot.erpSummary.pillarRows,
+      }
+    : null;
+
   if (executive === "CFO") {
     return {
       ...base,
+      erpSummary: erpDigest,
       transactionsRecent: transactions.slice(0, 20),
       expensesRecent: expenses.slice(0, 20),
       receivablesRecent: receivables.slice(0, 20),
@@ -172,6 +204,7 @@ function buildScopedContext(db: Record<string, any>, executive: ExecutiveRole) {
   if (executive === "CMO") {
     return {
       ...base,
+      customersDigest,
       campaigns: campaigns.slice(0, 20),
       promoBannerItems: Array.isArray(db.promoBanner?.items) ? db.promoBanner.items.slice(0, 10) : [],
       ftlPromos: Array.isArray(db.ftlConfig?.promos) ? db.ftlConfig.promos.slice(0, 10) : [],
@@ -181,6 +214,7 @@ function buildScopedContext(db: Record<string, any>, executive: ExecutiveRole) {
   if (executive === "SALES") {
     return {
       ...base,
+      customersDigest,
       pipelineCounts: snapshot.pipelineCounts,
       leadsRecent: leads.slice(0, 25),
       quotationsRecent: quotations.slice(0, 20),
@@ -216,6 +250,7 @@ function buildScopedContext(db: Record<string, any>, executive: ExecutiveRole) {
   if (executive === "AUDITOR") {
     return {
       ...base,
+      erpSummary: erpDigest,
       auditLogsRecent: Array.isArray(db.auditLogs) ? db.auditLogs.slice(0, 25) : [],
       expensesUnapprovedOrMissingEvidence: expenses.filter(
         (e: any) => !e?.evidenceRef || (!e?.approvedByCeo && e?.paymentStatus === "paid")
@@ -228,6 +263,8 @@ function buildScopedContext(db: Record<string, any>, executive: ExecutiveRole) {
   // CEO orchestrator sees cross-division digest
   return {
     ...base,
+    erpSummary: erpDigest,
+    customersDigest,
     pipelineCounts: snapshot.pipelineCounts,
     pendingApprovals: ceoApprovals.filter((a: any) => a?.status === "pending").slice(0, 10),
     leadsRecent: leads.slice(0, 10),

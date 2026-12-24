@@ -11,6 +11,15 @@ import {
   runExecutiveChat,
 } from "./server/ai-executives.js";
 import { buildCompanyMetrics } from "./server/finance-engine.js";
+import {
+  defaultErpConfig,
+  defaultErpMaster,
+  ensureErpDbContainers,
+  normalizeErpConfig,
+  normalizeErpMaster,
+  normalizeIsoDate,
+  syncEcosystemConnections,
+} from "./server/erp-engine.js";
 import type {
   ApprovalCategory,
   AuditLogRecord,
@@ -197,6 +206,13 @@ function getInitialDb() {
     ceoApprovals: [],
     aiReports: [],
     aiConversations: [],
+    erpConfig: defaultErpConfig(),
+    erpMaster: defaultErpMaster(),
+    erpOrders: [],
+    purchases: [],
+    otherIncomes: [],
+    erpCosts: [],
+    cashAdjustments: [],
     auth: INITIAL_AUTH,
     company: INITIAL_COMPANY,
     kpiTarget: 100,
@@ -264,7 +280,9 @@ function readDb() {
         parsed.kriLimit = 5;
         changed = true;
       }
-      if (changed) {
+      const erpInitChanged = ensureErpDbContainers(parsed);
+      const synced = syncEcosystemConnections(parsed);
+      if (changed || erpInitChanged || synced) {
         parsed.updatedAt = new Date().toISOString();
         writeDb(parsed);
       }
@@ -313,12 +331,25 @@ function sanitizeStorePatch(body: any) {
     "builderRequests",
     "websiteRequests",
     "scrapRequests",
+    "erpOrders",
+    "purchases",
+    "otherIncomes",
+    "erpCosts",
+    "cashAdjustments",
   ];
   for (const key of arrayKeys) {
     if (key in body) {
       if (!Array.isArray(body[key]) || body[key].length > MAX_ITEMS) return null;
       patch[key] = body[key];
     }
+  }
+  if ("erpConfig" in body) {
+    if (!body.erpConfig || typeof body.erpConfig !== "object" || Array.isArray(body.erpConfig) || hasBadKey(body.erpConfig)) return null;
+    patch.erpConfig = normalizeErpConfig(body.erpConfig);
+  }
+  if ("erpMaster" in body) {
+    if (!body.erpMaster || typeof body.erpMaster !== "object" || Array.isArray(body.erpMaster) || hasBadKey(body.erpMaster)) return null;
+    patch.erpMaster = normalizeErpMaster(body.erpMaster);
   }
   if ("chats" in body) {
     if (!body.chats || typeof body.chats !== "object" || Array.isArray(body.chats) || hasBadKey(body.chats)) return null;
@@ -573,6 +604,8 @@ app.post("/api/store-data", verifySameOrigin, requireCeoAuth, (req, res) => {
     ...patch,
     updatedAt: new Date().toISOString()
   };
+  ensureErpDbContainers(newDb);
+  syncEcosystemConnections(newDb);
   writeDb(newDb);
   res.json({ success: true, db: sanitizeDbForResponse(newDb, true) });
 });
@@ -677,6 +710,7 @@ function appendAudit(
 
 const EDITABLE_COLLECTIONS = new Set([
   "usersRoles",
+  "customers",
   "transactions",
   "expenses",
   "receivables",
@@ -687,6 +721,11 @@ const EDITABLE_COLLECTIONS = new Set([
   "vendors",
   "campaigns",
   "operationsTasks",
+  "erpOrders",
+  "purchases",
+  "otherIncomes",
+  "erpCosts",
+  "cashAdjustments",
 ]);
 
 app.get("/api/company/state", requireCeoAuth, (req, res) => {
@@ -721,6 +760,7 @@ app.post("/api/company/records/:collection", verifySameOrigin, requireCeoAuth, (
   const todayStr = nowIso.slice(0, 10);
   const idPrefixMap: Record<string, string> = {
     usersRoles: "USR",
+    customers: "CUST",
     transactions: "TRX",
     expenses: "EXP",
     receivables: "AR",
@@ -731,6 +771,11 @@ app.post("/api/company/records/:collection", verifySameOrigin, requireCeoAuth, (
     vendors: "VND",
     campaigns: "CMP",
     operationsTasks: "OPS",
+    erpOrders: "SLP",
+    purchases: "PUR",
+    otherIncomes: "INC",
+    erpCosts: "C",
+    cashAdjustments: "CF",
   };
   const id = `${idPrefixMap[col] || "REC"}-${Date.now().toString().slice(-6)}-${Math.floor(10 + Math.random() * 89)}`;
   let record: Record<string, any> = { id, createdAt: nowIso, updatedAt: nowIso };
@@ -1030,12 +1075,168 @@ app.post("/api/company/records/:collection", verifySameOrigin, requireCeoAuth, (
       role: ["CEO", "ADMIN", "OPERATOR", "AUDITOR"].includes(String(body.role)) ? String(body.role) : "OPERATOR",
       active: body.active !== false,
     };
+  } else if (col === "customers") {
+    const nama = stripCtrl(body.nama || body.name, 140);
+    if (!nama) {
+      return res.status(400).json({ error: "Nama customer wajib diisi." });
+    }
+    const hp = stripCtrl(body.hp || body.phone, 40);
+    const alamat = stripCtrl(body.alamat || body.address, 300);
+    const kota = stripCtrl(body.kota || body.tujuan, 120);
+    const totalOrders = Math.max(0, Math.round(Number(body.totalOrders ?? body.orderCount) || 0));
+    const totalRevenue = clampMoney(body.totalRevenue ?? body.totalSpend, 0);
+    record = {
+      ...record,
+      nama,
+      name: nama,
+      perusahaan: stripCtrl(body.perusahaan || body.companyName, 140),
+      hp,
+      phone: hp,
+      email: stripCtrl(body.email, 120),
+      alamat,
+      address: alamat,
+      kota,
+      tujuan: kota,
+      segmen: stripCtrl(body.segmen || "UMKM / Umum", 80),
+      sumber: stripCtrl(body.sumber || "Input Manual CRM", 80),
+      pic: stripCtrl(body.pic, 100),
+      npwp: stripCtrl(body.npwp, 60),
+      catatan: stripCtrl(body.catatan, 400),
+      status: ["active", "prospek", "vip", "inactive"].includes(String(body.status)) ? String(body.status) : "active",
+      totalOrders,
+      orderCount: totalOrders,
+      totalRevenue,
+      totalSpend: totalRevenue,
+      lastOrderDate: stripCtrl(body.lastOrderDate, 20),
+      autoSyncedFrom: stripCtrl(body.autoSyncedFrom || "CRM Manual", 120),
+    };
+  } else if (col === "erpOrders") {
+    ensureErpDbContainers(db);
+    let orderId = stripCtrl(body.id, 60).replace(/[^a-zA-Z0-9_-]/g, "");
+    if (!orderId) {
+      orderId = `SLP-${Date.now().toString().slice(-5)}`;
+    }
+    const existingList = Array.isArray(db.erpOrders) ? db.erpOrders : [];
+    if (existingList.some((x: any) => x?.id === orderId)) {
+      const base = orderId;
+      let n = 2;
+      while (existingList.some((x: any) => x?.id === `${base}-${n}`)) n++;
+      orderId = `${base}-${n}`;
+    }
+    const date = normalizeIsoDate(body.date, todayStr);
+    const gross = clampMoney(body.gross, 0);
+    const pass = clampMoney(body.pass, 0);
+    const dp = clampMoney(body.dp, 0);
+    const fee = clampMoney(body.fee, 0);
+    const taxPct = Math.max(0, Math.min(100, Number(body.taxPct) || 0));
+    const taxAmt = Math.round(gross * (taxPct / 100));
+    record = {
+      ...record,
+      id: orderId,
+      date,
+      pillar: stripCtrl(body.pillar || "-", 80) || "-",
+      region: stripCtrl(body.region || "-", 120) || "-",
+      client: stripCtrl(body.client || "-", 140) || "-",
+      inv: stripCtrl(body.inv || "-", 80) || "-",
+      acc: stripCtrl(body.acc || "-", 80) || "-",
+      note: stripCtrl(body.note || "-", 300) || "-",
+      taxPct,
+      taxAmt,
+      gross,
+      pass,
+      dp,
+      fee,
+      status: stripCtrl(body.status || "DELIVERED", 40) || "DELIVERED",
+      bast: body.bast === true || body.bast === "true",
+      hold: body.hold === true || body.hold === "true",
+      sourceType: "manual",
+    };
+    const yr = Number(date.split("-")[0]);
+    if (!db.erpConfig.allYearsMode && Number.isFinite(yr) && yr >= 2000 && db.erpConfig.fiscalYear !== yr) {
+      db.erpConfig.fiscalYear = yr;
+    }
+  } else if (col === "purchases") {
+    ensureErpDbContainers(db);
+    const amt = clampMoney(body.amt, 0);
+    if (amt <= 0) {
+      return res.status(400).json({ error: "Nominal pembelian / jasa (> 0) wajib diisi." });
+    }
+    const date = normalizeIsoDate(body.date, todayStr);
+    record = {
+      ...record,
+      date,
+      kind: String(body.kind || "").toUpperCase() === "JASA" ? "JASA" : "BARANG",
+      pillar: stripCtrl(body.pillar || "-", 80) || "-",
+      vendor: stripCtrl(body.vendor || "-", 140) || "-",
+      ref: stripCtrl(body.ref || "-", 80) || "-",
+      acc: stripCtrl(body.acc || "-", 80) || "-",
+      amt,
+      paid: body.paid === true || body.paid === "true",
+      note: stripCtrl(body.note || "-", 300) || "-",
+    };
+    const yr = Number(date.split("-")[0]);
+    if (!db.erpConfig.allYearsMode && Number.isFinite(yr) && yr >= 2000 && db.erpConfig.fiscalYear !== yr) {
+      db.erpConfig.fiscalYear = yr;
+    }
+  } else if (col === "otherIncomes") {
+    ensureErpDbContainers(db);
+    const amt = clampMoney(body.amt, 0);
+    if (amt <= 0) {
+      return res.status(400).json({ error: "Nominal pendapatan lain (> 0) wajib diisi." });
+    }
+    const date = normalizeIsoDate(body.date, todayStr);
+    record = {
+      ...record,
+      date,
+      cat: stripCtrl(body.cat || "LAINNYA", 80) || "LAINNYA",
+      amt,
+      cash: body.cash !== false && body.cash !== "false",
+      note: stripCtrl(body.note || "-", 300) || "-",
+    };
+    const yr = Number(date.split("-")[0]);
+    if (!db.erpConfig.allYearsMode && Number.isFinite(yr) && yr >= 2000 && db.erpConfig.fiscalYear !== yr) {
+      db.erpConfig.fiscalYear = yr;
+    }
+  } else if (col === "erpCosts") {
+    ensureErpDbContainers(db);
+    const amt = clampMoney(body.amt, 0);
+    if (amt <= 0) {
+      return res.status(400).json({ error: "Nominal biaya Cost Ledger (> 0) wajib diisi." });
+    }
+    const date = normalizeIsoDate(body.date, todayStr);
+    record = {
+      ...record,
+      date,
+      cat: stripCtrl(body.cat || "BIAYA_JALAN_RUTIN", 80) || "BIAYA_JALAN_RUTIN",
+      amt,
+      note: stripCtrl(body.note || "-", 300) || "-",
+    };
+  } else if (col === "cashAdjustments") {
+    ensureErpDbContainers(db);
+    const amt = clampMoney(body.amt, 0);
+    if (amt <= 0) {
+      return res.status(400).json({ error: "Nominal penyesuaian kas (> 0) wajib diisi." });
+    }
+    const date = normalizeIsoDate(body.date, todayStr);
+    record = {
+      ...record,
+      date,
+      ref: stripCtrl(body.ref || "KAS-ADJ", 80) || "KAS-ADJ",
+      type: String(body.type || "").toUpperCase() === "OUT" ? "OUT" : "IN",
+      amt,
+      note: stripCtrl(body.note || "-", 300) || "-",
+    };
+    const yr = Number(date.split("-")[0]);
+    if (!db.erpConfig.allYearsMode && Number.isFinite(yr) && yr >= 2000 && db.erpConfig.fiscalYear !== yr) {
+      db.erpConfig.fiscalYear = yr;
+    }
   }
 
   db[col] = [record, ...(Array.isArray(db[col]) ? db[col] : [])];
   if (createdApproval) {
     db.ceoApprovals = [createdApproval, ...(Array.isArray(db.ceoApprovals) ? db.ceoApprovals : [])];
   }
+  syncEcosystemConnections(db);
   appendAudit(db, {
     actor: ceo.email,
     actorRole: "CEO",
@@ -1099,9 +1300,57 @@ app.patch("/api/company/records/:collection/:id", verifySameOrigin, requireCeoAu
   if (col === "orders") {
     updated.grossMargin = clampMoney(updated.amount, 0) - clampMoney(updated.vendorCost, 0);
   }
+  if (col === "customers") {
+    updated.nama = stripCtrl(updated.nama || updated.name, 140) || existing.nama || "Pelanggan";
+    updated.name = updated.nama;
+    updated.hp = stripCtrl(updated.hp ?? updated.phone ?? "", 40);
+    updated.phone = updated.hp;
+    updated.alamat = stripCtrl(updated.alamat ?? updated.address ?? "", 300);
+    updated.address = updated.alamat;
+    updated.kota = stripCtrl(updated.kota ?? updated.tujuan ?? "", 120);
+    updated.tujuan = updated.kota;
+    updated.totalOrders = Math.max(0, Math.round(Number(updated.totalOrders ?? updated.orderCount) || 0));
+    updated.orderCount = updated.totalOrders;
+    updated.totalRevenue = clampMoney(updated.totalRevenue ?? updated.totalSpend, 0);
+    updated.totalSpend = updated.totalRevenue;
+  }
+  if (col === "erpOrders") {
+    const gross = clampMoney(updated.gross, existing.gross || 0);
+    const taxPct = Math.max(0, Math.min(100, Number(updated.taxPct ?? existing.taxPct) || 0));
+    updated.date = normalizeIsoDate(updated.date, existing.date || nowIso.slice(0, 10));
+    updated.gross = gross;
+    updated.pass = clampMoney(updated.pass, existing.pass || 0);
+    updated.dp = clampMoney(updated.dp, existing.dp || 0);
+    updated.fee = clampMoney(updated.fee, existing.fee || 0);
+    updated.taxPct = taxPct;
+    updated.taxAmt = Math.round(gross * (taxPct / 100));
+    updated.bast = updated.bast === true || updated.bast === "true";
+    updated.hold = updated.hold === true || updated.hold === "true";
+  }
+  if (col === "purchases") {
+    updated.date = normalizeIsoDate(updated.date, existing.date || nowIso.slice(0, 10));
+    updated.kind = String(updated.kind || existing.kind).toUpperCase() === "JASA" ? "JASA" : "BARANG";
+    updated.amt = clampMoney(updated.amt, existing.amt || 0);
+    updated.paid = updated.paid === true || updated.paid === "true";
+  }
+  if (col === "otherIncomes") {
+    updated.date = normalizeIsoDate(updated.date, existing.date || nowIso.slice(0, 10));
+    updated.amt = clampMoney(updated.amt, existing.amt || 0);
+    updated.cash = updated.cash !== false && updated.cash !== "false";
+  }
+  if (col === "erpCosts") {
+    updated.date = normalizeIsoDate(updated.date, existing.date || nowIso.slice(0, 10));
+    updated.amt = clampMoney(updated.amt, existing.amt || 0);
+  }
+  if (col === "cashAdjustments") {
+    updated.date = normalizeIsoDate(updated.date, existing.date || nowIso.slice(0, 10));
+    updated.type = String(updated.type || existing.type).toUpperCase() === "OUT" ? "OUT" : "IN";
+    updated.amt = clampMoney(updated.amt, existing.amt || 0);
+  }
 
   list[idx] = updated;
   db[col] = list;
+  syncEcosystemConnections(db);
   appendAudit(db, {
     actor: ceo.email,
     actorRole: "CEO",
@@ -1159,6 +1408,7 @@ app.post("/api/company/quotations/:id/convert", verifySameOrigin, requireCeoAuth
     db.receivables = [ar, ...(Array.isArray(db.receivables) ? db.receivables : [])];
   }
 
+  syncEcosystemConnections(db);
   appendAudit(db, {
     actor: ceo.email,
     actorRole: "CEO",
@@ -1364,6 +1614,7 @@ app.post("/api/company/approvals/:id/decide", verifySameOrigin, requireCeoAuth, 
     }
   }
 
+  syncEcosystemConnections(db);
   appendAudit(db, {
     actor: ceo.email,
     actorRole: "CEO",
@@ -1529,11 +1780,14 @@ app.post("/api/company/backup/restore", verifySameOrigin, requireCeoAuth, (req, 
     "bookings", "shipments", "customers", "sales", "kpiTarget", "kriLimit",
     "transactions", "expenses", "receivables", "liabilities", "leads",
     "quotations", "orders", "vendors", "campaigns", "operationsTasks", "ceoApprovals", "aiReports",
+    "erpConfig", "erpMaster", "erpOrders", "purchases", "otherIncomes", "erpCosts", "cashAdjustments",
   ];
   const merged = { ...current };
   for (const key of allowedRestoreKeys) {
     if (key in payload) merged[key] = payload[key];
   }
+  ensureErpDbContainers(merged);
+  syncEcosystemConnections(merged);
   appendAudit(merged, {
     actor: (req as any).ceoUser.email,
     actorRole: "CEO",
@@ -1546,6 +1800,201 @@ app.post("/api/company/backup/restore", verifySameOrigin, requireCeoAuth, (req, 
   merged.updatedAt = new Date().toISOString();
   writeDb(merged);
   return res.json({ success: true, metrics: buildCompanyMetrics(merged) });
+});
+
+app.put("/api/company/erp/config", verifySameOrigin, requireCeoAuth, (req, res) => {
+  const body = req.body || {};
+  const db = readDb();
+  ensureErpDbContainers(db);
+  db.erpConfig = normalizeErpConfig({ ...db.erpConfig, ...body });
+  appendAudit(db, {
+    actor: (req as any).ceoUser.email,
+    actorRole: "CEO",
+    action: "ERP_CONFIG_UPDATE",
+    module: "Mini-ERP & Neraca",
+    entityId: String(db.erpConfig.fiscalYear),
+    severity: "info",
+    summary: `Memperbarui parameter Mini-ERP (Tahun ${db.erpConfig.fiscalYear}, Modal_0: Rp ${Number(db.erpConfig.modal0 || 0).toLocaleString("id-ID")}).`,
+  });
+  db.updatedAt = new Date().toISOString();
+  writeDb(db);
+  return res.json({
+    success: true,
+    erpConfig: db.erpConfig,
+    db: sanitizeDbForResponse(db, true),
+    metrics: buildCompanyMetrics(db),
+  });
+});
+
+app.put("/api/company/erp/master", verifySameOrigin, requireCeoAuth, (req, res) => {
+  const body = req.body || {};
+  const db = readDb();
+  ensureErpDbContainers(db);
+  db.erpMaster = normalizeErpMaster({ ...db.erpMaster, ...body });
+  appendAudit(db, {
+    actor: (req as any).ceoUser.email,
+    actorRole: "CEO",
+    action: "ERP_MASTER_UPDATE",
+    module: "Mini-ERP & Neraca",
+    entityId: "erpMaster",
+    severity: "info",
+    summary: "Memperbarui Master Kategori / Pilar / Akun Mini-ERP.",
+  });
+  db.updatedAt = new Date().toISOString();
+  writeDb(db);
+  return res.json({
+    success: true,
+    erpMaster: db.erpMaster,
+    db: sanitizeDbForResponse(db, true),
+    metrics: buildCompanyMetrics(db),
+  });
+});
+
+app.post("/api/company/erp/master/shift-year", verifySameOrigin, requireCeoAuth, (req, res) => {
+  const fromYear = String(req.body?.fromYear || "").trim();
+  const toYear = String(req.body?.toYear || "").trim();
+  if (!/^\d{4}$/.test(fromYear) || !/^\d{4}$/.test(toYear)) {
+    return res.status(400).json({ error: "Tahun asal dan tahun tujuan harus 4 digit (mis. 2026 ke 2027)." });
+  }
+  const db = readDb();
+  ensureErpDbContainers(db);
+  const shiftArr = (arr: any[]) =>
+    (Array.isArray(arr) ? arr : []).map((it) => {
+      if (!it || !it.date) return it;
+      const d = String(it.date);
+      if (d.startsWith(`${fromYear}-`)) {
+        return { ...it, date: `${toYear}${d.slice(4)}` };
+      }
+      return it;
+    });
+  db.erpOrders = shiftArr(db.erpOrders);
+  db.otherIncomes = shiftArr(db.otherIncomes);
+  db.erpCosts = shiftArr(db.erpCosts);
+  db.cashAdjustments = shiftArr(db.cashAdjustments);
+  db.purchases = shiftArr(db.purchases);
+  db.erpConfig = normalizeErpConfig({ ...db.erpConfig, fiscalYear: Number(toYear) });
+  syncEcosystemConnections(db);
+  appendAudit(db, {
+    actor: (req as any).ceoUser.email,
+    actorRole: "CEO",
+    action: "ERP_ROLLOVER_YEAR",
+    module: "Mini-ERP & Neraca",
+    entityId: `${fromYear}->${toYear}`,
+    severity: "warning",
+    summary: `Rollover tahun data Mini-ERP dari ${fromYear} ke ${toYear}.`,
+  });
+  db.updatedAt = new Date().toISOString();
+  writeDb(db);
+  return res.json({
+    success: true,
+    db: sanitizeDbForResponse(db, true),
+    metrics: buildCompanyMetrics(db),
+  });
+});
+
+app.post("/api/company/erp/reset-modal-base", verifySameOrigin, requireCeoAuth, (req, res) => {
+  const db = readDb();
+  ensureErpDbContainers(db);
+  db.erpConfig = normalizeErpConfig({ ...db.erpConfig, baseModal: Number(db.erpConfig.modal0) || 0 });
+  db.updatedAt = new Date().toISOString();
+  writeDb(db);
+  return res.json({
+    success: true,
+    erpConfig: db.erpConfig,
+    metrics: buildCompanyMetrics(db),
+  });
+});
+
+app.post("/api/company/erp/import", verifySameOrigin, requireCeoAuth, (req, res) => {
+  const d = req.body || {};
+  if (!d || typeof d !== "object" || Array.isArray(d)) {
+    return res.status(400).json({ error: "Format file JSON Mini-ERP tidak valid." });
+  }
+  const db = readDb();
+  ensureErpDbContainers(db);
+  const cfgIn = d.cfg || d.erpConfig;
+  const masterIn = d.master || d.erpMaster;
+  const ordersIn = Array.isArray(d.orders) ? d.orders : Array.isArray(d.erpOrders) ? d.erpOrders : null;
+  const purIn = Array.isArray(d.purchases) ? d.purchases : null;
+  const incIn = Array.isArray(d.incomes) ? d.incomes : Array.isArray(d.otherIncomes) ? d.otherIncomes : null;
+  const costIn = Array.isArray(d.costs) ? d.costs : Array.isArray(d.erpCosts) ? d.erpCosts : null;
+  const cfIn = Array.isArray(d.cfAdj) ? d.cfAdj : Array.isArray(d.cashAdjustments) ? d.cashAdjustments : null;
+
+  if (cfgIn && typeof cfgIn === "object") db.erpConfig = normalizeErpConfig(cfgIn);
+  if (masterIn && typeof masterIn === "object") db.erpMaster = normalizeErpMaster(masterIn);
+  if (ordersIn) db.erpOrders = ordersIn.slice(0, 1000);
+  if (purIn) db.purchases = purIn.slice(0, 1000);
+  if (incIn) db.otherIncomes = incIn.slice(0, 1000);
+  if (costIn) db.erpCosts = costIn.slice(0, 1000);
+  if (cfIn) db.cashAdjustments = cfIn.slice(0, 1000);
+
+  syncEcosystemConnections(db);
+  appendAudit(db, {
+    actor: (req as any).ceoUser.email,
+    actorRole: "CEO",
+    action: "ERP_IMPORT_JSON",
+    module: "Mini-ERP & Neraca",
+    entityId: "erp_workspace",
+    severity: "warning",
+    summary: "CEO mengimpor workspace JSON Mini-ERP v21.",
+  });
+  db.updatedAt = new Date().toISOString();
+  writeDb(db);
+  return res.json({
+    success: true,
+    db: sanitizeDbForResponse(db, true),
+    metrics: buildCompanyMetrics(db),
+  });
+});
+
+app.post("/api/company/erp/clear", verifySameOrigin, requireCeoAuth, (req, res) => {
+  const db = readDb();
+  db.erpConfig = defaultErpConfig();
+  db.erpMaster = defaultErpMaster();
+  db.erpOrders = [];
+  db.purchases = [];
+  db.otherIncomes = [];
+  db.erpCosts = [];
+  db.cashAdjustments = [];
+  appendAudit(db, {
+    actor: (req as any).ceoUser.email,
+    actorRole: "CEO",
+    action: "ERP_CLEAR_WORKSPACE",
+    module: "Mini-ERP & Neraca",
+    entityId: "erp_workspace",
+    severity: "warning",
+    summary: "CEO mengosongkan workspace parameter & ledger Mini-ERP.",
+  });
+  db.updatedAt = new Date().toISOString();
+  writeDb(db);
+  return res.json({
+    success: true,
+    db: sanitizeDbForResponse(db, true),
+    metrics: buildCompanyMetrics(db),
+  });
+});
+
+app.post("/api/company/sync-now", verifySameOrigin, requireCeoAuth, (req, res) => {
+  const db = readDb();
+  ensureErpDbContainers(db);
+  const mutated = syncEcosystemConnections(db);
+  appendAudit(db, {
+    actor: (req as any).ceoUser.email,
+    actorRole: "CEO",
+    action: "ECOSYSTEM_SYNC",
+    module: "SOLAP Ecosystem",
+    entityId: "store_db.json",
+    severity: "info",
+    summary: `Sinkronisasi manual lintas modul Cargo -> CRM -> Finance -> Mini-ERP (${mutated ? "data diperbarui" : "sudah sinkron"}).`,
+  });
+  db.updatedAt = new Date().toISOString();
+  writeDb(db);
+  return res.json({
+    success: true,
+    mutated,
+    db: sanitizeDbForResponse(db, true),
+    metrics: buildCompanyMetrics(db),
+  });
 });
 
 app.post("/api/bookings", submitLimiter, (req, res) => {
@@ -1662,6 +2111,8 @@ app.post("/api/bookings", submitLimiter, (req, res) => {
     sumber: body.sumber === "admin" ? "admin" : "web"
   };
   db.bookings = [booking, ...bookings];
+  ensureErpDbContainers(db);
+  syncEcosystemConnections(db);
   db.updatedAt = new Date().toISOString();
   writeDb(db);
   res.json({ success: true, booking });

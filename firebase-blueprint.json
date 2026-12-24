@@ -150,6 +150,17 @@
       },
       "required": ["kpiTarget", "kriLimit", "updatedAt"]
     },
+    "ErpWorkspaceSetting": {
+      "title": "ErpWorkspaceSetting",
+      "description": "Private admin SOLAP Mini-ERP v21 configuration and master categories.",
+      "type": "object",
+      "properties": {
+        "erpConfig": { "type": "object" },
+        "erpMaster": { "type": "object" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["erpConfig", "erpMaster", "updatedAt"]
+    },
     "PromoBannerSetting": {
       "title": "PromoBannerSetting",
       "description": "Publicly readable promo & bundling cargo banner configuration managed by verified admins.",
@@ -406,13 +417,33 @@
       "schema": { "$ref": "#/entities/CompanyGenericRecord" },
       "description": "Daily, weekly, executive brief, and AI Auditor reports (CEO/Admin-only)."
     },
+    "/erp_orders/{recordId}": {
+      "schema": { "$ref": "#/entities/CompanyGenericRecord" },
+      "description": "SOLAP Mini-ERP v21 orders & hard gate profit ledger (CEO/Admin-only)."
+    },
+    "/purchases/{recordId}": {
+      "schema": { "$ref": "#/entities/CompanyGenericRecord" },
+      "description": "SOLAP Mini-ERP v21 material purchases & subcontract services (CEO/Admin-only)."
+    },
+    "/other_incomes/{recordId}": {
+      "schema": { "$ref": "#/entities/CompanyGenericRecord" },
+      "description": "SOLAP Mini-ERP v21 non-order/other incomes (CEO/Admin-only)."
+    },
+    "/erp_costs/{recordId}": {
+      "schema": { "$ref": "#/entities/CompanyGenericRecord" },
+      "description": "SOLAP Mini-ERP v21 cost ledger entries for Q1-Q4/BEP (CEO/Admin-only)."
+    },
+    "/cash_adjustments/{recordId}": {
+      "schema": { "$ref": "#/entities/CompanyGenericRecord" },
+      "description": "SOLAP Mini-ERP v21 cashflow & kas adjustments (CEO/Admin-only)."
+    },
     "/audit_logs/{recordId}": {
       "schema": { "$ref": "#/entities/CompanyAuditLogRecord" },
       "description": "Immutable append-only audit trail (CEO/Admin read & create only; no update/delete)."
     },
     "/settings/{settingId}": {
       "schema": { "$ref": "#/entities/CompanySetting" },
-      "description": "Public settings at settings/company, settings/promo_banner, settings/showcase, and settings/ftl_config; admin-only settings at settings/workspace."
+      "description": "Public settings at settings/company, settings/promo_banner, settings/showcase, and settings/ftl_config; admin-only settings at settings/workspace and settings/erp_workspace."
     },
     "/admins/{adminUid}": {
       "schema": { "$ref": "#/entities/AdminRecord" },

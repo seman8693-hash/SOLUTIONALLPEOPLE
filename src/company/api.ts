@@ -5,14 +5,22 @@ import type {
   AuditFinding,
   AuditLogRecord,
   CampaignRecord,
+  CashAdjustmentRecord,
   CeoApprovalRecord,
   CompanySnapshotMetrics,
+  CustomerRecord,
+  ErpConfig,
+  ErpCostRecord,
+  ErpMaster,
+  ErpOrderRecord,
   ExecutiveRole,
   ExpenseRecord,
   LeadRecord,
   LiabilityRecord,
   OperationsTaskRecord,
   OrderRecord,
+  OtherIncomeRecord,
+  PurchaseRecord,
   QuotationRecord,
   ReceivableRecord,
   TransactionRecord,
@@ -38,13 +46,23 @@ export interface CompanyDbSlice {
   aiConversations: AiConversationEntry[];
   bookings: any[];
   shipments: any[];
-  customers: any[];
+  customers: CustomerRecord[];
   sales: any[];
+  erpConfig?: ErpConfig;
+  erpMaster?: ErpMaster;
+  erpOrders?: ErpOrderRecord[];
+  purchases?: PurchaseRecord[];
+  otherIncomes?: OtherIncomeRecord[];
+  erpCosts?: ErpCostRecord[];
+  cashAdjustments?: CashAdjustmentRecord[];
   company: {
     name?: string;
+    nama?: string;
     email?: string;
     phone?: string;
+    hp?: string;
     address?: string;
+    alamat?: string;
   };
 }
 
@@ -65,6 +83,7 @@ declare global {
       getIdToken?: (forceRefresh?: boolean) => Promise<string | null>;
       signInWithGoogle?: () => Promise<any>;
       signOut?: () => Promise<any>;
+      notifyStoreSaved?: (patch: Record<string, any>) => void;
     };
   }
 }
@@ -260,8 +279,99 @@ export function restoreCompanyBackup(snapshot: Record<string, any>) {
   });
 }
 
+export function updateErpConfig(patch: Partial<ErpConfig>) {
+  return apiJson<{
+    success: boolean;
+    erpConfig: ErpConfig;
+    db: CompanyDbSlice;
+    metrics: CompanySnapshotMetrics;
+  }>("/api/company/erp/config", {
+    method: "PUT",
+    body: JSON.stringify(patch),
+  });
+}
+
+export function updateErpMaster(patch: Partial<ErpMaster>) {
+  return apiJson<{
+    success: boolean;
+    erpMaster: ErpMaster;
+    db: CompanyDbSlice;
+    metrics: CompanySnapshotMetrics;
+  }>("/api/company/erp/master", {
+    method: "PUT",
+    body: JSON.stringify(patch),
+  });
+}
+
+export function shiftErpYear(fromYear: number, toYear: number) {
+  return apiJson<{
+    success: boolean;
+    db: CompanyDbSlice;
+    metrics: CompanySnapshotMetrics;
+  }>("/api/company/erp/master/shift-year", {
+    method: "POST",
+    body: JSON.stringify({ fromYear, toYear }),
+  });
+}
+
+export function resetErpModalBase() {
+  return apiJson<{
+    success: boolean;
+    erpConfig: ErpConfig;
+    metrics: CompanySnapshotMetrics;
+  }>("/api/company/erp/reset-modal-base", {
+    method: "POST",
+    body: JSON.stringify({}),
+  });
+}
+
+export function importErpBackup(payload: Record<string, any>) {
+  return apiJson<{
+    success: boolean;
+    db: CompanyDbSlice;
+    metrics: CompanySnapshotMetrics;
+  }>("/api/company/erp/import", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function clearErpWorkspace() {
+  return apiJson<{
+    success: boolean;
+    db: CompanyDbSlice;
+    metrics: CompanySnapshotMetrics;
+  }>("/api/company/erp/clear", {
+    method: "POST",
+    body: JSON.stringify({}),
+  });
+}
+
+export function triggerEcosystemSync() {
+  return apiJson<{
+    success: boolean;
+    mutated: boolean;
+    db: CompanyDbSlice;
+    metrics: CompanySnapshotMetrics;
+  }>("/api/company/sync-now", {
+    method: "POST",
+    body: JSON.stringify({}),
+  });
+}
+
+export function pushCloudSnapshot(db?: Partial<CompanyDbSlice>) {
+  try {
+    if (db && window.__SOLAP_CLOUD?.notifyStoreSaved) {
+      window.__SOLAP_CLOUD.notifyStoreSaved(db as Record<string, any>);
+    }
+  } catch {
+    // ignore non-critical cloud queue warnings
+  }
+}
+
 export function fmtIdr(val: number | null | undefined): string {
   const n = Number(val);
   if (!Number.isFinite(n)) return "BELUM ADA DATA";
   return `Rp ${Math.round(n).toLocaleString("id-ID")}`;
 }
+

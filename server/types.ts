@@ -154,6 +154,34 @@ export interface OrderRecord {
   updatedAt: string;
 }
 
+export interface CustomerRecord {
+  id: string;
+  nama: string;
+  name?: string;
+  perusahaan?: string;
+  hp: string;
+  phone?: string;
+  email?: string;
+  alamat?: string;
+  address?: string;
+  kota?: string;
+  tujuan?: string;
+  segmen?: string;
+  sumber?: string;
+  pic?: string;
+  npwp?: string;
+  catatan?: string;
+  status?: "active" | "prospek" | "vip" | "inactive";
+  totalOrders?: number;
+  orderCount?: number;
+  totalRevenue?: number;
+  totalSpend?: number;
+  lastOrderDate?: string;
+  autoSyncedFrom?: string;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
 export interface VendorRecord {
   id: string;
   name: string;
@@ -285,6 +313,209 @@ export interface OperationalAlert {
   detail: string;
 }
 
+export type QuarterCode = "Q1" | "Q2" | "Q3" | "Q4";
+export type UpMode = "AUTO_SYNC" | "AUTO" | "MANUAL";
+
+export interface ErpConfig {
+  fiscalYear: number;
+  allYearsMode: boolean;
+  quarters: QuarterCode[];
+  pillarFilter: string;
+  modal0: number;
+  baseModal: number;
+  targetOmzet: number;
+  fc0: number;
+  startMonth: string;
+  upMode: UpMode;
+  upRate: number;
+  upManualPct: number;
+  upCap: number;
+  cmrTarget: number;
+  modalBepPct: number;
+}
+
+export interface ErpMaster {
+  pillars: string[];
+  orderStatuses: string[];
+  incCats: string[];
+  costCats: string[];
+  accounts: string[];
+}
+
+export interface ErpOrderRecord {
+  id: string;
+  date: string;
+  pillar: string;
+  region: string;
+  client: string;
+  inv: string;
+  acc: string;
+  note: string;
+  taxPct: number;
+  taxAmt: number;
+  gross: number;
+  pass: number;
+  dp: number;
+  fee: number;
+  status: string;
+  bast: boolean;
+  hold: boolean;
+  sourceType?: "manual" | "booking" | "sale" | "order";
+  sourceId?: string;
+  bookingId?: string;
+  invoiceId?: string;
+  orderId?: string;
+  shipmentId?: string;
+  updatedAt?: string;
+}
+
+export interface PurchaseRecord {
+  id: string;
+  date: string;
+  kind: "BARANG" | "JASA";
+  pillar: string;
+  vendor: string;
+  ref: string;
+  acc: string;
+  amt: number;
+  paid: boolean;
+  note: string;
+  sourceExpenseId?: string;
+  updatedAt?: string;
+}
+
+export interface OtherIncomeRecord {
+  id: string;
+  date: string;
+  cat: string;
+  amt: number;
+  cash: boolean;
+  note: string;
+  sourceTransactionId?: string;
+  updatedAt?: string;
+}
+
+export interface ErpCostRecord {
+  id: string;
+  date: string;
+  cat: string;
+  amt: number;
+  note: string;
+  sourceExpenseId?: string;
+  updatedAt?: string;
+}
+
+export interface CashAdjustmentRecord {
+  id: string;
+  date: string;
+  ref: string;
+  type: "IN" | "OUT";
+  amt: number;
+  note: string;
+  updatedAt?: string;
+}
+
+export interface ErpQuarterStatRow {
+  quarter: QuarterCode;
+  active: boolean;
+  gross: number;
+  otherIncome: number;
+  totalRevenue: number;
+  pass: number;
+  netMargin: number;
+  piutang: number;
+  readyFee: number;
+  lockedFee: number;
+  holdCount: number;
+  costLedger: number;
+  purchaseTotal: number;
+  fcQ: number;
+  upPct: number;
+  bufferAutoUp: number;
+  fcBerjalan: number;
+  bepBerjalan: number;
+  labaRugi: number;
+  targetQ: number;
+  diffTarget: number;
+  pctTarget: number;
+}
+
+export interface ErpPillarRow {
+  pillar: string;
+  orderCount: number;
+  gross: number;
+  pass: number;
+  netMargin: number;
+  readyFee: number;
+  lockedFee: number;
+}
+
+export interface ErpCashflowEvent {
+  id: string | null;
+  date: string;
+  ref: string;
+  type: string;
+  inAmt: number;
+  outAmt: number;
+  bal: number;
+  editable: boolean;
+}
+
+export interface ErpAnalyticsSummary {
+  fiscalYear: number;
+  allYearsMode: boolean;
+  activeQuarters: QuarterCode[];
+  pillarFilter: string;
+  deltaModal: number;
+  modalDeltaBepYear: number;
+  modalDeltaBepQ: number;
+  activePeriodSummary: {
+    gross: number;
+    pass: number;
+    netMargin: number;
+    costLedger: number;
+    purchaseTotal: number;
+    otherIncome: number;
+    fcQ: number;
+    bufferAutoUp: number;
+    modalDeltaBepActive: number;
+    readyFee: number;
+    lockedFee: number;
+    holdCount: number;
+    piutang: number;
+    bepBerjalan: number;
+    labaRugi: number;
+    targetSelected: number;
+    diffTarget: number;
+    pctVar: number;
+  };
+  allocation: {
+    stokCap: number;
+    sisaStok: number;
+    jalanCap: number;
+    bastCap: number;
+    klaimCap: number;
+  };
+  balanceSheet: {
+    kasAkhir: number;
+    piutangUsaha: number;
+    totalAset: number;
+    hutangFeeReady: number;
+    cadanganLocked: number;
+    hutangPembelian: number;
+    modalAwal: number;
+    labaTahunBerjalan: number;
+    totalKewajibanEkuitas: number;
+    selisihNeraca: number;
+  };
+  quarterRows: ErpQuarterStatRow[];
+  pillarRows: ErpPillarRow[];
+  cashflow: ErpCashflowEvent[];
+  totalOrdersCount: number;
+  yearOrdersCount: number;
+  filteredOrdersCount: number;
+}
+
 export interface CompanySnapshotMetrics {
   reportingPeriod: string;
   generatedAt: string;
@@ -318,4 +549,6 @@ export interface CompanySnapshotMetrics {
   pipelineCounts: Record<LeadStage, number>;
   pendingApprovalsCount: number;
   counts: Record<string, number>;
+  erpSummary?: ErpAnalyticsSummary;
 }
+

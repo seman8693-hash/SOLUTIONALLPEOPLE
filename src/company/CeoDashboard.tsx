@@ -18,7 +18,12 @@ import {
   YAxis,
 } from "recharts";
 import type { CompanySnapshotMetrics, DashboardMetricCard } from "../../server/types";
-import { fmtIdr, type CompanyDbSlice } from "./api";
+import {
+  fmtIdr,
+  pushCloudSnapshot,
+  triggerEcosystemSync,
+  type CompanyDbSlice,
+} from "./api";
 
 interface Props {
   db: CompanyDbSlice;
@@ -39,6 +44,9 @@ function StatusBadge({ status }: { status: DashboardMetricCard["status"] }) {
 }
 
 export function CeoDashboard({ db, metrics, loading, onRefresh, onNavigate }: Props) {
+  const [syncingEco, setSyncingEco] = React.useState(false);
+  const [syncMsg, setSyncMsg] = React.useState<string | null>(null);
+
   const orderedCards: DashboardMetricCard[] = [
     metrics.metrics.totalRevenue,
     metrics.metrics.cashReceived,
@@ -348,10 +356,49 @@ export function CeoDashboard({ db, metrics, loading, onRefresh, onNavigate }: Pr
           <button type="button" className="solap-cmp-btn" onClick={() => onNavigate("invoice")}>
             Invoice Cargo ({db.sales?.length || 0})
           </button>
+          <button type="button" className="solap-cmp-btn" onClick={() => onNavigate("sales-crm")}>
+            Pelanggan CRM ({db.customers?.length || 0})
+          </button>
+          <button
+            type="button"
+            className="solap-cmp-btn solap-cmp-btn-primary"
+            onClick={() => onNavigate("mini-erp")}
+          >
+            Mini-ERP &amp; Neraca ({db.erpOrders?.length || 0} order)
+          </button>
+          <button
+            type="button"
+            className="solap-cmp-btn solap-cmp-btn-green"
+            disabled={syncingEco}
+            onClick={async () => {
+              setSyncingEco(true);
+              setSyncMsg(null);
+              try {
+                const res = await triggerEcosystemSync();
+                await pushCloudSnapshot(res.db);
+                setSyncMsg(
+                  `Sinkronisasi selesai: ${res.db.erpOrders?.length || 0} ERP order & ${res.db.customers?.length || 0} customer CRM terhubung.`
+                );
+                onRefresh();
+              } catch (err: any) {
+                setSyncMsg(err?.message || "Gagal menyinkronkan ekosistem.");
+              } finally {
+                setSyncingEco(false);
+              }
+            }}
+          >
+            <RefreshCw size={14} />
+            {syncingEco ? "Menyinkronkan..." : "Sinkronkan Ekosistem"}
+          </button>
           <button type="button" className="solap-cmp-btn" onClick={() => onNavigate("reports")}>
             Laporan AI CEO &amp; Backup JSON
           </button>
         </div>
+        {syncMsg ? (
+          <div className="solap-cmp-alert solap-cmp-alert-ok" style={{ marginTop: 10 }}>
+            {syncMsg}
+          </div>
+        ) : null}
       </div>
     </div>
   );

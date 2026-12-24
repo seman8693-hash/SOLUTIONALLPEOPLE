@@ -469,3 +469,73 @@
   border-radius: 999px;
   transition: width 0.3s ease;
 }
+
+.solap-erp-chip-group {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.solap-erp-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: #f1f6fb;
+  border: 1px solid #cbd9e8;
+  padding: 5px 10px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--cmp-navy);
+  cursor: pointer;
+  user-select: none;
+}
+
+.solap-erp-chip input[type="checkbox"] {
+  width: auto;
+  margin: 0;
+  accent-color: var(--cmp-ocean);
+}
+
+.solap-erp-alloc-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 12px;
+}
+
+.solap-erp-alloc-box {
+  background: #f8fbff;
+  border: 1px solid var(--cmp-border);
+  border-radius: 12px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.solap-erp-num {
+  text-align: right !important;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.solap-erp-total-row td {
+  background: #eef5fc;
+  font-weight: 800;
+  border-top: 2px solid var(--cmp-navy);
+}
+
+.solap-crm-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: flex-end;
+  justify-content: space-between;
+  margin-bottom: 12px;
+  padding: 12px 14px;
+  background: #f7fbff;
+  border: 1px solid #d9e7f4;
+  border-radius: 12px;
+}
+

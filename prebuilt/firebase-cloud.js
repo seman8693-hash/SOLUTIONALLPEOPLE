@@ -501,6 +501,11 @@ async function pushPatchToCloud(patch) {
     ["operationsTasks", "operations_tasks", "OPS"],
     ["ceoApprovals", "ceo_approvals", "APR"],
     ["aiReports", "ai_reports", "RPT"],
+    ["erpOrders", "erp_orders", "SLP"],
+    ["purchases", "purchases", "PUR"],
+    ["otherIncomes", "other_incomes", "INC"],
+    ["erpCosts", "erp_costs", "C"],
+    ["cashAdjustments", "cash_adjustments", "CF"],
   ];
   for (const [key, fsCol, pfx] of companyCols) {
     if (Array.isArray(patch[key])) {
@@ -600,6 +605,21 @@ async function pushPatchToCloud(patch) {
       counts.ftlConfig = 1;
     } catch (err) {
       handleFirestoreError(err, OperationType.WRITE, "settings/ftl_config");
+    }
+  }
+
+  if ((patch.erpConfig && typeof patch.erpConfig === "object") || (patch.erpMaster && typeof patch.erpMaster === "object")) {
+    try {
+      const existingSnap = await getDoc(doc(db, "settings", "erp_workspace"));
+      const prev = existingSnap.exists() ? existingSnap.data() : {};
+      await setDoc(doc(db, "settings", "erp_workspace"), {
+        erpConfig: patch.erpConfig && typeof patch.erpConfig === "object" ? patch.erpConfig : prev.erpConfig || {},
+        erpMaster: patch.erpMaster && typeof patch.erpMaster === "object" ? patch.erpMaster : prev.erpMaster || {},
+        updatedAt: serverTimestamp(),
+      });
+      counts.erpWorkspace = 1;
+    } catch (err) {
+      handleFirestoreError(err, OperationType.WRITE, "settings/erp_workspace");
     }
   }
   return { synced: true, counts };
@@ -1126,6 +1146,11 @@ async function pullAllFromCloud() {
     ["operations_tasks", "operationsTasks", (d) => d.data().payload || d.data()],
     ["ceo_approvals", "ceoApprovals", (d) => d.data().payload || d.data()],
     ["ai_reports", "aiReports", (d) => d.data().payload || d.data()],
+    ["erp_orders", "erpOrders", (d) => d.data().payload || d.data()],
+    ["purchases", "purchases", (d) => d.data().payload || d.data()],
+    ["other_incomes", "otherIncomes", (d) => d.data().payload || d.data()],
+    ["erp_costs", "erpCosts", (d) => d.data().payload || d.data()],
+    ["cash_adjustments", "cashAdjustments", (d) => d.data().payload || d.data()],
     ["audit_logs", "auditLogs", (d) => d.data().payload || d.data()],
   ];
 
@@ -1187,6 +1212,17 @@ async function pullAllFromCloud() {
     }
   } catch (err) {
     handleFirestoreError(err, OperationType.GET, "settings/ftl_config");
+  }
+
+  try {
+    const ewSnap = await getDoc(doc(db, "settings", "erp_workspace"));
+    if (ewSnap.exists()) {
+      const ew = ewSnap.data();
+      if (ew.erpConfig && typeof ew.erpConfig === "object") patch.erpConfig = ew.erpConfig;
+      if (ew.erpMaster && typeof ew.erpMaster === "object") patch.erpMaster = ew.erpMaster;
+    }
+  } catch (err) {
+    handleFirestoreError(err, OperationType.GET, "settings/erp_workspace");
   }
 
   if (Object.keys(patch).length > 0) {
@@ -1328,8 +1364,15 @@ async function syncNow() {
     operationsTasks: dbData.operationsTasks || [],
     ceoApprovals: dbData.ceoApprovals || [],
     aiReports: dbData.aiReports || [],
+    erpOrders: dbData.erpOrders || [],
+    purchases: dbData.purchases || [],
+    otherIncomes: dbData.otherIncomes || [],
+    erpCosts: dbData.erpCosts || [],
+    cashAdjustments: dbData.cashAdjustments || [],
     auditLogs: dbData.auditLogs || [],
     company: dbData.company || {},
+    ...(dbData.erpConfig ? { erpConfig: dbData.erpConfig } : {}),
+    ...(dbData.erpMaster ? { erpMaster: dbData.erpMaster } : {}),
     ...(dbData.promoBanner ? { promoBanner: dbData.promoBanner } : {}),
     ...(dbData.showcase ? { showcase: dbData.showcase } : {}),
     ...(dbData.ftlConfig ? { ftlConfig: dbData.ftlConfig } : {}),
