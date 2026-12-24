@@ -25,14 +25,10 @@ function resolveGeminiApiKey(): string {
   return "";
 }
 
-function createAiClient(): GoogleGenAI {
+function createAiClient(): GoogleGenAI | null {
   const apiKey = resolveGeminiApiKey();
   if (!apiKey) {
-    const err: any = new Error(
-      "GEMINI_API_KEY belum dikonfigurasi di environment server (Settings > Secrets)."
-    );
-    err.statusCode = 503;
-    throw err;
+    return null;
   }
   return new GoogleGenAI({
     apiKey,
@@ -300,12 +296,241 @@ function buildSystemInstruction(executive: ExecutiveRole, scopedContext: any): s
   ].join("\n");
 }
 
+function buildLocalExecutiveReply(
+  db: Record<string, any>,
+  executive: ExecutiveRole,
+  userMessage: string
+): string {
+  const snapshot = buildCompanyMetrics(db);
+  const m = snapshot.metrics;
+  const erp = snapshot.erpSummary;
+  const customers = Array.isArray(db.customers) ? db.customers : [];
+  const bookings = Array.isArray(db.bookings) ? db.bookings : [];
+  const shipments = Array.isArray(db.shipments) ? db.shipments : [];
+  const leads = Array.isArray(db.leads) ? db.leads : [];
+  const quotations = Array.isArray(db.quotations) ? db.quotations : [];
+  const vendors = Array.isArray(db.vendors) ? db.vendors : [];
+  const campaigns = Array.isArray(db.campaigns) ? db.campaigns : [];
+  const tasks = Array.isArray(db.operationsTasks) ? db.operationsTasks : [];
+
+  const factsByRole: Record<ExecutiveRole, string[]> = {
+    CEO: [
+      `Periode: ${snapshot.reportingPeriod}`,
+      `Total Revenue: ${m.totalRevenue.formatted} (${m.totalRevenue.status}) | Kas Masuk: ${m.cashReceived.formatted} (${m.cashReceived.status})`,
+      `Total Biaya: ${m.totalExpenses.formatted} | Saldo Kas Tersedia: ${m.availableCash.formatted}`,
+      `Sales CRM: ${m.activeSalesLeads.formatted}, ${m.confirmedOrders.formatted}, ${customers.length} Customer terdaftar`,
+      `Operasional & Audit: ${m.activeShipments.formatted}, ${snapshot.pendingApprovalsCount} CEO Approval pending, ${snapshot.auditFindings.length} temuan audit`,
+    ],
+    CFO: [
+      `Total Revenue Diakui: ${m.totalRevenue.formatted} (${m.totalRevenue.status})`,
+      `Cash Received (Kas Masuk Nyata): ${m.cashReceived.formatted} (${m.cashReceived.status})`,
+      `Total Expenses: ${m.totalExpenses.formatted} | Available Cash: ${m.availableCash.formatted}`,
+      `Piutang (AR): ${m.outstandingReceivables.formatted} | Liabilitas (AP): ${m.outstandingLiabilities.formatted}`,
+      `Laba Kotor: ${m.grossProfit.formatted} | Laba Bersih: ${m.netProfit.formatted} | BEP Progress: ${m.bepProgress.formatted}`,
+      erp
+        ? `Mini-ERP v21 (${erp.fiscalYear}): Omzet Periode ${erp.activePeriodSummary.gross.toLocaleString("id-ID")}, Kas Akhir Neraca Rp ${Math.round(erp.balanceSheet.kasAkhir).toLocaleString("id-ID")}, Selisih Neraca: ${erp.balanceSheet.selisihNeraca}`
+        : "Mini-ERP v21: BELUM ADA DATA",
+    ],
+    CMO: [
+      `Total Kampanye Marketing: ${campaigns.length > 0 ? `${campaigns.length} kampanye` : "BELUM ADA DATA"}`,
+      `Total Customer CRM: ${customers.length > 0 ? `${customers.length} customer` : "BELUM ADA DATA"}`,
+      `Lead Aktif: ${m.activeSalesLeads.formatted} | Confirmed Orders: ${m.confirmedOrders.formatted}`,
+      "Catatan Aturan CMO: Kampanye iklan berbayar wajib melalui CEO Approval Center sebelum aktif.",
+    ],
+    SALES: [
+      `Direktori Customer CRM: ${customers.length > 0 ? `${customers.length} customer` : "BELUM ADA DATA"}`,
+      `Total Leads: ${leads.length} (${m.activeSalesLeads.formatted}) | Quotations: ${quotations.length} | Confirmed Orders: ${m.confirmedOrders.formatted}`,
+      `Piutang Pelanggan Aktif: ${m.outstandingReceivables.formatted}`,
+    ],
+    COO: [
+      `Tugas Operasional / SOP: ${tasks.length > 0 ? `${tasks.length} tugas (${tasks.filter((t: any) => t?.status === "blocked").length} blocked)` : "BELUM ADA DATA"}`,
+      `Booking Cargo Total: ${bookings.length} (${bookings.filter((b: any) => b?.status === "pending").length} pending) | Resi Pengiriman: ${shipments.length}`,
+      `Operational Alerts: ${snapshot.alerts.length} peringatan | CEO Approval Pending: ${snapshot.pendingApprovalsCount}`,
+    ],
+    LOGISTICS: [
+      `Pengiriman Aktif: ${m.activeShipments.formatted} (Total resi: ${shipments.length})`,
+      `Booking Cargo: ${bookings.length} | Vendor / Transporter Terdaftar: ${vendors.length > 0 ? `${vendors.length} vendor` : "BELUM ADA DATA"}`,
+      `Tarif Ongkir Publik: ${snapshot.counts.shippingRates} rute | Tarif Vendor: ${snapshot.counts.vendorRates} rute`,
+    ],
+    AUDITOR: [
+      `Temuan Audit Aktif: ${snapshot.auditFindings.length} temuan (${snapshot.auditFindings.filter((f) => f.severity === "critical" || f.severity === "high").length} high/critical)`,
+      `Operational Alerts: ${snapshot.alerts.length} peringatan`,
+      `CEO Approval Pending: ${snapshot.pendingApprovalsCount}`,
+      erp
+        ? `Rekonsiliasi Neraca Mini-ERP: Selisih = ${erp.balanceSheet.selisihNeraca} (${erp.balanceSheet.selisihNeraca === 0 ? "SEIMBANG" : "PERLU CEK"})`
+        : "Neraca Mini-ERP: BELUM ADA DATA",
+    ],
+  };
+
+  const rec =
+    snapshot.pendingApprovalsCount > 0
+      ? `Tinjau dan putuskan ${snapshot.pendingApprovalsCount} permintaan di CEO Approval Center.`
+      : m.totalRevenue.status === "BELUM ADA DATA"
+      ? "Lengkapi data transaksi/booking/invoice/biaya di modul Finance, Booking, dan Mini-ERP agar analisis BEP berjalan penuh."
+      : `Fokus pada konversi ${leads.length} lead CRM dan penagihan piutang (${m.outstandingReceivables.formatted}) sesuai prinsip "Carilah uang kecil untuk diolah."`;
+
+  return [
+    `**[SOLAP AI ${executive} — Analisis Data Aktual Database]**`,
+    `Pertanyaan CEO: "${userMessage}"`,
+    "",
+    `- **Problem**: Evaluasi posisi ${executive} berdasarkan catatan database langsung pada periode ${snapshot.reportingPeriod}.`,
+    `- **Verified Facts**:`,
+    ...factsByRole[executive].map((line) => `  • ${line}`),
+    `- **Assumptions**: Seluruh angka di atas 100% ditarik dari database SOLAP saat ini (status BELUM ADA DATA berarti memang belum ada input di modul terkait; tidak ada angka simulasi).`,
+    `- **Financial Impact**: Kas Masuk ${m.cashReceived.formatted} vs Total Biaya ${m.totalExpenses.formatted}; Saldo Kas Tersedia ${m.availableCash.formatted}.`,
+    `- **Risks**: ${snapshot.auditFindings.length > 0 ? snapshot.auditFindings.slice(0, 2).map((f) => f.title).join("; ") : snapshot.alerts.length > 0 ? snapshot.alerts[0].title : "Belum ada risiko kritis tercatat di database."}`,
+    `- **Recommended Action**: ${rec}`,
+    `- **Required Approval**: ${snapshot.pendingApprovalsCount > 0 ? "Ya — Persetujuan CEO Manusia diperlukan pada item di CEO Approval Center." : "Otomatis / Internal (analisis baca-saja)."}`,
+  ].join("\n");
+}
+
+function buildLocalCeoReport(
+  db: Record<string, any>,
+  reportType: "daily" | "weekly" | "executive_brief"
+): { report: AiReportRecord; model: string } {
+  const snapshot = buildCompanyMetrics(db);
+  const m = snapshot.metrics;
+  const customers = Array.isArray(db.customers) ? db.customers : [];
+  const leads = Array.isArray(db.leads) ? db.leads : [];
+  const campaigns = Array.isArray(db.campaigns) ? db.campaigns : [];
+  const shipments = Array.isArray(db.shipments) ? db.shipments : [];
+  const erp = snapshot.erpSummary;
+  const nowIso = new Date().toISOString();
+
+  const summary = `Laporan ${reportType.toUpperCase()} SOLAP (${snapshot.reportingPeriod}): Total Revenue ${m.totalRevenue.formatted}, Cash Received ${m.cashReceived.formatted}, Total Biaya ${m.totalExpenses.formatted}, Saldo Kas ${m.availableCash.formatted}, Confirmed Orders ${m.confirmedOrders.formatted}, dan ${snapshot.auditFindings.length} temuan audit.`;
+
+  const report: AiReportRecord = {
+    id: `RPT-${reportType.toUpperCase()}-${Date.now()}`,
+    reportType,
+    period: snapshot.reportingPeriod,
+    generatedBy: "CEO",
+    summary,
+    sections: [
+      {
+        title: "Keuangan & BEP (AI CFO)",
+        executive: "CFO",
+        content: `Revenue: ${m.totalRevenue.formatted} (${m.totalRevenue.status}) | Kas Masuk: ${m.cashReceived.formatted} | Biaya: ${m.totalExpenses.formatted} | Piutang: ${m.outstandingReceivables.formatted} | Liabilitas: ${m.outstandingLiabilities.formatted} | BEP: ${m.bepProgress.formatted}${erp ? ` | Selisih Neraca Mini-ERP: ${erp.balanceSheet.selisihNeraca}` : ""}.`,
+      },
+      {
+        title: "Pipeline Penjualan & CRM (AI SALES & CMO)",
+        executive: "SALES",
+        content: `Customer CRM: ${customers.length} | Active Leads: ${m.activeSalesLeads.formatted} (${leads.length} total lead) | Confirmed Orders: ${m.confirmedOrders.formatted} | Kampanye Marketing: ${campaigns.length}.`,
+      },
+      {
+        title: "Operasional & Logistik Cargo (AI COO & LOGISTICS)",
+        executive: "LOGISTICS",
+        content: `Pengiriman Aktif: ${m.activeShipments.formatted} (Total resi: ${shipments.length}) | Operational Alerts: ${snapshot.alerts.length} | Persetujuan Menunggu CEO: ${snapshot.pendingApprovalsCount}.`,
+      },
+      {
+        title: "Integritas & Audit Kontrol (AI AUDITOR)",
+        executive: "AUDITOR",
+        content:
+          snapshot.auditFindings.length > 0
+            ? snapshot.auditFindings.slice(0, 5).map((f) => `[${f.severity.toUpperCase()}] ${f.title}: ${f.description}`).join(" | ")
+            : "Tidak ada temuan integritas atau pelanggaran kontrol yang terdeteksi pada data saat ini.",
+      },
+    ],
+    recommendations: [
+      snapshot.pendingApprovalsCount > 0
+        ? `Putuskan ${snapshot.pendingApprovalsCount} item tertunda di CEO Approval Center.`
+        : "Pertahankan kepatuhan persetujuan CEO untuk seluruh biaya, transfer, dan penghapusan data.",
+      m.outstandingReceivables.status !== "BELUM ADA DATA"
+        ? `Tindak lanjuti penagihan piutang sebesar ${m.outstandingReceivables.formatted} untuk memperkuat kas operasional.`
+        : "Pastikan setiap order/invoice tercatat agar piutang dan arus kas terpantau real-time.",
+      snapshot.auditFindings.length > 0
+        ? `Tindak lanjuti ${snapshot.auditFindings.length} temuan audit pada modul Audit Management.`
+        : "Audit berkala berjalan bersih tanpa anomali material.",
+    ],
+    createdAt: nowIso,
+  };
+
+  return { report, model: "solap-master-skill-engine" };
+}
+
+function buildLocalAuditorScan(db: Record<string, any>): {
+  findings: AuditFinding[];
+  report: AiReportRecord;
+  auditLog: AuditLogRecord;
+  model: string;
+} {
+  const snapshot = buildCompanyMetrics(db);
+  const findings = snapshot.auditFindings;
+  const criticalCount = findings.filter((f) => f.severity === "critical" || f.severity === "high").length;
+  const erp = snapshot.erpSummary;
+  const nowIso = new Date().toISOString();
+
+  const summary =
+    findings.length > 0
+      ? `Pemindaian Audit Integritas SOLAP (${snapshot.reportingPeriod}) menemukan ${findings.length} catatan (${criticalCount} prioritas tinggi/kritis). Tidak ada data produksi yang diubah.`
+      : `Pemindaian Audit Integritas SOLAP (${snapshot.reportingPeriod}) selesai: seluruh data keuangan, approval CEO, invoice, dan rekonsiliasi Neraca (${erp ? (erp.balanceSheet.selisihNeraca === 0 ? "SEIMBANG 0" : `Selisih ${erp.balanceSheet.selisihNeraca}`) : "BELUM ADA DATA"}) dalam kondisi bersih.`;
+
+  const findingsReview =
+    findings.length > 0
+      ? findings
+          .map(
+            (f, i) =>
+              `${i + 1}. [${f.severity.toUpperCase()}] ${f.module} (${f.entityId}) — ${f.title}: ${f.description} (Saran: ${f.recommendation})`
+          )
+          .join("\n")
+      : "BELUM ADA TEMUAN ANOMALI — Seluruh transaksi, pengeluaran, approval CEO, dan entri Mini-ERP memenuhi kriteria integritas Master Skill 2.0.";
+
+  const report: AiReportRecord = {
+    id: `RPT-AUDIT-${Date.now()}`,
+    reportType: "audit_scan",
+    period: snapshot.reportingPeriod,
+    generatedBy: "AUDITOR",
+    summary,
+    sections: [
+      {
+        title: "Hasil Pemeriksaan AI Auditor (Non-Mutating)",
+        executive: "AUDITOR",
+        content: findingsReview,
+      },
+    ],
+    recommendations:
+      findings.length > 0
+        ? Array.from(new Set(findings.map((f) => f.recommendation))).slice(0, 6)
+        : [
+            "Pertahankan kelengkapan bukti dukung setiap transaksi dan biaya.",
+            "Lakukan backup JSON berkala dari modul Reports & Backup.",
+          ],
+    createdAt: nowIso,
+  };
+
+  const auditLog: AuditLogRecord = {
+    id: `LOG-AUD-${Date.now()}`,
+    timestamp: nowIso,
+    actor: "AI AUDITOR",
+    actorRole: "AUDITOR",
+    action: "AUDIT_SCAN",
+    module: "Audit Management",
+    entityId: report.id,
+    severity: criticalCount > 0 ? "critical" : findings.length > 0 ? "warning" : "info",
+    summary: `AI Auditor Scan selesai: ${findings.length} temuan (${criticalCount} tinggi/kritis).`,
+    details: summary.slice(0, 500),
+  };
+
+  return {
+    findings,
+    report,
+    auditLog,
+    model: "solap-master-skill-engine",
+  };
+}
+
 export async function runExecutiveChat(
   db: Record<string, any>,
   executive: ExecutiveRole,
   messages: Array<{ role: "user" | "assistant"; text: string }>
 ): Promise<{ reply: string; model: string }> {
   const ai = createAiClient();
+  const latestUserText = [...messages].reverse().find((m) => m.role === "user")?.text || "";
+  if (!ai) {
+    return {
+      reply: buildLocalExecutiveReply(db, executive, latestUserText),
+      model: "solap-master-skill-engine",
+    };
+  }
   const scopedContext = buildScopedContext(db, executive);
   const systemInstruction = buildSystemInstruction(executive, scopedContext);
 
@@ -339,6 +564,9 @@ export async function runCeoOrchestrationReport(
   reportType: "daily" | "weekly" | "executive_brief"
 ): Promise<{ report: AiReportRecord; model: string }> {
   const ai = createAiClient();
+  if (!ai) {
+    return buildLocalCeoReport(db, reportType);
+  }
   const snapshot = buildCompanyMetrics(db);
   const ceoContext = buildScopedContext(db, "CEO");
 
@@ -476,6 +704,9 @@ export async function runAuditorScanWithAi(db: Record<string, any>): Promise<{
   model: string;
 }> {
   const ai = createAiClient();
+  if (!ai) {
+    return buildLocalAuditorScan(db);
+  }
   const snapshot = buildCompanyMetrics(db);
   const auditorCtx = buildScopedContext(db, "AUDITOR");
 
