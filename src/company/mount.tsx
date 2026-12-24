@@ -1,0 +1,186 @@
+import React, { useCallback, useEffect, useState } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { ShieldAlert, LogIn, RefreshCw } from "lucide-react";
+import "./company.css";
+import { fetchCompanyState, type CompanyStateResponse } from "./api";
+import { CeoDashboard } from "./CeoDashboard";
+import { ExecutiveCenter } from "./ExecutiveCenter";
+import { ApprovalCenter } from "./ApprovalCenter";
+import { BusinessModules } from "./BusinessModules";
+
+type CompanySection =
+  | "ceo-dashboard"
+  | "ai-executives"
+  | "ceo-approvals"
+  | "finance"
+  | "sales-crm"
+  | "marketing"
+  | "operations"
+  | "logistics-ops"
+  | "audit-trail"
+  | "reports";
+
+interface HostProps {
+  section: string;
+  onNavigate: (next: string) => void;
+}
+
+function CompanySuiteHost({ section, onNavigate }: HostProps) {
+  const [state, setState] = useState<CompanyStateResponse | null>(null);
+  const [loading, setLoading] = useState<boolean>(true);
+  const [authError, setAuthError] = useState<string | null>(null);
+
+  const loadState = useCallback(async () => {
+    setLoading(true);
+    setAuthError(null);
+    try {
+      const data = await fetchCompanyState();
+      setState(data);
+    } catch (err: any) {
+      setAuthError(err?.message || "Gagal memuat SOLAP AI COMPANY.");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadState();
+    const handleAuthEv = () => {
+      loadState();
+    };
+    window.addEventListener("solap-cloud-auth-changed", handleAuthEv);
+    return () => window.removeEventListener("solap-cloud-auth-changed", handleAuthEv);
+  }, [loadState]);
+
+  async function handleGoogleSignIn() {
+    setAuthError(null);
+    try {
+      const st = await (window as any).__SOLAP_CLOUD?.signInWithGoogle?.();
+      if (!st || !st.isAdmin) {
+        setAuthError("Akses ditolak. Gunakan akun Google CEO resmi: seman8693@gmail.com.");
+        return;
+      }
+      await loadState();
+    } catch (err: any) {
+      setAuthError(err?.message || "Gagal login Akun Google CEO.");
+    }
+  }
+
+  if (authError && !state) {
+    return (
+      <div className="solap-cmp-wrap">
+        <div className="solap-cmp-card" style={{ maxWidth: 620, margin: "20px auto", textAlign: "center" }}>
+          <div style={{ display: "flex", justifyContent: "center", marginBottom: 10 }}>
+            <ShieldAlert size={36} color="#0b5d94" />
+          </div>
+          <h3 style={{ margin: "0 0 8px", fontSize: 18, fontWeight: 800, color: "#072947" }}>
+            Autentikasi Akun CEO SOLAP AI COMPANY Diperlukan
+          </h3>
+          <p style={{ margin: "0 0 16px", fontSize: 13.5, color: "#475569", lineHeight: 1.55 }}>
+            {authError}
+          </p>
+          <div style={{ display: "flex", justifyContent: "center", gap: 10, flexWrap: "wrap" }}>
+            <button type="button" className="solap-cmp-btn solap-cmp-btn-primary" onClick={handleGoogleSignIn}>
+              <LogIn size={15} />
+              Masuk dengan Google CEO (seman8693@gmail.com)
+            </button>
+            <button type="button" className="solap-cmp-btn" onClick={loadState}>
+              <RefreshCw size={15} />
+              Coba Lagi
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (!state) {
+    return (
+      <div className="solap-cmp-wrap">
+        <div className="solap-cmp-card">
+          <div style={{ fontSize: 14, fontWeight: 700, color: "#0b5d94" }}>
+            Memuat data terpadu SOLAP AI COMPANY dari backend...
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const normalized: CompanySection = (
+    [
+      "ceo-dashboard",
+      "ai-executives",
+      "ceo-approvals",
+      "finance",
+      "sales-crm",
+      "marketing",
+      "operations",
+      "logistics-ops",
+      "audit-trail",
+      "reports",
+    ].includes(section)
+      ? section
+      : "ceo-dashboard"
+  ) as CompanySection;
+
+  if (normalized === "ceo-dashboard") {
+    return (
+      <CeoDashboard
+        db={state.db}
+        metrics={state.metrics}
+        loading={loading}
+        onRefresh={loadState}
+        onNavigate={onNavigate}
+      />
+    );
+  }
+
+  if (normalized === "ai-executives") {
+    return <ExecutiveCenter db={state.db} onStateChanged={loadState} onNavigate={onNavigate} />;
+  }
+
+  if (normalized === "ceo-approvals") {
+    return <ApprovalCenter db={state.db} onStateChanged={loadState} />;
+  }
+
+  return (
+    <BusinessModules
+      section={normalized}
+      db={state.db}
+      metrics={state.metrics}
+      onStateChanged={loadState}
+      onNavigate={onNavigate}
+    />
+  );
+}
+
+const roots = new WeakMap<HTMLElement, Root>();
+
+export function mountSolapCompany(
+  el: HTMLElement | null,
+  section: string,
+  onNavigate: (next: string) => void
+) {
+  if (!el) return;
+  let root = roots.get(el);
+  if (!root) {
+    root = createRoot(el);
+    roots.set(el, root);
+  }
+  root.render(<CompanySuiteHost section={section} onNavigate={onNavigate} />);
+}
+
+export function unmountSolapCompany(el: HTMLElement | null) {
+  if (!el) return;
+  const root = roots.get(el);
+  if (root) {
+    root.unmount();
+    roots.delete(el);
+  }
+}
+
+(window as any).__SOLAP_COMPANY_MOUNT = mountSolapCompany;
+(window as any).__SOLAP_COMPANY_UNMOUNT = unmountSolapCompany;
+try {
+  window.dispatchEvent(new CustomEvent("solap-company-ready"));
+} catch {}

@@ -15,6 +15,14 @@ function fileHash(filePath) {
 if (fs.existsSync(srcMain)) {
   execSync("npx vite build", { stdio: "inherit" });
 } else if (fs.existsSync(path.join(prebuiltDir, "index.html"))) {
+  const companyEntry = path.join(root, "src", "company", "mount.tsx");
+  if (fs.existsSync(companyEntry)) {
+    execSync(
+      "npx esbuild src/company/mount.tsx --bundle --format=esm --jsx=automatic --minify --outfile=prebuilt/assets/solap-company.js",
+      { stdio: "inherit" }
+    );
+  }
+
   fs.mkdirSync(distDir, { recursive: true });
   fs.cpSync(prebuiltDir, distDir, { recursive: true, force: true });
 
@@ -25,6 +33,8 @@ if (fs.existsSync(srcMain)) {
     "/firebase-cloud.js",
     "/assets/index-DpZDASEv.js",
     "/assets/index-Cd-880RH.css",
+    "/assets/solap-company.js",
+    "/assets/solap-company.css",
   ];
   for (const relUrl of versionTargets) {
     const absPath = path.join(distDir, relUrl.replace(/^\//, ""));

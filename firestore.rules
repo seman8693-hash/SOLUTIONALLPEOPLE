@@ -163,6 +163,26 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidCompanyGenericRecord(data) {
+      return data.keys().hasAll(['id', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'status', 'summary', 'payload', 'updatedAt'])
+        && isValidId(data.id)
+        && isOptString(data, 'status', 60)
+        && isOptString(data, 'summary', 400)
+        && isBoundedPayload(data, 60)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCompanyAuditLog(data) {
+      return data.keys().hasAll(['id', 'action', 'createdAt'])
+        && data.keys().hasOnly(['id', 'action', 'severity', 'payload', 'createdAt'])
+        && isValidId(data.id)
+        && data.action is string && data.action.size() >= 1 && data.action.size() <= 80
+        && (!('severity' in data) || data.severity in ['info', 'warning', 'critical'])
+        && isBoundedPayload(data, 60)
+        && data.createdAt is timestamp;
+    }
+
     function isValidCompanySetting(data) {
       return data.keys().hasAll(['nama', 'updatedAt'])
         && data.keys().hasOnly(['nama', 'slogan', 'alamat', 'hp', 'wa', 'email', 'bank', 'updatedAt'])
@@ -377,131 +397,48 @@ service cloud.firestore {
       allow delete: if isValidId(bookingId) && isAdmin();
     }
 
-    // ---- BPJS Claim Assistance Requests (Public CREATE pending only; Admin full access) ----
+    // ---- Legacy Request Collections (Admin ONLY) ----
     match /bpjs_requests/{requestId} {
       allow get: if isValidId(requestId) && isAdmin();
       allow list: if isAdmin() && request.query.limit >= 1 && request.query.limit <= 300;
-      allow create: if isValidId(requestId)
-        && isValidBpjsRequest(incoming())
-        && incoming().id == requestId
-        && incoming().createdAt == request.time
-        && incoming().updatedAt == request.time
-        && (
-          isAdmin() ||
-          (
-            isPublicCode(requestId, '^BPJ-[A-Z0-9_\\-]{2,28}$')
-            && incoming().status == 'pending'
-            && (!('catatanAdmin' in incoming()) || incoming().catatanAdmin == '')
-            && isCleanPublicPayload(incoming())
-          )
-        );
-      allow update: if isValidBpjsRequest(incoming())
-        && isValidId(requestId)
-        && incoming().createdAt == existing().createdAt
-        && incoming().updatedAt == request.time
-        && incoming().id == existing().id
-        && (
-          isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly([
-            'status', 'nama', 'hp', 'layanan', 'estimasiSaldo', 'catatanAdmin', 'payload', 'updatedAt'
-          ])
-        );
+      allow create: if isValidId(requestId) && isValidBpjsRequest(incoming()) && incoming().id == requestId && incoming().createdAt == request.time && incoming().updatedAt == request.time && isAdmin();
+      allow update: if isValidBpjsRequest(incoming()) && isValidId(requestId) && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time && incoming().id == existing().id && (
+        isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'nama', 'hp', 'layanan', 'estimasiSaldo', 'catatanAdmin', 'payload', 'updatedAt'])
+      );
       allow delete: if isValidId(requestId) && isAdmin();
     }
 
-    // ---- Construction & Handyman Requests (Public CREATE pending only; Admin full access) ----
     match /builder_requests/{requestId} {
       allow get: if isValidId(requestId) && isAdmin();
       allow list: if isAdmin() && request.query.limit >= 1 && request.query.limit <= 300;
-      allow create: if isValidId(requestId)
-        && isValidBuilderRequest(incoming())
-        && incoming().id == requestId
-        && incoming().createdAt == request.time
-        && incoming().updatedAt == request.time
-        && (
-          isAdmin() ||
-          (
-            isPublicCode(requestId, '^BGN-[A-Z0-9_\\-]{2,28}$')
-            && incoming().status == 'pending'
-            && (!('catatanAdmin' in incoming()) || incoming().catatanAdmin == '')
-            && isCleanPublicPayload(incoming())
-          )
-        );
-      allow update: if isValidBuilderRequest(incoming())
-        && isValidId(requestId)
-        && incoming().createdAt == existing().createdAt
-        && incoming().updatedAt == request.time
-        && incoming().id == existing().id
-        && (
-          isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly([
-            'status', 'nama', 'hp', 'jenisPekerjaan', 'sistemKerja', 'lokasi', 'estimasiLuas', 'catatanAdmin', 'payload', 'updatedAt'
-          ])
-        );
+      allow create: if isValidId(requestId) && isValidBuilderRequest(incoming()) && incoming().id == requestId && incoming().createdAt == request.time && incoming().updatedAt == request.time && isAdmin();
+      allow update: if isValidBuilderRequest(incoming()) && isValidId(requestId) && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time && incoming().id == existing().id && (
+        isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'nama', 'hp', 'jenisPekerjaan', 'sistemKerja', 'lokasi', 'estimasiLuas', 'catatanAdmin', 'payload', 'updatedAt'])
+      );
       allow delete: if isValidId(requestId) && isAdmin();
     }
 
-    // ---- Website Creation Requests (Public CREATE pending only; Admin full access) ----
     match /website_requests/{requestId} {
       allow get: if isValidId(requestId) && isAdmin();
       allow list: if isAdmin() && request.query.limit >= 1 && request.query.limit <= 300;
-      allow create: if isValidId(requestId)
-        && isValidWebsiteRequest(incoming())
-        && incoming().id == requestId
-        && incoming().createdAt == request.time
-        && incoming().updatedAt == request.time
-        && (
-          isAdmin() ||
-          (
-            isPublicCode(requestId, '^WEB-[A-Z0-9_\\-]{2,28}$')
-            && incoming().status == 'pending'
-            && (!('catatanAdmin' in incoming()) || incoming().catatanAdmin == '')
-            && isCleanPublicPayload(incoming())
-          )
-        );
-      allow update: if isValidWebsiteRequest(incoming())
-        && isValidId(requestId)
-        && incoming().createdAt == existing().createdAt
-        && incoming().updatedAt == request.time
-        && incoming().id == existing().id
-        && (
-          isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly([
-            'status', 'nama', 'hp', 'paket', 'namaUsaha', 'domainPilihan', 'ekstensiDomain', 'catatanAdmin', 'payload', 'updatedAt'
-          ])
-        );
+      allow create: if isValidId(requestId) && isValidWebsiteRequest(incoming()) && incoming().id == requestId && incoming().createdAt == request.time && incoming().updatedAt == request.time && isAdmin();
+      allow update: if isValidWebsiteRequest(incoming()) && isValidId(requestId) && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time && incoming().id == existing().id && (
+        isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'nama', 'hp', 'paket', 'namaUsaha', 'domainPilihan', 'ekstensiDomain', 'catatanAdmin', 'payload', 'updatedAt'])
+      );
       allow delete: if isValidId(requestId) && isAdmin();
     }
 
-    // ---- Used Electronics, Batteries & Scrap Purchase Requests (Public CREATE pending only; Admin full access) ----
     match /scrap_requests/{requestId} {
       allow get: if isValidId(requestId) && isAdmin();
       allow list: if isAdmin() && request.query.limit >= 1 && request.query.limit <= 300;
-      allow create: if isValidId(requestId)
-        && isValidScrapRequest(incoming())
-        && incoming().id == requestId
-        && incoming().createdAt == request.time
-        && incoming().updatedAt == request.time
-        && (
-          isAdmin() ||
-          (
-            isPublicCode(requestId, '^BKS-[A-Z0-9_\\-]{2,28}$')
-            && incoming().status == 'pending'
-            && (!('catatanAdmin' in incoming()) || incoming().catatanAdmin == '')
-            && isCleanPublicPayload(incoming())
-          )
-        );
-      allow update: if isValidScrapRequest(incoming())
-        && isValidId(requestId)
-        && incoming().createdAt == existing().createdAt
-        && incoming().updatedAt == request.time
-        && incoming().id == existing().id
-        && (
-          isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly([
-            'status', 'nama', 'hp', 'jenisBarang', 'perkiraanBerat', 'lokasi', 'catatanAdmin', 'payload', 'updatedAt'
-          ])
-        );
+      allow create: if isValidId(requestId) && isValidScrapRequest(incoming()) && incoming().id == requestId && incoming().createdAt == request.time && incoming().updatedAt == request.time && isAdmin();
+      allow update: if isValidScrapRequest(incoming()) && isValidId(requestId) && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time && incoming().id == existing().id && (
+        isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'nama', 'hp', 'jenisBarang', 'perkiraanBerat', 'lokasi', 'catatanAdmin', 'payload', 'updatedAt'])
+      );
       allow delete: if isValidId(requestId) && isAdmin();
     }
 
-    // ---- Internal Shipments (Admin ONLY) ----
+    // ---- Internal Shipments, Customers, Sales (Admin ONLY) ----
     match /shipments/{shipmentId} {
       allow get: if isValidId(shipmentId) && isAdmin();
       allow list: if isAdmin() && request.query.limit >= 1 && request.query.limit <= 300;
@@ -512,7 +449,6 @@ service cloud.firestore {
       allow delete: if isValidId(shipmentId) && isAdmin();
     }
 
-    // ---- Private Customer PII (Admin ONLY) ----
     match /customers/{customerId} {
       allow get: if isValidId(customerId) && isAdmin();
       allow list: if isAdmin() && request.query.limit >= 1 && request.query.limit <= 300;
@@ -523,7 +459,6 @@ service cloud.firestore {
       allow delete: if isValidId(customerId) && isAdmin();
     }
 
-    // ---- Internal Sales / Invoices (Admin ONLY) ----
     match /sales/{saleId} {
       allow get: if isValidId(saleId) && isAdmin();
       allow list: if isAdmin() && request.query.limit >= 1 && request.query.limit <= 300;
@@ -532,6 +467,119 @@ service cloud.firestore {
         isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'payload', 'updatedAt'])
       );
       allow delete: if isValidId(saleId) && isAdmin();
+    }
+
+    // ---- SOLAP AI COMPANY Collections (Verified CEO / Admin ONLY) ----
+    match /users_roles/{recordId} {
+      allow get: if isValidId(recordId) && isAdmin();
+      allow list: if isAdmin() && request.query.limit >= 1 && request.query.limit <= 300;
+      allow create: if isValidId(recordId) && isValidCompanyGenericRecord(incoming()) && incoming().updatedAt == request.time && incoming().id == recordId && isAdmin();
+      allow update: if isValidCompanyGenericRecord(incoming()) && isValidId(recordId) && incoming().updatedAt == request.time && incoming().id == existing().id && isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'summary', 'payload', 'updatedAt']);
+      allow delete: if isValidId(recordId) && isAdmin();
+    }
+
+    match /transactions/{recordId} {
+      allow get: if isValidId(recordId) && isAdmin();
+      allow list: if isAdmin() && request.query.limit >= 1 && request.query.limit <= 300;
+      allow create: if isValidId(recordId) && isValidCompanyGenericRecord(incoming()) && incoming().updatedAt == request.time && incoming().id == recordId && isAdmin();
+      allow update: if isValidCompanyGenericRecord(incoming()) && isValidId(recordId) && incoming().updatedAt == request.time && incoming().id == existing().id && isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'summary', 'payload', 'updatedAt']);
+      allow delete: if isValidId(recordId) && isAdmin();
+    }
+
+    match /expenses/{recordId} {
+      allow get: if isValidId(recordId) && isAdmin();
+      allow list: if isAdmin() && request.query.limit >= 1 && request.query.limit <= 300;
+      allow create: if isValidId(recordId) && isValidCompanyGenericRecord(incoming()) && incoming().updatedAt == request.time && incoming().id == recordId && isAdmin();
+      allow update: if isValidCompanyGenericRecord(incoming()) && isValidId(recordId) && incoming().updatedAt == request.time && incoming().id == existing().id && isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'summary', 'payload', 'updatedAt']);
+      allow delete: if isValidId(recordId) && isAdmin();
+    }
+
+    match /receivables/{recordId} {
+      allow get: if isValidId(recordId) && isAdmin();
+      allow list: if isAdmin() && request.query.limit >= 1 && request.query.limit <= 300;
+      allow create: if isValidId(recordId) && isValidCompanyGenericRecord(incoming()) && incoming().updatedAt == request.time && incoming().id == recordId && isAdmin();
+      allow update: if isValidCompanyGenericRecord(incoming()) && isValidId(recordId) && incoming().updatedAt == request.time && incoming().id == existing().id && isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'summary', 'payload', 'updatedAt']);
+      allow delete: if isValidId(recordId) && isAdmin();
+    }
+
+    match /liabilities/{recordId} {
+      allow get: if isValidId(recordId) && isAdmin();
+      allow list: if isAdmin() && request.query.limit >= 1 && request.query.limit <= 300;
+      allow create: if isValidId(recordId) && isValidCompanyGenericRecord(incoming()) && incoming().updatedAt == request.time && incoming().id == recordId && isAdmin();
+      allow update: if isValidCompanyGenericRecord(incoming()) && isValidId(recordId) && incoming().updatedAt == request.time && incoming().id == existing().id && isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'summary', 'payload', 'updatedAt']);
+      allow delete: if isValidId(recordId) && isAdmin();
+    }
+
+    match /leads/{recordId} {
+      allow get: if isValidId(recordId) && isAdmin();
+      allow list: if isAdmin() && request.query.limit >= 1 && request.query.limit <= 300;
+      allow create: if isValidId(recordId) && isValidCompanyGenericRecord(incoming()) && incoming().updatedAt == request.time && incoming().id == recordId && isAdmin();
+      allow update: if isValidCompanyGenericRecord(incoming()) && isValidId(recordId) && incoming().updatedAt == request.time && incoming().id == existing().id && isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'summary', 'payload', 'updatedAt']);
+      allow delete: if isValidId(recordId) && isAdmin();
+    }
+
+    match /quotations/{recordId} {
+      allow get: if isValidId(recordId) && isAdmin();
+      allow list: if isAdmin() && request.query.limit >= 1 && request.query.limit <= 300;
+      allow create: if isValidId(recordId) && isValidCompanyGenericRecord(incoming()) && incoming().updatedAt == request.time && incoming().id == recordId && isAdmin();
+      allow update: if isValidCompanyGenericRecord(incoming()) && isValidId(recordId) && incoming().updatedAt == request.time && incoming().id == existing().id && isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'summary', 'payload', 'updatedAt']);
+      allow delete: if isValidId(recordId) && isAdmin();
+    }
+
+    match /orders/{recordId} {
+      allow get: if isValidId(recordId) && isAdmin();
+      allow list: if isAdmin() && request.query.limit >= 1 && request.query.limit <= 300;
+      allow create: if isValidId(recordId) && isValidCompanyGenericRecord(incoming()) && incoming().updatedAt == request.time && incoming().id == recordId && isAdmin();
+      allow update: if isValidCompanyGenericRecord(incoming()) && isValidId(recordId) && incoming().updatedAt == request.time && incoming().id == existing().id && isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'summary', 'payload', 'updatedAt']);
+      allow delete: if isValidId(recordId) && isAdmin();
+    }
+
+    match /vendors/{recordId} {
+      allow get: if isValidId(recordId) && isAdmin();
+      allow list: if isAdmin() && request.query.limit >= 1 && request.query.limit <= 300;
+      allow create: if isValidId(recordId) && isValidCompanyGenericRecord(incoming()) && incoming().updatedAt == request.time && incoming().id == recordId && isAdmin();
+      allow update: if isValidCompanyGenericRecord(incoming()) && isValidId(recordId) && incoming().updatedAt == request.time && incoming().id == existing().id && isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'summary', 'payload', 'updatedAt']);
+      allow delete: if isValidId(recordId) && isAdmin();
+    }
+
+    match /campaigns/{recordId} {
+      allow get: if isValidId(recordId) && isAdmin();
+      allow list: if isAdmin() && request.query.limit >= 1 && request.query.limit <= 300;
+      allow create: if isValidId(recordId) && isValidCompanyGenericRecord(incoming()) && incoming().updatedAt == request.time && incoming().id == recordId && isAdmin();
+      allow update: if isValidCompanyGenericRecord(incoming()) && isValidId(recordId) && incoming().updatedAt == request.time && incoming().id == existing().id && isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'summary', 'payload', 'updatedAt']);
+      allow delete: if isValidId(recordId) && isAdmin();
+    }
+
+    match /operations_tasks/{recordId} {
+      allow get: if isValidId(recordId) && isAdmin();
+      allow list: if isAdmin() && request.query.limit >= 1 && request.query.limit <= 300;
+      allow create: if isValidId(recordId) && isValidCompanyGenericRecord(incoming()) && incoming().updatedAt == request.time && incoming().id == recordId && isAdmin();
+      allow update: if isValidCompanyGenericRecord(incoming()) && isValidId(recordId) && incoming().updatedAt == request.time && incoming().id == existing().id && isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'summary', 'payload', 'updatedAt']);
+      allow delete: if isValidId(recordId) && isAdmin();
+    }
+
+    match /ceo_approvals/{recordId} {
+      allow get: if isValidId(recordId) && isAdmin();
+      allow list: if isAdmin() && request.query.limit >= 1 && request.query.limit <= 300;
+      allow create: if isValidId(recordId) && isValidCompanyGenericRecord(incoming()) && incoming().updatedAt == request.time && incoming().id == recordId && isAdmin();
+      allow update: if isValidCompanyGenericRecord(incoming()) && isValidId(recordId) && incoming().updatedAt == request.time && incoming().id == existing().id && isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'summary', 'payload', 'updatedAt']);
+      allow delete: if isValidId(recordId) && isAdmin();
+    }
+
+    match /ai_reports/{recordId} {
+      allow get: if isValidId(recordId) && isAdmin();
+      allow list: if isAdmin() && request.query.limit >= 1 && request.query.limit <= 300;
+      allow create: if isValidId(recordId) && isValidCompanyGenericRecord(incoming()) && incoming().updatedAt == request.time && incoming().id == recordId && isAdmin();
+      allow update: if isValidCompanyGenericRecord(incoming()) && isValidId(recordId) && incoming().updatedAt == request.time && incoming().id == existing().id && isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'summary', 'payload', 'updatedAt']);
+      allow delete: if isValidId(recordId) && isAdmin();
+    }
+
+    // Immutable append-only audit trail (NO updates or deletes allowed)
+    match /audit_logs/{recordId} {
+      allow get: if isValidId(recordId) && isAdmin();
+      allow list: if isAdmin() && request.query.limit >= 1 && request.query.limit <= 300;
+      allow create: if isValidId(recordId) && isValidCompanyAuditLog(incoming()) && incoming().createdAt == request.time && incoming().id == recordId && isAdmin();
+      allow update, delete: if false;
     }
 
     // ---- Settings (Public company profile; Admin-only workspace) ----

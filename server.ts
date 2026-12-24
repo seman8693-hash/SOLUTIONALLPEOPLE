@@ -4,6 +4,19 @@ import path from "path";
 import fs from "fs";
 import { GoogleGenAI } from "@google/genai";
 import { createServer as createViteServer } from "vite";
+import { CEO_EMAIL, optionalCeoAuth, requireCeoAuth } from "./server/auth.js";
+import {
+  runAuditorScanWithAi,
+  runCeoOrchestrationReport,
+  runExecutiveChat,
+} from "./server/ai-executives.js";
+import { buildCompanyMetrics } from "./server/finance-engine.js";
+import type {
+  ApprovalCategory,
+  AuditLogRecord,
+  CeoApprovalRecord,
+  ExecutiveRole,
+} from "./server/types.js";
 
 const app = express();
 const PORT = 3000;
@@ -85,63 +98,74 @@ const INITIAL_CUSTOMERS: any[] = [];
 const INITIAL_SALES: any[] = [];
 
 const INITIAL_CHATS: Record<string, any[]> = {};
-
-const INITIAL_AUTH = {
-  name: 'MASTER ADMIN',
-  user: 'admin',
-  pass: '123'
-};
-
-const INITIAL_COMPANY = {
-  nama: 'SOLUTION ALL PEOPLE',
-  slogan: 'SOLAP Cargo Pengiriman - Darat, Udara, Laut ke Seluruh Indonesia',
-  alamat: 'Palanyar, Kec. Cipeucang, Kabupaten Pandeglang, Banten 14722',
-  hp: '0856-9431-0979',
-  wa: '6285694310979',
-  email: 'procurement@solutionallpeople.co.id',
-  bank: 'BCA 8830192831 a/n Solution All People'
-};
-
 const INITIAL_SHIPMENTS: any[] = [];
-
 const INITIAL_SHIPPING_RATES: any[] = [];
-
 const INITIAL_VENDOR_RATES: any[] = [];
-
 const INITIAL_BOOKINGS: any[] = [];
-
 const INITIAL_BPJS_REQUESTS: any[] = [];
-
 const INITIAL_BUILDER_REQUESTS: any[] = [];
-
 const INITIAL_WEBSITE_REQUESTS: any[] = [];
-
 const INITIAL_SCRAP_REQUESTS: any[] = [];
 
-function computeBookingWeights(beratKgRaw: any, pRaw: any, lRaw: any, tRaw: any, modaRaw: any, divisorRaw?: any) {
-  const beratKg = Math.max(0, Number(beratKgRaw) || 0);
+const INITIAL_COMPANY = {
+  nama: "Solution All People (SOLAP)",
+  slogan: "One Solution, For Everyone",
+  alamat: "Palanyar, Kec. Cipeucang, Kabupaten Pandeglang, Banten 14722",
+  hp: "0856-9431-0979",
+  wa: "6285694310979",
+  email: "procurement@solutionallpeople.co.id",
+  bank: "BCA / Mandiri (Konfirmasi Admin SOLAP)",
+};
+
+function getLeadTimeBasis(moda: any): string {
+  const m = String(moda || "darat").toLowerCase();
+  if (m === "udara" || m === "air") return "Dihitung dari keberangkatan pesawat";
+  if (m === "laut" || m === "kapal" || m === "sea") return "Dihitung dari keberangkatan kapal";
+  return "Dihitung dari pickup";
+}
+
+function computeBookingWeights(
+  beratRaw: any,
+  pRaw: any,
+  lRaw: any,
+  tRaw: any,
+  moda: string,
+  customDiv?: any
+) {
+  const beratKg = Math.max(0, Number(beratRaw) || 0);
   const p = Math.max(0, Number(pRaw) || 0);
   const l = Math.max(0, Number(lRaw) || 0);
   const t = Math.max(0, Number(tRaw) || 0);
-  const moda = String(modaRaw || "darat").toLowerCase();
-  const parsedDiv = Number(divisorRaw);
+  const defaultDiv = moda === "udara" ? 6000 : 4000;
+  const divNum = Number(customDiv);
   const divisor =
-    parsedDiv === 4000 || parsedDiv === 5000 || parsedDiv === 6000
-      ? parsedDiv
-      : moda === "udara"
-      ? 6000
-      : 4000;
-  const volumeM3 = p > 0 && l > 0 && t > 0 ? Number(((p * l * t) / 1000000).toFixed(4)) : 0;
-  const beratVolumetrik = p > 0 && l > 0 && t > 0 ? Math.round(((p * l * t) / divisor) * 100) / 100 : 0;
+    Number.isFinite(divNum) && [4000, 5000, 6000].includes(divNum) ? divNum : defaultDiv;
+  const volumeM3 =
+    p > 0 && l > 0 && t > 0 ? Math.round(((p * l * t) / 1_000_000) * 1000) / 1000 : 0;
+  const beratVolumetrik =
+    p > 0 && l > 0 && t > 0 ? Math.ceil((p * l * t) / divisor) : 0;
   const beratChargeable = Math.max(beratKg, beratVolumetrik);
   return { beratKg, p, l, t, divisor, volumeM3, beratVolumetrik, beratChargeable };
 }
 
-function getLeadTimeBasis(modaRaw: any) {
-  const moda = String(modaRaw || "darat").toLowerCase();
-  if (moda === "udara") return "Dihitung dari keberangkatan pesawat";
-  if (moda === "laut" || moda === "kapal") return "Dihitung dari keberangkatan kapal";
-  return "Dihitung dari pickup";
+const INITIAL_AUTH = {
+  name: "CEO SOLUTION ALL PEOPLE",
+  email: CEO_EMAIL,
+};
+
+function defaultUsersRoles() {
+  const nowIso = new Date().toISOString();
+  return [
+    {
+      id: "USR-CEO",
+      email: CEO_EMAIL,
+      name: "CEO Solution All People",
+      role: "CEO",
+      active: true,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    },
+  ];
 }
 
 function getInitialDb() {
@@ -158,6 +182,21 @@ function getInitialDb() {
     builderRequests: INITIAL_BUILDER_REQUESTS,
     websiteRequests: INITIAL_WEBSITE_REQUESTS,
     scrapRequests: INITIAL_SCRAP_REQUESTS,
+    usersRoles: defaultUsersRoles(),
+    transactions: [],
+    expenses: [],
+    receivables: [],
+    liabilities: [],
+    leads: [],
+    quotations: [],
+    orders: [],
+    vendors: [],
+    campaigns: [],
+    operationsTasks: [],
+    auditLogs: [],
+    ceoApprovals: [],
+    aiReports: [],
+    aiConversations: [],
     auth: INITIAL_AUTH,
     company: INITIAL_COMPANY,
     kpiTarget: 100,
@@ -175,36 +214,46 @@ function readDb() {
       const raw = fs.readFileSync(DATA_FILE, "utf-8");
       const parsed = JSON.parse(raw);
       let changed = false;
-      if (!Array.isArray(parsed.shipments)) {
-        parsed.shipments = INITIAL_SHIPMENTS;
+      const requiredArrays: Array<[string, any[]]> = [
+        ["products", INITIAL_PRODUCTS],
+        ["customers", INITIAL_CUSTOMERS],
+        ["sales", INITIAL_SALES],
+        ["shipments", INITIAL_SHIPMENTS],
+        ["shippingRates", INITIAL_SHIPPING_RATES],
+        ["vendorRates", INITIAL_VENDOR_RATES],
+        ["bookings", INITIAL_BOOKINGS],
+        ["bpjsRequests", INITIAL_BPJS_REQUESTS],
+        ["builderRequests", INITIAL_BUILDER_REQUESTS],
+        ["websiteRequests", INITIAL_WEBSITE_REQUESTS],
+        ["scrapRequests", INITIAL_SCRAP_REQUESTS],
+        ["usersRoles", defaultUsersRoles()],
+        ["transactions", []],
+        ["expenses", []],
+        ["receivables", []],
+        ["liabilities", []],
+        ["leads", []],
+        ["quotations", []],
+        ["orders", []],
+        ["vendors", []],
+        ["campaigns", []],
+        ["operationsTasks", []],
+        ["auditLogs", []],
+        ["ceoApprovals", []],
+        ["aiReports", []],
+        ["aiConversations", []],
+      ];
+      for (const [k, defVal] of requiredArrays) {
+        if (!Array.isArray(parsed[k])) {
+          parsed[k] = defVal;
+          changed = true;
+        }
+      }
+      if (!parsed.usersRoles.some((u: any) => String(u?.email || "").toLowerCase() === CEO_EMAIL)) {
+        parsed.usersRoles = [...defaultUsersRoles(), ...parsed.usersRoles];
         changed = true;
       }
-      if (!Array.isArray(parsed.shippingRates)) {
-        parsed.shippingRates = INITIAL_SHIPPING_RATES;
-        changed = true;
-      }
-      if (!Array.isArray(parsed.vendorRates)) {
-        parsed.vendorRates = INITIAL_VENDOR_RATES;
-        changed = true;
-      }
-      if (!Array.isArray(parsed.bookings)) {
-        parsed.bookings = INITIAL_BOOKINGS;
-        changed = true;
-      }
-      if (!Array.isArray(parsed.bpjsRequests)) {
-        parsed.bpjsRequests = INITIAL_BPJS_REQUESTS;
-        changed = true;
-      }
-      if (!Array.isArray(parsed.builderRequests)) {
-        parsed.builderRequests = INITIAL_BUILDER_REQUESTS;
-        changed = true;
-      }
-      if (!Array.isArray(parsed.websiteRequests)) {
-        parsed.websiteRequests = INITIAL_WEBSITE_REQUESTS;
-        changed = true;
-      }
-      if (!Array.isArray(parsed.scrapRequests)) {
-        parsed.scrapRequests = INITIAL_SCRAP_REQUESTS;
+      if (parsed.auth && "pass" in parsed.auth) {
+        parsed.auth = { name: String(parsed.auth.name || "CEO SOLUTION ALL PEOPLE"), email: CEO_EMAIL };
         changed = true;
       }
       if (typeof parsed.kpiTarget !== "number") {
@@ -277,7 +326,10 @@ function sanitizeStorePatch(body: any) {
   }
   if ("auth" in body) {
     if (!body.auth || typeof body.auth !== "object" || Array.isArray(body.auth) || hasBadKey(body.auth)) return null;
-    patch.auth = body.auth;
+    patch.auth = {
+      name: stripCtrl(String(body.auth.name || "CEO SOLUTION ALL PEOPLE"), 80) || "CEO SOLUTION ALL PEOPLE",
+      email: CEO_EMAIL,
+    };
   }
   if ("company" in body) {
     if (!body.company || typeof body.company !== "object" || Array.isArray(body.company) || hasBadKey(body.company)) return null;
@@ -482,14 +534,35 @@ function sanitizeStorePatch(body: any) {
   return patch;
 }
 
+function sanitizeDbForResponse(db: Record<string, any>, isCeo: boolean) {
+  if (isCeo) {
+    const clone = { ...db };
+    clone.auth = { name: String(db.auth?.name || "CEO SOLUTION ALL PEOPLE"), email: CEO_EMAIL };
+    return clone;
+  }
+  // Public storefront receives ONLY public Cargo config & rates (zero private PII/financials)
+  return {
+    products: [],
+    shippingRates: Array.isArray(db.shippingRates) ? db.shippingRates : [],
+    company: db.company || INITIAL_COMPANY,
+    promoBanner: db.promoBanner || null,
+    showcase: db.showcase || null,
+    ftlConfig: db.ftlConfig || null,
+    kpiTarget: 100,
+    kriLimit: 5,
+    updatedAt: db.updatedAt || new Date().toISOString(),
+  };
+}
+
 // Routes
-app.get("/api/store-data", (req, res) => {
+app.get("/api/store-data", async (req, res) => {
   res.setHeader("Cache-Control", "no-store");
+  const ceo = await optionalCeoAuth(req);
   const db = readDb();
-  res.json(db);
+  res.json(sanitizeDbForResponse(db, Boolean(ceo)));
 });
 
-app.post("/api/store-data", verifySameOrigin, (req, res) => {
+app.post("/api/store-data", verifySameOrigin, requireCeoAuth, (req, res) => {
   const patch = sanitizeStorePatch(req.body);
   if (!patch) {
     return res.status(400).json({ error: "Payload data toko tidak valid." });
@@ -501,10 +574,10 @@ app.post("/api/store-data", verifySameOrigin, (req, res) => {
     updatedAt: new Date().toISOString()
   };
   writeDb(newDb);
-  res.json({ success: true, db: newDb });
+  res.json({ success: true, db: sanitizeDbForResponse(newDb, true) });
 });
 
-app.post("/api/products", verifySameOrigin, (req, res) => {
+app.post("/api/products", verifySameOrigin, requireCeoAuth, (req, res) => {
   const { products } = req.body || {};
   if (Array.isArray(products) && products.length <= 1000) {
     const db = readDb();
@@ -516,10 +589,963 @@ app.post("/api/products", verifySameOrigin, (req, res) => {
   res.status(400).json({ error: "Invalid products" });
 });
 
-app.post("/api/reset-data", verifySameOrigin, (req, res) => {
+app.post("/api/reset-data", verifySameOrigin, requireCeoAuth, (req, res) => {
   const defaultDb = getInitialDb();
   writeDb(defaultDb);
-  res.json({ success: true, db: defaultDb });
+  res.json({ success: true, db: sanitizeDbForResponse(defaultDb, true) });
+});
+
+// Public LTL/FTL resi tracking endpoint (zero PII returned)
+app.get("/api/shipments/track/:code", trackLimiter, (req, res) => {
+  res.setHeader("Cache-Control", "no-store");
+  const code = String(req.params.code || "").trim().toUpperCase();
+  if (!code) {
+    return res.status(400).json({ error: "Nomor resi atau kode tracking wajib diisi." });
+  }
+  const db = readDb();
+  const shipments = Array.isArray(db.shipments) ? db.shipments : [];
+  const foundShipment = shipments.find(
+    (s: any) =>
+      String(s?.noResi || "").toUpperCase() === code ||
+      String(s?.resi || "").toUpperCase() === code ||
+      String(s?.id || "").toUpperCase() === code ||
+      String(s?.bookingId || "").toUpperCase() === code ||
+      String(s?.noIssued || "").toUpperCase() === code
+  );
+  const bookings = Array.isArray(db.bookings) ? db.bookings : [];
+  const foundBooking = bookings.find(
+    (b: any) =>
+      String(b?.id || "").toUpperCase() === code ||
+      String(b?.noIssued || "").toUpperCase() === code ||
+      String(b?.shipmentId || "").toUpperCase() === code
+  );
+  if (!foundShipment && !foundBooking) {
+    return res.status(404).json({ error: `Resi atau Booking "${code}" tidak ditemukan.` });
+  }
+  return res.json({
+    success: true,
+    shipment: foundShipment
+      ? {
+          id: foundShipment.id,
+          noResi: foundShipment.noResi || foundShipment.resi || foundShipment.id,
+          status: foundShipment.status || "diproses",
+          tipeMuatan: foundShipment.tipeMuatan || foundBooking?.tipeMuatan || "ltl",
+          armadaFtlNama: foundShipment.armadaFtlNama || foundBooking?.armadaFtlNama || "",
+          asal: foundShipment.asal || foundBooking?.asal || "Tangerang Raya",
+          tujuan: foundShipment.tujuan || foundBooking?.tujuan || "-",
+          kurir: foundShipment.kurir || foundShipment.transporter || "SOLAP Cargo",
+          estimasiTiba: foundShipment.estimasiTiba || foundBooking?.estimasiTiba || "-",
+          catatan: foundShipment.catatan || foundShipment.posisiTerakhir || "",
+          updatedAt: foundShipment.updatedAt || "",
+        }
+      : null,
+    booking: foundBooking
+      ? {
+          id: foundBooking.id,
+          noIssued: foundBooking.noIssued || "",
+          status: foundBooking.status,
+          moda: foundBooking.moda,
+          tipeMuatan: foundBooking.tipeMuatan || "ltl",
+          armadaFtlNama: foundBooking.armadaFtlNama || "",
+          asal: foundBooking.asal,
+          tujuan: foundBooking.tujuan,
+          beratChargeable: foundBooking.beratChargeable,
+          volumeM3: foundBooking.volumeM3 || 0,
+          estimasiTiba: foundBooking.estimasiTiba || "",
+          leadTime: foundBooking.leadTime || "",
+          shipmentId: foundBooking.shipmentId || "",
+        }
+      : null,
+  });
+});
+
+// ================= SOLAP AI COMPANY ROUTES (CEO AUTH REQUIRED) =================
+
+function appendAudit(
+  db: Record<string, any>,
+  entry: Omit<AuditLogRecord, "id" | "timestamp">
+) {
+  const log: AuditLogRecord = {
+    id: `LOG-${Date.now()}-${Math.floor(100 + Math.random() * 899)}`,
+    timestamp: new Date().toISOString(),
+    ...entry,
+  };
+  const existing = Array.isArray(db.auditLogs) ? db.auditLogs : [];
+  db.auditLogs = [log, ...existing].slice(0, 1000);
+  return log;
+}
+
+const EDITABLE_COLLECTIONS = new Set([
+  "usersRoles",
+  "transactions",
+  "expenses",
+  "receivables",
+  "liabilities",
+  "leads",
+  "quotations",
+  "orders",
+  "vendors",
+  "campaigns",
+  "operationsTasks",
+]);
+
+app.get("/api/company/state", requireCeoAuth, (req, res) => {
+  res.setHeader("Cache-Control", "no-store");
+  const db = readDb();
+  const metrics = buildCompanyMetrics(db);
+  return res.json({
+    db: sanitizeDbForResponse(db, true),
+    metrics,
+    ceoUser: (req as any).ceoUser,
+  });
+});
+
+app.get("/api/company/metrics", requireCeoAuth, (req, res) => {
+  res.setHeader("Cache-Control", "no-store");
+  const db = readDb();
+  return res.json(buildCompanyMetrics(db));
+});
+
+app.post("/api/company/records/:collection", verifySameOrigin, requireCeoAuth, (req, res) => {
+  const col = String(req.params.collection || "");
+  if (!EDITABLE_COLLECTIONS.has(col)) {
+    return res.status(400).json({ error: "Koleksi modul bisnis tidak valid." });
+  }
+  const body = req.body || {};
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    return res.status(400).json({ error: "Payload data tidak valid." });
+  }
+  const db = readDb();
+  const ceo = (req as any).ceoUser;
+  const nowIso = new Date().toISOString();
+  const todayStr = nowIso.slice(0, 10);
+  const idPrefixMap: Record<string, string> = {
+    usersRoles: "USR",
+    transactions: "TRX",
+    expenses: "EXP",
+    receivables: "AR",
+    liabilities: "AP",
+    leads: "LED",
+    quotations: "QUO",
+    orders: "ORD",
+    vendors: "VND",
+    campaigns: "CMP",
+    operationsTasks: "OPS",
+  };
+  const id = `${idPrefixMap[col] || "REC"}-${Date.now().toString().slice(-6)}-${Math.floor(10 + Math.random() * 89)}`;
+  let record: Record<string, any> = { id, createdAt: nowIso, updatedAt: nowIso };
+  let createdApproval: CeoApprovalRecord | null = null;
+
+  if (col === "transactions") {
+    const tType = body.type === "expense" || body.type === "transfer" ? body.type : "income";
+    const amount = clampMoney(body.amount, 0);
+    const pStatus = body.paymentStatus === "paid" || body.paymentStatus === "partial" ? body.paymentStatus : "unpaid";
+    const description = stripCtrl(body.description, 240);
+    if (!description || amount <= 0) {
+      return res.status(400).json({ error: "Deskripsi dan nominal transaksi (> 0) wajib diisi." });
+    }
+    const needsCeoGate = tType === "transfer" || (tType === "expense" && pStatus === "paid");
+    record = {
+      ...record,
+      date: /^\d{4}-\d{2}-\d{2}$/.test(String(body.date || "")) ? String(body.date) : todayStr,
+      type: tType,
+      category: stripCtrl(body.category || "Cargo Operations", 80),
+      description,
+      amount,
+      paymentStatus: needsCeoGate ? "unpaid" : pStatus,
+      paidAmount: needsCeoGate ? 0 : pStatus === "paid" ? amount : clampMoney(body.paidAmount, 0, amount),
+      supportingEvidence: stripCtrl(body.supportingEvidence, 160),
+      responsiblePerson: stripCtrl(body.responsiblePerson || ceo.name, 100),
+      refId: stripCtrl(body.refId, 60),
+      sourceModule: stripCtrl(body.sourceModule || "Finance Management", 80),
+    };
+    if (needsCeoGate) {
+      createdApproval = {
+        id: `APR-${Date.now()}`,
+        category: "transfer_payment",
+        title: `Persetujuan Pembayaran/Transfer: ${description}`,
+        requestedBy: record.responsiblePerson,
+        amount,
+        problem: "Pembayaran keluar / transfer bank memerlukan otorisasi CEO sesuai Master Skill 2.0.",
+        verifiedFacts: `Transaksi ${record.id} (${tType}) sebesar Rp ${amount.toLocaleString("id-ID")}, bukti: ${record.supportingEvidence || "Belum dilampirkan"}.`,
+        assumptions: "Saldo kas mencukupi sesuai Available Cash di Dashboard CEO.",
+        financialImpact: `Pengurangan Available Cash sebesar Rp ${amount.toLocaleString("id-ID")}.`,
+        risks: record.supportingEvidence ? "Risiko normal operasional." : "Bukti dukung belum lengkap.",
+        recommendedAction: "Verifikasi bukti dukung lalu klik Setujui untuk melepaskan pembayaran.",
+        targetModule: "transactions",
+        targetEntityId: record.id,
+        payload: { desiredPaymentStatus: pStatus, desiredPaidAmount: amount },
+        status: "pending",
+        createdAt: nowIso,
+      };
+    }
+  } else if (col === "expenses") {
+    const amount = clampMoney(body.amount, 0);
+    const description = stripCtrl(body.description, 240);
+    if (!description || amount <= 0) {
+      return res.status(400).json({ error: "Deskripsi dan nominal biaya (> 0) wajib diisi." });
+    }
+    const cat = ["fixed", "variable", "cogs", "vendor", "marketing", "admin"].includes(String(body.category))
+      ? String(body.category)
+      : "variable";
+    const wantPaidNow = body.paymentStatus === "paid";
+    record = {
+      ...record,
+      date: /^\d{4}-\d{2}-\d{2}$/.test(String(body.date || "")) ? String(body.date) : todayStr,
+      category: cat,
+      description,
+      vendorId: stripCtrl(body.vendorId, 60),
+      vendorName: stripCtrl(body.vendorName, 120),
+      amount,
+      paymentStatus: "unpaid",
+      paidAmount: 0,
+      evidenceRef: stripCtrl(body.evidenceRef, 160),
+      approvedByCeo: false,
+      approvalId: "",
+      responsiblePerson: stripCtrl(body.responsiblePerson || ceo.name, 100),
+    };
+    if (wantPaidNow || body.requestApproval === true) {
+      const aprId = `APR-${Date.now()}`;
+      record.approvalId = aprId;
+      createdApproval = {
+        id: aprId,
+        category: "transfer_payment",
+        title: `Persetujuan Pembayaran Biaya: ${description}`,
+        requestedBy: record.responsiblePerson,
+        amount,
+        problem: "Pembayaran biaya memerlukan persetujuan CEO sebelum kas keluar dicatat lunas.",
+        verifiedFacts: `Biaya ${record.id} kategori ${cat} nominal Rp ${amount.toLocaleString("id-ID")} (Vendor: ${record.vendorName || "-"}).`,
+        assumptions: "Tagihan sesuai kesepakatan operasional SOLAP.",
+        financialImpact: `Menambah Total Expenses & mengurangi kas sebesar Rp ${amount.toLocaleString("id-ID")}.`,
+        risks: record.evidenceRef ? "Bukti tersedia." : "Belum ada nomor kwitansi/bukti.",
+        recommendedAction: "Setujui di Approval Center untuk mencatat pembayaran & transaksi keluar.",
+        targetModule: "expenses",
+        targetEntityId: record.id,
+        status: "pending",
+        createdAt: nowIso,
+      };
+    }
+  } else if (col === "receivables") {
+    const customerName = stripCtrl(body.customerName, 140);
+    const amount = clampMoney(body.amount, 0);
+    if (!customerName || amount <= 0) {
+      return res.status(400).json({ error: "Nama pelanggan dan nominal piutang (> 0) wajib diisi." });
+    }
+    const paidAmount = clampMoney(body.paidAmount, 0, amount);
+    const balance = Math.max(0, amount - paidAmount);
+    record = {
+      ...record,
+      customerName,
+      invoiceId: stripCtrl(body.invoiceId, 60),
+      bookingId: stripCtrl(body.bookingId, 60),
+      amount,
+      paidAmount,
+      balance,
+      dueDate: stripCtrl(body.dueDate || todayStr, 20),
+      status: balance === 0 ? "paid" : paidAmount > 0 ? "partial" : body.status === "overdue" ? "overdue" : "open",
+      notes: stripCtrl(body.notes, 300),
+    };
+  } else if (col === "liabilities") {
+    const vendorName = stripCtrl(body.vendorName, 140);
+    const amount = clampMoney(body.amount, 0);
+    if (!vendorName || amount <= 0) {
+      return res.status(400).json({ error: "Nama vendor dan nominal liabilitas (> 0) wajib diisi." });
+    }
+    const paidAmount = clampMoney(body.paidAmount, 0, amount);
+    const balance = Math.max(0, amount - paidAmount);
+    record = {
+      ...record,
+      vendorName,
+      category: stripCtrl(body.category || "Vendor Cargo", 80),
+      description: stripCtrl(body.description || "Kewajiban pembayaran vendor", 200),
+      amount,
+      paidAmount,
+      balance,
+      dueDate: stripCtrl(body.dueDate || todayStr, 20),
+      status: balance === 0 ? "paid" : paidAmount > 0 ? "partial" : body.status === "overdue" ? "overdue" : "open",
+    };
+  } else if (col === "leads") {
+    const customerName = stripCtrl(body.customerName, 140);
+    const contact = stripCtrl(body.contact, 80);
+    const serviceRequirement = stripCtrl(body.serviceRequirement, 200);
+    if (!customerName || !contact || !serviceRequirement) {
+      return res.status(400).json({ error: "Nama pelanggan, kontak, dan kebutuhan layanan wajib diisi." });
+    }
+    const validStages = ["NEW LEAD", "CONTACTED", "QUALIFIED", "QUOTATION", "NEGOTIATION", "WON", "LOST"];
+    const stage = validStages.includes(String(body.stage || "").toUpperCase())
+      ? String(body.stage).toUpperCase()
+      : "NEW LEAD";
+    record = {
+      ...record,
+      customerName,
+      companyName: stripCtrl(body.companyName, 140),
+      contact,
+      serviceRequirement,
+      estimatedValue: clampMoney(body.estimatedValue, 0),
+      followUpDate: stripCtrl(body.followUpDate || todayStr, 20),
+      stage,
+      campaignId: stripCtrl(body.campaignId, 60),
+      notes: stripCtrl(body.notes, 400),
+      responsiblePerson: stripCtrl(body.responsiblePerson || "AI SALES", 100),
+    };
+  } else if (col === "quotations") {
+    const customerName = stripCtrl(body.customerName, 140);
+    const origin = stripCtrl(body.origin || "Tangerang Raya", 120);
+    const destination = stripCtrl(body.destination, 120);
+    if (!customerName || !destination) {
+      return res.status(400).json({ error: "Nama pelanggan dan tujuan pengiriman wajib diisi." });
+    }
+    const vendorCost = clampMoney(body.vendorCost, 0);
+    const sellingPrice = clampMoney(body.sellingPrice, 0);
+    record = {
+      ...record,
+      leadId: stripCtrl(body.leadId, 60),
+      customerName,
+      origin,
+      destination,
+      mode: stripCtrl(body.mode || "Darat LTL", 60),
+      weightOrFleet: stripCtrl(body.weightOrFleet, 80),
+      vendorCost,
+      sellingPrice,
+      estimatedMargin: sellingPrice - vendorCost,
+      validUntil: stripCtrl(body.validUntil || todayStr, 20),
+      status: ["draft", "sent", "accepted", "rejected"].includes(String(body.status)) ? String(body.status) : "draft",
+      createdByAi: Boolean(body.createdByAi),
+      notes: stripCtrl(body.notes, 400),
+    };
+  } else if (col === "orders") {
+    const customerName = stripCtrl(body.customerName, 140);
+    const amount = clampMoney(body.amount, 0);
+    if (!customerName || amount <= 0) {
+      return res.status(400).json({ error: "Nama pelanggan dan nominal order (> 0) wajib diisi." });
+    }
+    const vendorCost = clampMoney(body.vendorCost, 0);
+    record = {
+      ...record,
+      quotationId: stripCtrl(body.quotationId, 60),
+      bookingId: stripCtrl(body.bookingId, 60),
+      invoiceId: stripCtrl(body.invoiceId, 60),
+      customerName,
+      description: stripCtrl(body.description || "Order Cargo SOLAP", 240),
+      amount,
+      vendorCost,
+      grossMargin: amount - vendorCost,
+      status: ["confirmed", "in_progress", "completed", "cancelled"].includes(String(body.status))
+        ? String(body.status)
+        : "confirmed",
+      orderDate: stripCtrl(body.orderDate || todayStr, 20),
+    };
+  } else if (col === "vendors") {
+    const name = stripCtrl(body.name, 140);
+    if (!name) {
+      return res.status(400).json({ error: "Nama vendor/transporter wajib diisi." });
+    }
+    record = {
+      ...record,
+      name,
+      serviceType: stripCtrl(body.serviceType || "Cargo Darat / FTL", 100),
+      routes: stripCtrl(body.routes, 240),
+      contact: stripCtrl(body.contact, 80),
+      pic: stripCtrl(body.pic, 100),
+      paymentTerms: stripCtrl(body.paymentTerms || "COD / Tempo", 80),
+      rating: Math.min(5, Math.max(1, Number(body.rating) || 5)),
+      status: body.status === "inactive" ? "inactive" : "active",
+      notes: stripCtrl(body.notes, 300),
+    };
+  } else if (col === "campaigns") {
+    const name = stripCtrl(body.name, 140);
+    const channel = stripCtrl(body.channel || "Organik / WhatsApp", 80);
+    if (!name) {
+      return res.status(400).json({ error: "Nama kampanye wajib diisi." });
+    }
+    const budget = clampMoney(body.budget, 0);
+    const isPaidAd = Boolean(body.isPaidAd) || (/ads|iklan|meta|google|tiktok/i.test(channel) && budget > 0);
+    const wantActive = body.status === "active";
+    record = {
+      ...record,
+      name,
+      channel,
+      budget,
+      spent: clampMoney(body.spent, 0),
+      leadsCount: Math.max(0, Math.round(Number(body.leadsCount) || 0)),
+      qualifiedLeadsCount: Math.max(0, Math.round(Number(body.qualifiedLeadsCount) || 0)),
+      ordersCount: Math.max(0, Math.round(Number(body.ordersCount) || 0)),
+      attributedRevenue: clampMoney(body.attributedRevenue, 0),
+      status: isPaidAd ? "pending_approval" : wantActive ? "active" : "draft",
+      paidAdApprovalId: "",
+      startDate: stripCtrl(body.startDate || todayStr, 20),
+      endDate: stripCtrl(body.endDate, 20),
+      notes: stripCtrl(body.notes, 300),
+    };
+    if (isPaidAd) {
+      const aprId = `APR-${Date.now()}`;
+      record.paidAdApprovalId = aprId;
+      createdApproval = {
+        id: aprId,
+        category: "paid_ad",
+        title: `Persetujuan Iklan Berbayar: ${name}`,
+        requestedBy: "AI CMO",
+        amount: budget,
+        problem: "Publikasi iklan berbayar memerlukan persetujuan CEO sesuai Master Skill 2.0.",
+        verifiedFacts: `Kampanye ${name} via ${channel} dengan anggaran Rp ${budget.toLocaleString("id-ID")}.`,
+        assumptions: "Target akuisisi pelanggan cargo (LTL/FTL) dengan atribusi lead terukur.",
+        financialImpact: `Komitmen anggaran marketing maksimal Rp ${budget.toLocaleString("id-ID")}.`,
+        risks: "Risiko pembakaran anggaran jika CAC melebihi margin order.",
+        recommendedAction: "Setujui kampanye bila target pasar dan materi promosi sudah diverifikasi.",
+        targetModule: "campaigns",
+        targetEntityId: record.id,
+        status: "pending",
+        createdAt: nowIso,
+      };
+    }
+  } else if (col === "operationsTasks") {
+    const title = stripCtrl(body.title, 160);
+    if (!title) {
+      return res.status(400).json({ error: "Judul tugas operasional wajib diisi." });
+    }
+    record = {
+      ...record,
+      title,
+      sopRef: stripCtrl(body.sopRef, 80),
+      assignee: stripCtrl(body.assignee || "Tim Operasional", 100),
+      priority: ["low", "medium", "high", "critical"].includes(String(body.priority))
+        ? String(body.priority)
+        : "medium",
+      status: ["todo", "in_progress", "blocked", "done"].includes(String(body.status))
+        ? String(body.status)
+        : "todo",
+      dueDate: stripCtrl(body.dueDate || todayStr, 20),
+      notes: stripCtrl(body.notes, 400),
+    };
+  } else if (col === "usersRoles") {
+    const email = stripCtrl(body.email, 120).toLowerCase();
+    const name = stripCtrl(body.name, 120);
+    if (!email || !name) {
+      return res.status(400).json({ error: "Email dan nama pengguna wajib diisi." });
+    }
+    record = {
+      ...record,
+      email,
+      name,
+      role: ["CEO", "ADMIN", "OPERATOR", "AUDITOR"].includes(String(body.role)) ? String(body.role) : "OPERATOR",
+      active: body.active !== false,
+    };
+  }
+
+  db[col] = [record, ...(Array.isArray(db[col]) ? db[col] : [])];
+  if (createdApproval) {
+    db.ceoApprovals = [createdApproval, ...(Array.isArray(db.ceoApprovals) ? db.ceoApprovals : [])];
+  }
+  appendAudit(db, {
+    actor: ceo.email,
+    actorRole: "CEO",
+    action: "CREATE_RECORD",
+    module: col,
+    entityId: record.id,
+    severity: createdApproval ? "warning" : "info",
+    summary: `Menambahkan ${col} (${record.id})${createdApproval ? ` — menunggu CEO Approval (${createdApproval.id})` : ""}.`,
+  });
+  db.updatedAt = nowIso;
+  writeDb(db);
+  return res.json({
+    success: true,
+    record,
+    approvalCreated: createdApproval,
+    metrics: buildCompanyMetrics(db),
+  });
+});
+
+app.patch("/api/company/records/:collection/:id", verifySameOrigin, requireCeoAuth, (req, res) => {
+  const col = String(req.params.collection || "");
+  const id = String(req.params.id || "");
+  if (!EDITABLE_COLLECTIONS.has(col) || !id) {
+    return res.status(400).json({ error: "Parameter koleksi atau ID tidak valid." });
+  }
+  const db = readDb();
+  const list = Array.isArray(db[col]) ? db[col] : [];
+  const idx = list.findIndex((r: any) => r?.id === id);
+  if (idx < 0) {
+    return res.status(404).json({ error: `Data ${id} tidak ditemukan di ${col}.` });
+  }
+  const existing = list[idx];
+  const patch = req.body && typeof req.body === "object" && !Array.isArray(req.body) ? req.body : {};
+  const nowIso = new Date().toISOString();
+  const ceo = (req as any).ceoUser;
+
+  // Enforce CEO approval gate on expense payout & paid ads activation
+  if (col === "expenses" && patch.paymentStatus === "paid" && !existing.approvedByCeo) {
+    return res.status(409).json({
+      error: "Pengeluaran hanya boleh berstatus LUNAS setelah disetujui melalui CEO Approval Center.",
+    });
+  }
+  if (col === "campaigns" && patch.status === "active" && /ads|iklan|meta|google|tiktok/i.test(String(existing.channel || "")) && !existing.paidAdApprovalId) {
+    return res.status(409).json({
+      error: "Kampanye iklan berbayar wajib mendapat persetujuan CEO di Approval Center.",
+    });
+  }
+
+  const updated = { ...existing, ...patch, id: existing.id, updatedAt: nowIso };
+  if (col === "receivables" || col === "liabilities") {
+    const amt = clampMoney(updated.amount, existing.amount || 0);
+    const paid = clampMoney(updated.paidAmount, 0, amt);
+    updated.amount = amt;
+    updated.paidAmount = paid;
+    updated.balance = Math.max(0, amt - paid);
+    updated.status = updated.balance === 0 ? "paid" : paid > 0 ? "partial" : updated.status === "overdue" ? "overdue" : "open";
+  }
+  if (col === "quotations") {
+    updated.estimatedMargin = clampMoney(updated.sellingPrice, 0) - clampMoney(updated.vendorCost, 0);
+  }
+  if (col === "orders") {
+    updated.grossMargin = clampMoney(updated.amount, 0) - clampMoney(updated.vendorCost, 0);
+  }
+
+  list[idx] = updated;
+  db[col] = list;
+  appendAudit(db, {
+    actor: ceo.email,
+    actorRole: "CEO",
+    action: "UPDATE_RECORD",
+    module: col,
+    entityId: id,
+    severity: "info",
+    summary: `Memperbarui ${col} (${id}).`,
+  });
+  db.updatedAt = nowIso;
+  writeDb(db);
+  return res.json({ success: true, record: updated, metrics: buildCompanyMetrics(db) });
+});
+
+app.post("/api/company/quotations/:id/convert", verifySameOrigin, requireCeoAuth, (req, res) => {
+  const id = String(req.params.id || "");
+  const db = readDb();
+  const quotations = Array.isArray(db.quotations) ? db.quotations : [];
+  const qIdx = quotations.findIndex((q: any) => q?.id === id);
+  if (qIdx < 0) return res.status(404).json({ error: "Quotation tidak ditemukan." });
+  const q = quotations[qIdx];
+  const nowIso = new Date().toISOString();
+  const ceo = (req as any).ceoUser;
+
+  q.status = "accepted";
+  q.updatedAt = nowIso;
+  const orderId = `ORD-${Date.now().toString().slice(-6)}`;
+  const order = {
+    id: orderId,
+    quotationId: q.id,
+    customerName: q.customerName,
+    description: `${q.mode || "Cargo"}: ${q.origin} -> ${q.destination} (${q.weightOrFleet || "-"})`,
+    amount: clampMoney(q.sellingPrice, 0),
+    vendorCost: clampMoney(q.vendorCost, 0),
+    grossMargin: clampMoney(q.sellingPrice, 0) - clampMoney(q.vendorCost, 0),
+    status: "confirmed",
+    orderDate: nowIso.slice(0, 10),
+    updatedAt: nowIso,
+  };
+  db.orders = [order, ...(Array.isArray(db.orders) ? db.orders : [])];
+
+  if (order.amount > 0) {
+    const ar = {
+      id: `AR-${Date.now().toString().slice(-6)}`,
+      customerName: q.customerName,
+      amount: order.amount,
+      paidAmount: 0,
+      balance: order.amount,
+      dueDate: nowIso.slice(0, 10),
+      status: "open",
+      notes: `Piutang otomatis dari Order ${orderId}`,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    };
+    db.receivables = [ar, ...(Array.isArray(db.receivables) ? db.receivables : [])];
+  }
+
+  appendAudit(db, {
+    actor: ceo.email,
+    actorRole: "CEO",
+    action: "CONVERT_QUOTATION",
+    module: "orders",
+    entityId: orderId,
+    severity: "info",
+    summary: `Konversi Quotation ${q.id} menjadi Confirmed Order ${orderId}.`,
+  });
+  db.updatedAt = nowIso;
+  writeDb(db);
+  return res.json({ success: true, order, metrics: buildCompanyMetrics(db) });
+});
+
+app.post("/api/company/records/:collection/:id/request-delete", verifySameOrigin, requireCeoAuth, (req, res) => {
+  const col = String(req.params.collection || "");
+  const id = String(req.params.id || "");
+  if (!EDITABLE_COLLECTIONS.has(col) || !id) {
+    return res.status(400).json({ error: "Target penghapusan tidak valid." });
+  }
+  const db = readDb();
+  const ceo = (req as any).ceoUser;
+  const nowIso = new Date().toISOString();
+  const reason = stripCtrl(req.body?.reason || "Permintaan hapus permanen catatan bisnis", 240);
+  const approval: CeoApprovalRecord = {
+    id: `APR-DEL-${Date.now()}`,
+    category: "permanent_delete",
+    title: `Hapus Permanen ${col} #${id}`,
+    requestedBy: ceo.email,
+    amount: 0,
+    problem: reason,
+    verifiedFacts: `Target data ${id} di modul ${col}.`,
+    assumptions: "Penghapusan permanen bersifat irreversible sesuai Master Skill 2.0.",
+    financialImpact: "Data akan dihapus dari laporan berjalan.",
+    risks: "Kehilangan histori bila bukan entri duplikat/batal.",
+    recommendedAction: "Setujui hanya jika data benar-benar tidak valid atau duplikat.",
+    targetModule: col,
+    targetEntityId: id,
+    status: "pending",
+    createdAt: nowIso,
+  };
+  db.ceoApprovals = [approval, ...(Array.isArray(db.ceoApprovals) ? db.ceoApprovals : [])];
+  appendAudit(db, {
+    actor: ceo.email,
+    actorRole: "CEO",
+    action: "REQUEST_DELETE",
+    module: "ceoApprovals",
+    entityId: approval.id,
+    severity: "warning",
+    summary: `Mengajukan izin hapus permanen ${col}/${id} ke CEO Approval Center.`,
+  });
+  db.updatedAt = nowIso;
+  writeDb(db);
+  return res.json({ success: true, approval, metrics: buildCompanyMetrics(db) });
+});
+
+app.post("/api/company/approvals/request", verifySameOrigin, requireCeoAuth, (req, res) => {
+  const body = req.body || {};
+  const validCats: ApprovalCategory[] = [
+    "transfer_payment",
+    "financial_commitment",
+    "contract",
+    "paid_ad",
+    "refund",
+    "production_change",
+    "permanent_delete",
+  ];
+  const category: ApprovalCategory = validCats.includes(body.category)
+    ? body.category
+    : "financial_commitment";
+  const title = stripCtrl(body.title, 180);
+  if (!title) return res.status(400).json({ error: "Judul pengajuan persetujuan wajib diisi." });
+  const db = readDb();
+  const ceo = (req as any).ceoUser;
+  const nowIso = new Date().toISOString();
+  const approval: CeoApprovalRecord = {
+    id: `APR-${Date.now()}`,
+    category,
+    title,
+    requestedBy: stripCtrl(body.requestedBy || ceo.email, 100),
+    amount: clampMoney(body.amount, 0),
+    problem: stripCtrl(body.problem || "Keputusan membutuhkan otorisasi CEO manusia.", 400),
+    verifiedFacts: stripCtrl(body.verifiedFacts || "-", 400),
+    assumptions: stripCtrl(body.assumptions || "-", 300),
+    financialImpact: stripCtrl(body.financialImpact || "-", 300),
+    risks: stripCtrl(body.risks || "-", 300),
+    recommendedAction: stripCtrl(body.recommendedAction || "Tinjau dan putuskan oleh CEO.", 300),
+    targetModule: stripCtrl(body.targetModule || "General", 80),
+    targetEntityId: stripCtrl(body.targetEntityId || "", 80),
+    status: "pending",
+    createdAt: nowIso,
+  };
+  db.ceoApprovals = [approval, ...(Array.isArray(db.ceoApprovals) ? db.ceoApprovals : [])];
+  appendAudit(db, {
+    actor: ceo.email,
+    actorRole: "CEO",
+    action: "CREATE_APPROVAL_REQUEST",
+    module: "ceoApprovals",
+    entityId: approval.id,
+    severity: "info",
+    summary: `Pengajuan CEO Approval baru: ${approval.title}`,
+  });
+  db.updatedAt = nowIso;
+  writeDb(db);
+  return res.json({ success: true, approval, metrics: buildCompanyMetrics(db) });
+});
+
+app.post("/api/company/approvals/:id/decide", verifySameOrigin, requireCeoAuth, (req, res) => {
+  const id = String(req.params.id || "");
+  const decision = req.body?.decision === "approved" ? "approved" : req.body?.decision === "rejected" ? "rejected" : null;
+  if (!decision) return res.status(400).json({ error: "Keputusan harus 'approved' atau 'rejected'." });
+
+  const db = readDb();
+  const list = Array.isArray(db.ceoApprovals) ? db.ceoApprovals : [];
+  const idx = list.findIndex((a: any) => a?.id === id);
+  if (idx < 0) return res.status(404).json({ error: "Pengajuan approval tidak ditemukan." });
+  const approval = list[idx];
+  if (approval.status !== "pending") {
+    return res.status(409).json({ error: `Pengajuan ini sudah diputuskan (${approval.status}).` });
+  }
+
+  const ceo = (req as any).ceoUser;
+  const nowIso = new Date().toISOString();
+  approval.status = decision;
+  approval.decisionNote = stripCtrl(req.body?.note || "", 300);
+  approval.decidedBy = ceo.email;
+  approval.decidedAt = nowIso;
+  list[idx] = approval;
+  db.ceoApprovals = list;
+
+  // Execute approved gated actions atomically
+  if (decision === "approved") {
+    if (approval.category === "transfer_payment" && approval.targetModule === "expenses" && approval.targetEntityId) {
+      const exps = Array.isArray(db.expenses) ? db.expenses : [];
+      const eIdx = exps.findIndex((e: any) => e?.id === approval.targetEntityId);
+      if (eIdx >= 0) {
+        exps[eIdx].paymentStatus = "paid";
+        exps[eIdx].paidAmount = exps[eIdx].amount;
+        exps[eIdx].approvedByCeo = true;
+        exps[eIdx].approvalId = approval.id;
+        exps[eIdx].updatedAt = nowIso;
+        db.expenses = exps;
+        db.transactions = [
+          {
+            id: `TRX-${Date.now().toString().slice(-6)}`,
+            date: nowIso.slice(0, 10),
+            type: "expense",
+            category: exps[eIdx].category,
+            description: `[CEO Approved] ${exps[eIdx].description}`,
+            amount: exps[eIdx].amount,
+            paymentStatus: "paid",
+            paidAmount: exps[eIdx].amount,
+            supportingEvidence: exps[eIdx].evidenceRef || approval.id,
+            responsiblePerson: ceo.email,
+            refId: exps[eIdx].id,
+            sourceModule: "CEO Approval Center",
+            createdAt: nowIso,
+            updatedAt: nowIso,
+          },
+          ...(Array.isArray(db.transactions) ? db.transactions : []),
+        ];
+      }
+    } else if (approval.category === "transfer_payment" && approval.targetModule === "transactions" && approval.targetEntityId) {
+      const trxs = Array.isArray(db.transactions) ? db.transactions : [];
+      const tIdx = trxs.findIndex((t: any) => t?.id === approval.targetEntityId);
+      if (tIdx >= 0) {
+        trxs[tIdx].paymentStatus = "paid";
+        trxs[tIdx].paidAmount = trxs[tIdx].amount;
+        trxs[tIdx].updatedAt = nowIso;
+        db.transactions = trxs;
+      }
+    } else if (approval.category === "paid_ad" && approval.targetModule === "campaigns" && approval.targetEntityId) {
+      const cmps = Array.isArray(db.campaigns) ? db.campaigns : [];
+      const cIdx = cmps.findIndex((c: any) => c?.id === approval.targetEntityId);
+      if (cIdx >= 0) {
+        cmps[cIdx].status = "active";
+        cmps[cIdx].paidAdApprovalId = approval.id;
+        cmps[cIdx].updatedAt = nowIso;
+        db.campaigns = cmps;
+      }
+    } else if (approval.category === "permanent_delete" && approval.targetModule && approval.targetEntityId && EDITABLE_COLLECTIONS.has(approval.targetModule)) {
+      const targetArr = Array.isArray(db[approval.targetModule]) ? db[approval.targetModule] : [];
+      db[approval.targetModule] = targetArr.filter((r: any) => r?.id !== approval.targetEntityId);
+    } else if (approval.category === "refund" && approval.amount > 0) {
+      db.transactions = [
+        {
+          id: `TRX-RFD-${Date.now().toString().slice(-6)}`,
+          date: nowIso.slice(0, 10),
+          type: "expense",
+          category: "refund",
+          description: `[Refund Disetujui] ${approval.title}`,
+          amount: approval.amount,
+          paymentStatus: "paid",
+          paidAmount: approval.amount,
+          supportingEvidence: approval.id,
+          responsiblePerson: ceo.email,
+          sourceModule: "CEO Approval Center",
+          createdAt: nowIso,
+          updatedAt: nowIso,
+        },
+        ...(Array.isArray(db.transactions) ? db.transactions : []),
+      ];
+    }
+  }
+
+  appendAudit(db, {
+    actor: ceo.email,
+    actorRole: "CEO",
+    action: decision === "approved" ? "CEO_APPROVED" : "CEO_REJECTED",
+    module: "ceoApprovals",
+    entityId: approval.id,
+    severity: decision === "approved" ? "warning" : "info",
+    summary: `CEO ${decision === "approved" ? "MENYETUJUI" : "MENOLAK"}: ${approval.title}`,
+    details: approval.decisionNote,
+  });
+
+  db.updatedAt = nowIso;
+  writeDb(db);
+  return res.json({ success: true, approval, metrics: buildCompanyMetrics(db) });
+});
+
+app.post("/api/company/executives/chat", verifySameOrigin, requireCeoAuth, aiLimiter, async (req, res) => {
+  try {
+    const execRaw = String(req.body?.executive || "CEO").toUpperCase();
+    const validExecs: ExecutiveRole[] = ["CEO", "CFO", "CMO", "SALES", "COO", "LOGISTICS", "AUDITOR"];
+    if (!validExecs.includes(execRaw as ExecutiveRole)) {
+      return res.status(400).json({ error: "Peran AI Executive tidak valid." });
+    }
+    const executive = execRaw as ExecutiveRole;
+    const message = stripCtrl(req.body?.message, 2500);
+    if (!message) {
+      return res.status(400).json({ error: "Pesan pertanyaan wajib diisi." });
+    }
+
+    const db = readDb();
+    const historyForExec = (Array.isArray(db.aiConversations) ? db.aiConversations : [])
+      .filter((c: any) => c?.executive === executive)
+      .slice(-8)
+      .map((c: any) => ({ role: c.role === "assistant" ? ("assistant" as const) : ("user" as const), text: String(c.text || "") }));
+
+    const result = await runExecutiveChat(db, executive, [
+      ...historyForExec,
+      { role: "user", text: message },
+    ]);
+
+    const nowIso = new Date().toISOString();
+    const userEntry = {
+      id: `MSG-U-${Date.now()}`,
+      executive,
+      role: "user",
+      text: message,
+      timestamp: nowIso,
+    };
+    const aiEntry = {
+      id: `MSG-A-${Date.now() + 1}`,
+      executive,
+      role: "assistant",
+      text: result.reply,
+      timestamp: new Date().toISOString(),
+      model: result.model,
+    };
+    db.aiConversations = [
+      ...(Array.isArray(db.aiConversations) ? db.aiConversations : []),
+      userEntry,
+      aiEntry,
+    ].slice(-200);
+
+    appendAudit(db, {
+      actor: (req as any).ceoUser.email,
+      actorRole: "CEO",
+      action: "AI_EXECUTIVE_CONSULT",
+      module: `AI ${executive}`,
+      entityId: aiEntry.id,
+      severity: "info",
+      summary: `Konsultasi AI ${executive}: "${message.slice(0, 80)}"`,
+    });
+
+    db.updatedAt = nowIso;
+    writeDb(db);
+    return res.json({
+      success: true,
+      executive,
+      reply: result.reply,
+      model: result.model,
+      entries: [userEntry, aiEntry],
+    });
+  } catch (err: any) {
+    console.error("AI Executive chat error:", err);
+    const code = Number(err?.statusCode || err?.status) || 500;
+    return res.status(code >= 400 && code < 600 ? code : 500).json({
+      error: err?.message || "Gagal menghubungi Gemini AI Executive.",
+    });
+  }
+});
+
+app.post("/api/company/executives/report", verifySameOrigin, requireCeoAuth, aiLimiter, async (req, res) => {
+  try {
+    const rtRaw = String(req.body?.reportType || "daily").toLowerCase();
+    const reportType = rtRaw === "weekly" ? "weekly" : rtRaw === "executive_brief" ? "executive_brief" : "daily";
+    const db = readDb();
+    const { report, model } = await runCeoOrchestrationReport(db, reportType);
+    db.aiReports = [report, ...(Array.isArray(db.aiReports) ? db.aiReports : [])].slice(0, 100);
+    appendAudit(db, {
+      actor: "AI CEO",
+      actorRole: "CEO",
+      action: "GENERATE_REPORT",
+      module: "Reports and Analytics",
+      entityId: report.id,
+      severity: "info",
+      summary: `AI CEO menyusun ${reportType.toUpperCase()} report untuk periode ${report.period}.`,
+    });
+    db.updatedAt = new Date().toISOString();
+    writeDb(db);
+    return res.json({ success: true, report, model });
+  } catch (err: any) {
+    console.error("AI CEO report error:", err);
+    const code = Number(err?.statusCode || err?.status) || 500;
+    return res.status(code >= 400 && code < 600 ? code : 500).json({
+      error: err?.message || "Gagal membuat laporan AI CEO.",
+    });
+  }
+});
+
+app.post("/api/company/audit/scan", verifySameOrigin, requireCeoAuth, aiLimiter, async (req, res) => {
+  try {
+    const db = readDb();
+    const { findings, report, auditLog, model } = await runAuditorScanWithAi(db);
+    db.aiReports = [report, ...(Array.isArray(db.aiReports) ? db.aiReports : [])].slice(0, 100);
+    db.auditLogs = [auditLog, ...(Array.isArray(db.auditLogs) ? db.auditLogs : [])].slice(0, 1000);
+    db.updatedAt = new Date().toISOString();
+    writeDb(db);
+    return res.json({ success: true, findings, report, auditLog, model });
+  } catch (err: any) {
+    console.error("AI Auditor scan error:", err);
+    const code = Number(err?.statusCode || err?.status) || 500;
+    return res.status(code >= 400 && code < 600 ? code : 500).json({
+      error: err?.message || "Gagal menjalankan AI Auditor Scan.",
+    });
+  }
+});
+
+app.get("/api/company/backup", requireCeoAuth, (req, res) => {
+  const db = readDb();
+  appendAudit(db, {
+    actor: (req as any).ceoUser.email,
+    actorRole: "CEO",
+    action: "BACKUP_EXPORT",
+    module: "Security & Backup",
+    entityId: "store_db.json",
+    severity: "info",
+    summary: "CEO mengunduh backup database SOLAP AI COMPANY.",
+  });
+  db.updatedAt = new Date().toISOString();
+  writeDb(db);
+  res.setHeader("Content-Type", "application/json");
+  res.setHeader("Content-Disposition", `attachment; filename="solap-company-backup-${new Date().toISOString().slice(0, 10)}.json"`);
+  return res.send(JSON.stringify(sanitizeDbForResponse(db, true), null, 2));
+});
+
+app.post("/api/company/backup/restore", verifySameOrigin, requireCeoAuth, (req, res) => {
+  const payload = req.body;
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+    return res.status(400).json({ error: "Format file backup JSON tidak valid." });
+  }
+  const current = readDb();
+  const allowedRestoreKeys = [
+    "company", "promoBanner", "showcase", "ftlConfig", "shippingRates", "vendorRates",
+    "bookings", "shipments", "customers", "sales", "kpiTarget", "kriLimit",
+    "transactions", "expenses", "receivables", "liabilities", "leads",
+    "quotations", "orders", "vendors", "campaigns", "operationsTasks", "ceoApprovals", "aiReports",
+  ];
+  const merged = { ...current };
+  for (const key of allowedRestoreKeys) {
+    if (key in payload) merged[key] = payload[key];
+  }
+  appendAudit(merged, {
+    actor: (req as any).ceoUser.email,
+    actorRole: "CEO",
+    action: "BACKUP_RESTORE",
+    module: "Security & Backup",
+    entityId: "store_db.json",
+    severity: "warning",
+    summary: "CEO memulihkan snapshot database SOLAP AI COMPANY.",
+  });
+  merged.updatedAt = new Date().toISOString();
+  writeDb(merged);
+  return res.json({ success: true, metrics: buildCompanyMetrics(merged) });
 });
 
 app.post("/api/bookings", submitLimiter, (req, res) => {
@@ -950,8 +1976,16 @@ app.get("/api/scrap-requests/track/:code", trackLimiter, (req, res) => {
 });
 
 function createGeminiClient() {
-  const apiKey = process.env.GEMINI_API_KEY?.trim();
-  if (!apiKey || apiKey === "MY_GEMINI_API_KEY") return null;
+  const candidates = [
+    process.env.GEMINI_API_KEY,
+    process.env.GOOGLE_GEMINI_API_KEY,
+    process.env.GOOGLE_API_KEY,
+    process.env.API_KEY,
+  ];
+  const apiKey = candidates
+    .map((v) => String(v || "").trim())
+    .find((v) => v && v !== "MY_GEMINI_API_KEY" && !v.startsWith("YOUR_"));
+  if (!apiKey) return null;
   return new GoogleGenAI({
     apiKey,
     httpOptions: { headers: { "User-Agent": "aistudio-build" } },
@@ -1054,11 +2088,8 @@ function buildDynamicAssistantKnowledge(activeMode: "admin" | "catalog") {
         laut: "Dihitung dari keberangkatan kapal",
         udara: "Dihitung dari keberangkatan pesawat",
       },
-      bookingDanIssued: "Pengguna dapat membuat Booking Cargo online (kode BKG-xxxx) dan cek status/Issued (ISS-KRM-xxxx) di website.",
-      jasaBpjs: "Layanan pendampingan administrasi independen klaim BPJS Ketenagakerjaan (JHT < / > 10 juta, penggabungan KPJ, pengkinian data) dengan kode BPJ-xxxx. Tidak meminta PIN/OTP/password.",
-      jasaTukangBangunan: "Layanan bangun baru, renovasi rumah/ruko/gudang, pasang keramik, cat, plafon gypsum, baja ringan/kanopi, listrik & plumbing (harian/borongan) dengan kode BGN-xxxx.",
-      jasaPembuatanWebsite: "Layanan pembuatan website UMKM & bisnis (Solution All - Your Digital Partner): Paket Website Dasar UMKM mulai Rp 499.000, bebas pilih domain .com/.id gratis setahun, hosting gratis setahun, CMS anti pusing (edit sendiri), dan revisi gratis selama digarap — kode WEB-xxxx.",
-      pembelianBarangBekas: "Layanan pembelian barang bekas elektronik (PC/laptop/server/AC/TV), baterai & aki bekas (lithium/VRLA/aki mobil & motor), kabel/logam/tembaga, serta limbah pabrik/non-B3 — kode BKS-xxxx. Tim survei & jemput ke lokasi.",
+      bookingDanIssued: "Pengguna dapat membuat Booking Cargo LTL & FTL online (kode BKG-xxxx), cek status/Issued (ISS-KRM-xxxx), serta lacak resi di website.",
+      armadaFtl: "Tersedia Blind Van, Pickup Box/Bak, CDE Engkel Box, CDE Engkel Bak Terbuka, CDD Double Box, Fuso Box/Bak, Tronton Box, dan Wingbox.",
       cloudSync: "Terintegrasi dengan Google Cloud Firestore dan peta lokasi kantor interaktif Google Maps.",
     },
     jumlahDataLive: liveCounts,
@@ -1068,19 +2099,13 @@ function buildDynamicAssistantKnowledge(activeMode: "admin" | "catalog") {
     baseInfo.modulCloudTerdeteksiOtomatis = modules;
     baseInfo.ringkasanAdminLive = {
       bookingPendingAtauConfirmed: (db.bookings || []).filter((b: any) => b?.status === "pending" || b?.status === "confirmed").length,
-      bpjsMenungguAtauProses: (db.bpjsRequests || []).filter((r: any) => r?.status === "pending" || r?.status === "proses").length,
-      tukangMenungguAtauSurvei: (db.builderRequests || []).filter((r: any) => r?.status === "pending" || r?.status === "survei" || r?.status === "proses").length,
-      websiteAktif: (db.websiteRequests || []).filter((r: any) => r?.status === "pending" || r?.status === "desain" || r?.status === "revisi").length,
-      barangBekasAktif: (db.scrapRequests || []).filter((r: any) => r?.status === "pending" || r?.status === "survei" || r?.status === "deal").length,
       tarifVendorExcel: Array.isArray(db.vendorRates) ? db.vendorRates.length : 0,
       fiturAdminTerbaru: [
-        "Upload Excel/CSV multi-vendor langsung di Pengiriman Barang -> Tarif Ongkir (otomatis rekomendasi TERMURAH & TERCEPAT)",
-        "Kelola Booking & Issued cargo (BKG-xxxx -> ISS-KRM-xxxx)",
-        "Kelola Jasa Pendampingan Pencairan BPJS (BPJ-xxxx -> INV-BPJ-xxxx)",
-        "Kelola Jasa Tukang Bangunan & Renovasi (BGN-xxxx -> INV-BGN-xxxx)",
-        "Kelola Jasa Pembuatan Website UMKM & Bisnis (WEB-xxxx -> INV-WEB-xxxx)",
-        "Kelola Pembelian Barang Bekas Elektronik, Baterai & Limbah (BKS-xxxx -> INV-BKS-xxxx)",
-        "Sinkronisasi Google Cloud Firestore (auto-sync saat login Google Admin)",
+        "SOLAP AI COMPANY: 7 AI Executives (CEO, CFO, CMO, SALES, COO, LOGISTICS, AUDITOR)",
+        "Dashboard CEO Finance-First + CEO Approval Center + Audit Trail",
+        "Upload Excel/CSV multi-vendor & Pricelist FTL per Kota/Kabupaten",
+        "Kelola Booking & Issued cargo LTL/FTL (BKG-xxxx -> ISS-KRM-xxxx) & Dokumen DO/STT/Manifest/Surat Jalan/Resi",
+        "Sinkronisasi Google Cloud Firestore (akun tunggal CEO seman8693@gmail.com)",
       ],
     };
   }
@@ -1529,26 +2554,21 @@ function answerLocallyFromAppData(
   const ctxSummary = ctx?.ringkasanBisnis || {};
   if (/ringkas|statistik|dashboard|jumlah|total|status|fitur|layanan|apa saja|bisa apa|cloud|firestore|excel|csv|halo|hai|hi|selamat|bantu|menu/.test(q) || q.length < 4) {
     if (activeMode === "admin") {
-      const totProduk = ctxSummary.totalProduk ?? products.length;
       const totInv = ctxSummary.totalTransaksiInvoice ?? sales.length;
       const totCust = ctxSummary.totalPelanggan ?? customers.length;
       const totShip = ctxSummary.totalPengirimanAktif ?? shipments.length;
       const totRates = ctxSummary.totalTarifOngkir ?? rates.length;
       const totVendor = ctxSummary.totalTarifVendorExcel ?? vendorRates.length;
       const totBkg = bookings.length;
-      const totBpjs = bpjsList.length;
-      const totBgn = builderList.length;
       return [
-        `📊 **Asisten Lokal SOLAP — Ringkasan Data Live (Admin)**`,
-        `• Produk Katalog: **${totProduk}** | Pelanggan: **${totCust}** | Invoice: **${totInv}**`,
-        `• Tarif Ongkir: **${totRates}** | Tarif Vendor Excel: **${totVendor}** | Pengiriman Aktif: **${totShip}**`,
-        `• Booking & Issued: **${totBkg}** | Jasa BPJS: **${totBpjs}** | Tukang: **${totBgn}** | Website: **${websiteList.length}** | Barang Bekas: **${scrapList.length}**`,
+        `📊 **Asisten Lokal SOLAP Cargo — Ringkasan Data Live (Admin)**`,
+        `• Pelanggan CRM: **${totCust}** | Invoice Cargo: **${totInv}** | Booking & Issued: **${totBkg}**`,
+        `• Tarif Ongkir: **${totRates}** | Tarif Vendor Excel: **${totVendor}** | Pengiriman & Resi Aktif: **${totShip}**`,
         ``,
         `**Contoh pertanyaan yang bisa saya jawab langsung dari data aplikasi:**`,
-        `• \`cek stok menipis\` / \`daftar produk\``,
-        `• \`ringkasan invoice\` / \`status bpjs\` / \`status tukang\` / \`jasa website\` / \`barang bekas\``,
+        `• \`ringkasan invoice\` / \`status booking\` / \`status pengiriman\``,
         `• \`tarif ongkir\` / \`vendor termurah\` / \`100x80x60\``,
-        `• Ketik kode langsung: \`BKG-xxxx\`, \`BPJ-xxxx\`, \`BGN-xxxx\`, \`WEB-xxxx\`, \`BKS-xxxx\`, atau \`INV-xxxx\``,
+        `• Ketik kode langsung: \`BKG-xxxx\`, \`ISS-KRM-xxxx\`, \`SOLAP-xxxx\`, atau \`INV-KRM-xxxx\``,
       ].join("\n");
     }
     const svcs = Array.isArray(dynamicKnowledge?.layananResmiTerdeteksiOtomatis)
@@ -1565,8 +2585,8 @@ function answerLocallyFromAppData(
           `• **Portofolio, Mitra Pengiriman & Klien**`,
       ];
     return [
-      `👋 **Halo! Saya Asisten Lokal SOLAP (${company.nama || "Solution All People"})**`,
-      `Saya menjawab langsung berdasarkan data real-time yang ada di aplikasi ini:`,
+      `👋 **Halo! Saya Asisten SOLAP Cargo (${company.nama || "Solution All People"})**`,
+      `Saya menjawab langsung berdasarkan data real-time Cargo LTL & FTL di aplikasi ini:`,
       ...svcLines,
       ``,
       `**Coba tanyakan:**`,
@@ -1577,11 +2597,11 @@ function answerLocallyFromAppData(
     ].join("\n");
   }
 
-  // Fallback lokal yang jujur & membantu
+  // Fallback lokal yang jujur & khusus Cargo / SOLAP AI COMPANY
   return [
-    `ℹ️ Saya berjalan dalam **mode lokal** (membaca langsung data di aplikasi SOLAP). Pertanyaan "${qRaw}" belum cocok dengan kata kunci spesifik di data saat ini.`,
+    `ℹ️ Saya membaca langsung data SOLAP Cargo di aplikasi ini. Pertanyaan "${qRaw}" belum cocok dengan kata kunci spesifik saat ini.`,
     activeMode === "admin"
-      ? `Silakan coba: **ringkasan**, **stok menipis**, **invoice**, **tarif ongkir**, **jasa bpjs**, **tukang bangunan**, **jasa website**, **barang bekas**, **rumus volumetrik**, **alamat**, atau ketik kode \`BKG-\` / \`BPJ-\` / \`BGN-\` / \`WEB-\` / \`BKS-\` / \`INV-\`.`
+      ? `Silakan coba: **ringkasan**, **invoice**, **tarif ongkir**, **booking cargo**, **rumus volumetrik**, **alamat**, atau ketik kode \`BKG-\` / \`ISS-\` / \`INV-\`.`
       : `Silakan coba: **layanan cargo**, **tarif ongkir**, **rumus volumetrik** (mis. \`100x80x60\`), **booking cargo**, **visi & misi**, **portofolio & mitra**, **alamat & wa**, atau ketik kode \`BKG-\` / \`ISS-\`.`,
   ].join("\n");
 }
@@ -1608,6 +2628,55 @@ app.post("/api/ai/assistant", aiLimiter, async (req, res) => {
     const latestMessage = trimmedHistory[trimmedHistory.length - 1];
     const activeMode: "admin" | "catalog" = mode === "admin" ? "admin" : "catalog";
     const dynamicKnowledge = buildDynamicAssistantKnowledge(activeMode);
+
+    // For exact tracking codes or dimension calculations, answer deterministically first
+    const upperQ = latestMessage.text.toUpperCase();
+    const isCodeOrDimension =
+      /\b(?:BKG|ISS|INV)-[A-Z0-9-]+\b/.test(upperQ) ||
+      /(\d+(?:[.,]\d+)?)\s*[x×*]\s*(\d+(?:[.,]\d+)?)\s*[x×*]\s*(\d+(?:[.,]\d+)?)/.test(latestMessage.text.toLowerCase());
+
+    if (isCodeOrDimension) {
+      const replyText = answerLocallyFromAppData(
+        latestMessage.text,
+        activeMode,
+        dynamicKnowledge,
+        systemContext
+      );
+      return res.json({
+        reply: replyText,
+        model: "solap-local-engine",
+        autoUpdated: true,
+      });
+    }
+
+    const ai = createGeminiClient();
+    if (ai) {
+      const sys = [
+        "Anda adalah Asisten Resmi SOLAP Cargo (Solution All People). Fokus 100% hanya pada layanan pengiriman cargo LTL (Darat, Udara, Laut), FTL Charter (Blind Van, Pickup, CDE Engkel Box/Bak Terbuka, CDD, Fuso, Tronton, Wingbox), perhitungan kubikasi/volumetrik, booking cargo, pelacakan resi, dan profil perusahaan.",
+        "Jangan pernah menyebutkan produk non-cargo seperti BPJS, tukang bangunan, jasa website, barang bekas, atau alat K3/APAR.",
+        "Gunakan data nyata dari pengetahuan aplikasi di bawah ini. Jika data tarif/rute belum tersedia, nyatakan dengan jujur dan arahkan ke formulir Booking Cargo Online atau WhatsApp resmi.",
+        "DATA REAL-TIME SOLAP:",
+        JSON.stringify(dynamicKnowledge),
+      ].join("\n\n");
+
+      const interaction = await runWithRetry(() =>
+        ai.interactions.create({
+          model: "gemini-helium",
+          system_instruction: sys,
+          input: trimmedHistory.map((m) => `${m.role === "user" ? "Pengguna" : "SOLAP"}: ${m.text}`).join("\n\n"),
+          store: false,
+        })
+      );
+      const reply = String(interaction.output_text || "").trim();
+      if (reply) {
+        return res.json({
+          reply,
+          model: "gemini-helium",
+          autoUpdated: true,
+        });
+      }
+    }
+
     const replyText = answerLocallyFromAppData(
       latestMessage.text,
       activeMode,
@@ -1621,9 +2690,9 @@ app.post("/api/ai/assistant", aiLimiter, async (req, res) => {
       autoUpdated: true,
     });
   } catch (err: any) {
-    console.error("Local assistant error:", err);
+    console.error("Assistant error:", err);
     return res.status(500).json({
-      error: "Terjadi gangguan saat membaca data aplikasi. Silakan coba lagi.",
+      error: err?.message || "Terjadi gangguan saat memproses pertanyaan Anda. Silakan coba lagi.",
     });
   }
 });

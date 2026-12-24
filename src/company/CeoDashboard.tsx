@@ -1,0 +1,358 @@
+import React from "react";
+import {
+  AlertTriangle,
+  Bot,
+  CheckCircle2,
+  FileBarChart,
+  RefreshCw,
+  ShieldAlert,
+  TrendingUp,
+} from "lucide-react";
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
+import type { CompanySnapshotMetrics, DashboardMetricCard } from "../../server/types";
+import { fmtIdr, type CompanyDbSlice } from "./api";
+
+interface Props {
+  db: CompanyDbSlice;
+  metrics: CompanySnapshotMetrics;
+  loading: boolean;
+  onRefresh: () => void;
+  onNavigate: (section: string) => void;
+}
+
+function StatusBadge({ status }: { status: DashboardMetricCard["status"] }) {
+  if (status === "ADA DATA") {
+    return <span className="solap-cmp-status solap-cmp-status-ok">ADA DATA</span>;
+  }
+  if (status === "DATA SEBAGIAN") {
+    return <span className="solap-cmp-status solap-cmp-status-partial">DATA SEBAGIAN</span>;
+  }
+  return <span className="solap-cmp-status solap-cmp-status-empty">BELUM ADA DATA</span>;
+}
+
+export function CeoDashboard({ db, metrics, loading, onRefresh, onNavigate }: Props) {
+  const orderedCards: DashboardMetricCard[] = [
+    metrics.metrics.totalRevenue,
+    metrics.metrics.cashReceived,
+    metrics.metrics.totalExpenses,
+    metrics.metrics.availableCash,
+    metrics.metrics.outstandingReceivables,
+    metrics.metrics.outstandingLiabilities,
+    metrics.metrics.grossProfit,
+    metrics.metrics.netProfit,
+    metrics.metrics.bepProgress,
+    metrics.metrics.activeSalesLeads,
+    metrics.metrics.confirmedOrders,
+    metrics.metrics.activeShipments,
+    metrics.metrics.operationalAlerts,
+    metrics.metrics.auditFindings,
+  ];
+
+  const financeSeries = [
+    {
+      name: "Revenue",
+      nilai: Number(metrics.metrics.totalRevenue.value || 0),
+    },
+    {
+      name: "Kas Masuk",
+      nilai: Number(metrics.metrics.cashReceived.value || 0),
+    },
+    {
+      name: "Biaya",
+      nilai: Number(metrics.metrics.totalExpenses.value || 0),
+    },
+    {
+      name: "Piutang",
+      nilai: Number(metrics.metrics.outstandingReceivables.value || 0),
+    },
+    {
+      name: "Liabilitas",
+      nilai: Number(metrics.metrics.outstandingLiabilities.value || 0),
+    },
+  ];
+  const hasFinanceData = financeSeries.some((row) => row.nilai > 0);
+
+  const pipelineSeries = Object.entries(metrics.pipelineCounts).map(([stage, total]) => ({
+    stage: stage.replace("NEW LEAD", "NEW").replace("NEGOTIATION", "NEGO"),
+    total,
+  }));
+  const hasPipelineData = pipelineSeries.some((row) => row.total > 0);
+
+  const bep = metrics.bepDetails;
+  const bepPct = bep.bepProgressPct !== null ? Math.min(100, Math.max(0, bep.bepProgressPct)) : 0;
+
+  return (
+    <div className="solap-cmp-wrap">
+      <div className="solap-cmp-hero">
+        <div>
+          <div className="solap-cmp-hero-eyebrow">SOLAP AI COMPANY — MASTER SKILL 2.0</div>
+          <h2 className="solap-cmp-hero-title">Dashboard CEO &amp; Komando Bisnis Terpadu</h2>
+          <p className="solap-cmp-hero-sub">
+            Prinsip Operasional: <strong>&ldquo;Carilah uang kecil untuk diolah.&rdquo;</strong> &bull; Periode:{" "}
+            {metrics.reportingPeriod} &bull; {metrics.pendingApprovalsCount} Persetujuan Menunggu CEO
+          </p>
+        </div>
+        <div className="solap-cmp-actions">
+          <button type="button" className="solap-cmp-btn" onClick={onRefresh} disabled={loading}>
+            <RefreshCw size={15} />
+            {loading ? "Memuat..." : "Muat Ulang"}
+          </button>
+          <button
+            type="button"
+            className="solap-cmp-btn solap-cmp-btn-gold"
+            onClick={() => onNavigate("ceo-approvals")}
+          >
+            <CheckCircle2 size={15} />
+            Approval Center ({metrics.pendingApprovalsCount})
+          </button>
+          <button
+            type="button"
+            className="solap-cmp-btn solap-cmp-btn-primary"
+            onClick={() => onNavigate("ai-executives")}
+          >
+            <Bot size={15} />
+            7 AI Executives
+          </button>
+        </div>
+      </div>
+
+      {/* 14 Core Master Skill 2.0 Metric Cards */}
+      <div className="solap-cmp-kpi-grid">
+        {orderedCards.map((card) => (
+          <div key={card.key} className="solap-cmp-kpi">
+            <div className="solap-cmp-kpi-top">
+              <span className="solap-cmp-kpi-label">{card.label}</span>
+              <StatusBadge status={card.status} />
+            </div>
+            <div
+              className={
+                card.status === "BELUM ADA DATA"
+                  ? "solap-cmp-kpi-val solap-cmp-kpi-val-empty"
+                  : "solap-cmp-kpi-val"
+              }
+            >
+              {card.formatted}
+            </div>
+            <div className="solap-cmp-kpi-meta">
+              <div>
+                <strong>Periode:</strong> {card.period}
+              </div>
+              <div>
+                <strong>Sumber:</strong> {card.source}
+              </div>
+              {card.detail ? <div>{card.detail}</div> : null}
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* BEP Progress Breakdown */}
+      <div className="solap-cmp-card">
+        <div className="solap-cmp-card-head">
+          <h3 className="solap-cmp-card-title">
+            <TrendingUp size={17} />
+            Analisis Break-Even Point (BEP) Real-Time
+          </h3>
+          <StatusBadge status={metrics.metrics.bepProgress.status} />
+        </div>
+        {bep.bepRevenue !== null && bep.bepProgressPct !== null ? (
+          <div>
+            <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, fontWeight: 700 }}>
+              <span>
+                Revenue Diakui: {fmtIdr(bep.recognizedRevenue)} / Target BEP: {fmtIdr(bep.bepRevenue)}
+              </span>
+              <span>{bep.bepProgressPct}%</span>
+            </div>
+            <div className="solap-cmp-progress">
+              <div className="solap-cmp-progress-bar" style={{ width: `${bepPct}%` }} />
+            </div>
+            <div style={{ fontSize: 12, color: "#526a82", marginTop: 6 }}>
+              Biaya Tetap: {fmtIdr(bep.fixedCosts)} &bull; Biaya Variabel/Langsung:{" "}
+              {fmtIdr(bep.variableAndDirectCosts)} &bull; Rasio Margin Kontribusi:{" "}
+              {bep.contributionMarginRatio !== null
+                ? `${Math.round(bep.contributionMarginRatio * 100)}%`
+                : "BELUM ADA DATA"}
+            </div>
+          </div>
+        ) : (
+          <div className="solap-cmp-empty">
+            <strong>BELUM ADA DATA BEP LENGKAP.</strong>
+            <div style={{ marginTop: 6 }}>
+              Input yang belum tersedia:{" "}
+              {bep.missingInputs.length > 0 ? bep.missingInputs.join("; ") : "Revenue & Biaya Tetap"}.
+            </div>
+            <div style={{ marginTop: 10 }}>
+              <button
+                type="button"
+                className="solap-cmp-btn solap-cmp-btn-primary"
+                onClick={() => onNavigate("finance")}
+              >
+                Lengkapi Data di Finance Management
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Finance & Sales Pipeline Charts */}
+      <div className="solap-cmp-two-col">
+        <div className="solap-cmp-card">
+          <div className="solap-cmp-card-head">
+            <h3 className="solap-cmp-card-title">
+              <FileBarChart size={17} />
+              Grafik Keuangan Aktual (Revenue vs Kas vs Biaya)
+            </h3>
+          </div>
+          {hasFinanceData ? (
+            <div style={{ width: "100%", height: 240 }}>
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={financeSeries}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#e2ecf5" />
+                  <XAxis dataKey="name" tick={{ fontSize: 11 }} />
+                  <YAxis tick={{ fontSize: 11 }} />
+                  <Tooltip formatter={(v: any) => fmtIdr(Number(v))} />
+                  <Bar dataKey="nilai" fill="#0b5d94" radius={[6, 6, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          ) : (
+            <div className="solap-cmp-empty">
+              BELUM ADA DATA — Grafik otomatis muncul setelah ada transaksi / biaya / piutang di database.
+            </div>
+          )}
+        </div>
+
+        <div className="solap-cmp-card">
+          <div className="solap-cmp-card-head">
+            <h3 className="solap-cmp-card-title">
+              <TrendingUp size={17} />
+              Pipeline Sales CRM (7 Tahap)
+            </h3>
+            <button type="button" className="solap-cmp-btn" onClick={() => onNavigate("sales-crm")}>
+              Buka CRM
+            </button>
+          </div>
+          {hasPipelineData ? (
+            <div style={{ width: "100%", height: 240 }}>
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={pipelineSeries}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#e2ecf5" />
+                  <XAxis dataKey="stage" tick={{ fontSize: 10 }} />
+                  <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
+                  <Tooltip />
+                  <Bar dataKey="total" fill="#16a34a" radius={[6, 6, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          ) : (
+            <div className="solap-cmp-empty">
+              BELUM ADA DATA — Tambahkan lead di modul Sales CRM untuk memantau konversi ke Confirmed Order.
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Operational Alerts & Audit Findings */}
+      <div className="solap-cmp-two-col">
+        <div className="solap-cmp-card">
+          <div className="solap-cmp-card-head">
+            <h3 className="solap-cmp-card-title">
+              <AlertTriangle size={17} color="#d97706" />
+              Operational Alerts ({metrics.alerts.length})
+            </h3>
+            <button type="button" className="solap-cmp-btn" onClick={() => onNavigate("operations")}>
+              Kelola Ops
+            </button>
+          </div>
+          {metrics.alerts.length === 0 ? (
+            <div className="solap-cmp-empty">Tidak ada peringatan operasional aktif saat ini.</div>
+          ) : (
+            <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+              {metrics.alerts.slice(0, 6).map((a) => (
+                <div
+                  key={a.id}
+                  className={`solap-cmp-alert ${
+                    a.severity === "critical" ? "solap-cmp-alert-crit" : "solap-cmp-alert-warn"
+                  }`}
+                >
+                  <div>
+                    <strong>[{a.module}] {a.title}</strong>
+                    <div style={{ marginTop: 2 }}>{a.detail}</div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="solap-cmp-card">
+          <div className="solap-cmp-card-head">
+            <h3 className="solap-cmp-card-title">
+              <ShieldAlert size={17} color="#b91c1c" />
+              Temuan AI Auditor ({metrics.auditFindings.length})
+            </h3>
+            <button type="button" className="solap-cmp-btn" onClick={() => onNavigate("audit-trail")}>
+              Buka Audit Center
+            </button>
+          </div>
+          {metrics.auditFindings.length === 0 ? (
+            <div className="solap-cmp-empty">
+              Tidak ada temuan integritas data yang memerlukan eskalasi saat ini.
+            </div>
+          ) : (
+            <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+              {metrics.auditFindings.slice(0, 6).map((f) => (
+                <div
+                  key={f.id}
+                  className={`solap-cmp-alert ${
+                    f.severity === "critical" || f.severity === "high"
+                      ? "solap-cmp-alert-crit"
+                      : "solap-cmp-alert-warn"
+                  }`}
+                >
+                  <div>
+                    <strong>[{f.severity.toUpperCase()}] {f.title}</strong>
+                    <div style={{ marginTop: 2 }}>{f.description}</div>
+                    <div style={{ marginTop: 3, fontSize: 11.5 }}>
+                      <em>Saran:</em> {f.recommendation}
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Cargo & System Quick Status */}
+      <div className="solap-cmp-card">
+        <div className="solap-cmp-card-head">
+          <h3 className="solap-cmp-card-title">Keterhubungan Ekosistem Cargo &amp; Perusahaan</h3>
+          <span className="solap-cmp-status solap-cmp-status-ok">ONLINE &amp; TERKONEKSI</span>
+        </div>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
+          <button type="button" className="solap-cmp-btn" onClick={() => onNavigate("booking")}>
+            Booking Cargo ({db.bookings?.length || 0})
+          </button>
+          <button type="button" className="solap-cmp-btn" onClick={() => onNavigate("pengiriman")}>
+            Resi &amp; Pengiriman ({db.shipments?.length || 0})
+          </button>
+          <button type="button" className="solap-cmp-btn" onClick={() => onNavigate("invoice")}>
+            Invoice Cargo ({db.sales?.length || 0})
+          </button>
+          <button type="button" className="solap-cmp-btn" onClick={() => onNavigate("reports")}>
+            Laporan AI CEO &amp; Backup JSON
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -9,6 +9,7 @@
 6. **Public Booking Integrity**: Public callers may only `create` a `/bookings/{bookingId}` document with `status == 'pending'`, `noIssued == ''`, valid `moda` (`darat|udara|laut`), `createdAt == request.time`, and `updatedAt == request.time`. They cannot read, list, update, issue, or delete bookings.
 7. **Terminal State Locking**: Once a booking reaches `issued` or `cancelled`, non-admins cannot mutate it; admins may override for corrections.
 8. **Admin Registry Protection**: `/admins/{adminUid}` forbids all client-side writes (`allow create, update, delete: if false`).
+9. **SOLAP AI COMPANY Isolation & Audit Trail**: `/users_roles`, `/transactions`, `/expenses`, `/receivables`, `/liabilities`, `/leads`, `/quotations`, `/orders`, `/vendors`, `/campaigns`, `/operations_tasks`, `/ceo_approvals`, `/ai_reports`, and `/audit_logs` allow verified CEO/admin (`seman8693@gmail.com`) access only; `/audit_logs` forbids all updates and deletes (`allow update, delete: if false`) to preserve an immutable audit trail.
 
 ## 2. The "Dirty Dozen" Attack Payloads
 1. **Identity Spoofing (Admin Email Unverified)**: Caller with `email: 'seman8693@gmail.com', email_verified: false` tries to write `/products/p1` → **DENIED**.

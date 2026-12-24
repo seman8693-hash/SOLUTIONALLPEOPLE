@@ -281,6 +281,32 @@
         "role": { "type": "string", "enum": ["admin"] }
       },
       "required": ["email", "role"]
+    },
+    "CompanyGenericRecord": {
+      "title": "CompanyGenericRecord",
+      "description": "Admin/CEO-only SOLAP AI COMPANY operational, finance, CRM, vendor, marketing, approval, or report record.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "status": { "type": "string", "maxLength": 60 },
+        "summary": { "type": "string", "maxLength": 400 },
+        "payload": { "type": "object" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "updatedAt"]
+    },
+    "CompanyAuditLogRecord": {
+      "title": "CompanyAuditLogRecord",
+      "description": "Append-only immutable audit log entry accessible only by verified CEO/admin.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "action": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "severity": { "type": "string", "enum": ["info", "warning", "critical"] },
+        "payload": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "action", "createdAt"]
     }
   },
   "firestore": {
@@ -302,19 +328,19 @@
     },
     "/bpjs_requests/{requestId}": {
       "schema": { "$ref": "#/entities/BpjsRequest" },
-      "description": "BPJS claim assistance requests created publicly (pending status only) and managed by verified admins."
+      "description": "Legacy BPJS claim assistance requests (admin-only historical records)."
     },
     "/builder_requests/{requestId}": {
       "schema": { "$ref": "#/entities/BuilderRequest" },
-      "description": "Construction/handyman requests created publicly (pending status only) and managed by verified admins."
+      "description": "Legacy builder requests (admin-only historical records)."
     },
     "/website_requests/{requestId}": {
       "schema": { "$ref": "#/entities/WebsiteRequest" },
-      "description": "Website creation requests created publicly (pending status only) and managed by verified admins."
+      "description": "Legacy website requests (admin-only historical records)."
     },
     "/scrap_requests/{requestId}": {
       "schema": { "$ref": "#/entities/ScrapRequest" },
-      "description": "Used electronics, batteries, and scrap/waste purchase inquiries created publicly (pending status only) and managed by verified admins."
+      "description": "Legacy scrap purchase inquiries (admin-only historical records)."
     },
     "/shipments/{shipmentId}": {
       "schema": { "$ref": "#/entities/Shipment" },
@@ -326,7 +352,63 @@
     },
     "/sales/{saleId}": {
       "schema": { "$ref": "#/entities/Sale" },
-      "description": "Internal invoices and sales records accessible only by verified admins."
+      "description": "Internal cargo invoices and sales records accessible only by verified admins."
+    },
+    "/users_roles/{recordId}": {
+      "schema": { "$ref": "#/entities/CompanyGenericRecord" },
+      "description": "Authorized SOLAP AI COMPANY user roles registry (CEO/Admin-only)."
+    },
+    "/transactions/{recordId}": {
+      "schema": { "$ref": "#/entities/CompanyGenericRecord" },
+      "description": "Finance ledger transactions (CEO/Admin-only)."
+    },
+    "/expenses/{recordId}": {
+      "schema": { "$ref": "#/entities/CompanyGenericRecord" },
+      "description": "Fixed, variable, vendor, marketing expenses (CEO/Admin-only)."
+    },
+    "/receivables/{recordId}": {
+      "schema": { "$ref": "#/entities/CompanyGenericRecord" },
+      "description": "Outstanding customer receivables (CEO/Admin-only)."
+    },
+    "/liabilities/{recordId}": {
+      "schema": { "$ref": "#/entities/CompanyGenericRecord" },
+      "description": "Outstanding vendor and operational liabilities (CEO/Admin-only)."
+    },
+    "/leads/{recordId}": {
+      "schema": { "$ref": "#/entities/CompanyGenericRecord" },
+      "description": "Sales CRM leads pipeline (CEO/Admin-only)."
+    },
+    "/quotations/{recordId}": {
+      "schema": { "$ref": "#/entities/CompanyGenericRecord" },
+      "description": "Sales quotations prepared by Sales team or AI SALES (CEO/Admin-only)."
+    },
+    "/orders/{recordId}": {
+      "schema": { "$ref": "#/entities/CompanyGenericRecord" },
+      "description": "Confirmed customer cargo orders (CEO/Admin-only)."
+    },
+    "/vendors/{recordId}": {
+      "schema": { "$ref": "#/entities/CompanyGenericRecord" },
+      "description": "Logistics vendor and fleet partners (CEO/Admin-only)."
+    },
+    "/campaigns/{recordId}": {
+      "schema": { "$ref": "#/entities/CompanyGenericRecord" },
+      "description": "Marketing campaigns and paid ad approval links (CEO/Admin-only)."
+    },
+    "/operations_tasks/{recordId}": {
+      "schema": { "$ref": "#/entities/CompanyGenericRecord" },
+      "description": "COO SOP tasks and operational blockers (CEO/Admin-only)."
+    },
+    "/ceo_approvals/{recordId}": {
+      "schema": { "$ref": "#/entities/CompanyGenericRecord" },
+      "description": "Mandatory human CEO approval requests & decisions (CEO/Admin-only)."
+    },
+    "/ai_reports/{recordId}": {
+      "schema": { "$ref": "#/entities/CompanyGenericRecord" },
+      "description": "Daily, weekly, executive brief, and AI Auditor reports (CEO/Admin-only)."
+    },
+    "/audit_logs/{recordId}": {
+      "schema": { "$ref": "#/entities/CompanyAuditLogRecord" },
+      "description": "Immutable append-only audit trail (CEO/Admin read & create only; no update/delete)."
     },
     "/settings/{settingId}": {
       "schema": { "$ref": "#/entities/CompanySetting" },

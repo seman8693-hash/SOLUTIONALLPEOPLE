@@ -7,8 +7,7 @@
   "shippingRates": [],
   "auth": {
     "name": "MASTER ADMIN",
-    "user": "admin",
-    "pass": "123"
+    "email": "seman8693@gmail.com"
   },
   "company": {
     "nama": "SOLUTION ALL PEOPLE",
@@ -21,7 +20,7 @@
   },
   "kpiTarget": 100,
   "kriLimit": 5,
-  "updatedAt": "2026-12-23T11:07:54.169Z",
+  "updatedAt": "2026-12-23T19:10:34.298Z",
   "bookings": [],
   "vendorRates": [],
   "bpjsRequests": [],
@@ -156,5 +155,30 @@
     ],
     "routes": [],
     "promos": []
-  }
+  },
+  "usersRoles": [
+    {
+      "id": "USR-CEO",
+      "email": "seman8693@gmail.com",
+      "name": "CEO Solution All People",
+      "role": "CEO",
+      "active": true,
+      "createdAt": "2026-12-23T00:00:00.000Z",
+      "updatedAt": "2026-12-23T00:00:00.000Z"
+    }
+  ],
+  "transactions": [],
+  "expenses": [],
+  "receivables": [],
+  "liabilities": [],
+  "leads": [],
+  "quotations": [],
+  "orders": [],
+  "vendors": [],
+  "campaigns": [],
+  "operationsTasks": [],
+  "auditLogs": [],
+  "ceoApprovals": [],
+  "aiReports": [],
+  "aiConversations": []
 }

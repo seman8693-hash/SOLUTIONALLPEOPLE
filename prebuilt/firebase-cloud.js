@@ -53,6 +53,9 @@ function notify() {
       // ignore subscriber errors
     }
   });
+  try {
+    window.dispatchEvent(new CustomEvent("solap-cloud-auth-changed", { detail: snapshot }));
+  } catch {}
 }
 
 function getState() {
@@ -470,6 +473,65 @@ async function pushPatchToCloud(patch) {
   }
   if (Array.isArray(patch.sales)) {
     counts.sales = await syncCollectionFull("sales", patch.sales, mapSaleDoc);
+  }
+  const mapGenericCompanyDoc = (item, fallbackPrefix) => {
+    const id = safeId(item?.id, fallbackPrefix);
+    return {
+      id,
+      data: {
+        id,
+        status: trunc(item?.status || item?.stage || item?.type || "active", 60),
+        summary: trunc(item?.title || item?.description || item?.name || item?.customerName || item?.summary || id, 400),
+        payload: sanitizePublicPayload(item, false),
+        updatedAt: serverTimestamp(),
+      },
+    };
+  };
+  const companyCols = [
+    ["usersRoles", "users_roles", "USR"],
+    ["transactions", "transactions", "TRX"],
+    ["expenses", "expenses", "EXP"],
+    ["receivables", "receivables", "AR"],
+    ["liabilities", "liabilities", "AP"],
+    ["leads", "leads", "LED"],
+    ["quotations", "quotations", "QUO"],
+    ["orders", "orders", "ORD"],
+    ["vendors", "vendors", "VND"],
+    ["campaigns", "campaigns", "CMP"],
+    ["operationsTasks", "operations_tasks", "OPS"],
+    ["ceoApprovals", "ceo_approvals", "APR"],
+    ["aiReports", "ai_reports", "RPT"],
+  ];
+  for (const [key, fsCol, pfx] of companyCols) {
+    if (Array.isArray(patch[key])) {
+      counts[key] = await syncCollectionFull(fsCol, patch[key], (it) => mapGenericCompanyDoc(it, pfx));
+    }
+  }
+  if (Array.isArray(patch.auditLogs) && patch.auditLogs.length > 0) {
+    try {
+      const existingSnap = await getDocs(query(collection(db, "audit_logs"), limit(DEFAULT_LIMIT)));
+      const existingSet = new Set(existingSnap.docs.map((d) => d.id));
+      const newLogs = patch.auditLogs
+        .filter((lg) => lg?.id && !existingSet.has(safeId(lg.id, "LOG")))
+        .slice(0, 50);
+      if (newLogs.length > 0) {
+        const batch = writeBatch(db);
+        for (const lg of newLogs) {
+          const id = safeId(lg.id, "LOG");
+          batch.set(doc(db, "audit_logs", id), {
+            id,
+            action: trunc(lg.action || "EVENT", 80) || "EVENT",
+            severity: ["info", "warning", "critical"].includes(lg.severity) ? lg.severity : "info",
+            payload: sanitizePublicPayload(lg, false),
+            createdAt: serverTimestamp(),
+          });
+        }
+        await batch.commit();
+        counts.auditLogs = newLogs.length;
+      }
+    } catch (err) {
+      console.error("Audit log append sync skipped:", err);
+    }
   }
   if (patch.company && typeof patch.company === "object") {
     try {
@@ -1051,6 +1113,20 @@ async function pullAllFromCloud() {
     ["shipments", "shipments", (d) => d.data().payload || d.data()],
     ["customers", "customers", (d) => d.data().payload || d.data()],
     ["sales", "sales", (d) => d.data().payload || d.data()],
+    ["users_roles", "usersRoles", (d) => d.data().payload || d.data()],
+    ["transactions", "transactions", (d) => d.data().payload || d.data()],
+    ["expenses", "expenses", (d) => d.data().payload || d.data()],
+    ["receivables", "receivables", (d) => d.data().payload || d.data()],
+    ["liabilities", "liabilities", (d) => d.data().payload || d.data()],
+    ["leads", "leads", (d) => d.data().payload || d.data()],
+    ["quotations", "quotations", (d) => d.data().payload || d.data()],
+    ["orders", "orders", (d) => d.data().payload || d.data()],
+    ["vendors", "vendors", (d) => d.data().payload || d.data()],
+    ["campaigns", "campaigns", (d) => d.data().payload || d.data()],
+    ["operations_tasks", "operationsTasks", (d) => d.data().payload || d.data()],
+    ["ceo_approvals", "ceoApprovals", (d) => d.data().payload || d.data()],
+    ["ai_reports", "aiReports", (d) => d.data().payload || d.data()],
+    ["audit_logs", "auditLogs", (d) => d.data().payload || d.data()],
   ];
 
   for (const [colName, key, mapper] of listCols) {
@@ -1120,9 +1196,21 @@ async function pullAllFromCloud() {
   return patch;
 }
 
+async function getAuthHeaders(extra = {}) {
+  const headers = { ...extra };
+  try {
+    if (auth?.currentUser) {
+      const tok = await auth.currentUser.getIdToken();
+      if (tok) headers["Authorization"] = "Bearer " + tok;
+    }
+  } catch {}
+  return headers;
+}
+
 async function fetchLocalStoreJson() {
   try {
-    const res = await origFetch("/api/store-data", { cache: "no-store" });
+    const headers = await getAuthHeaders();
+    const res = await origFetch("/api/store-data", { cache: "no-store", headers });
     const ct = res.headers.get("content-type") || "";
     if (!res.ok || !ct.includes("application/json")) return null;
     return await res.json();
@@ -1133,9 +1221,10 @@ async function fetchLocalStoreJson() {
 
 async function saveLocalStoreJson(patch) {
   try {
+    const headers = await getAuthHeaders({ "Content-Type": "application/json" });
     const res = await origFetch("/api/store-data", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers,
       body: JSON.stringify(patch),
     });
     const ct = res.headers.get("content-type") || "";
@@ -1226,6 +1315,20 @@ async function syncNow() {
     shipments: dbData.shipments || [],
     customers: dbData.customers || [],
     sales: dbData.sales || [],
+    usersRoles: dbData.usersRoles || [],
+    transactions: dbData.transactions || [],
+    expenses: dbData.expenses || [],
+    receivables: dbData.receivables || [],
+    liabilities: dbData.liabilities || [],
+    leads: dbData.leads || [],
+    quotations: dbData.quotations || [],
+    orders: dbData.orders || [],
+    vendors: dbData.vendors || [],
+    campaigns: dbData.campaigns || [],
+    operationsTasks: dbData.operationsTasks || [],
+    ceoApprovals: dbData.ceoApprovals || [],
+    aiReports: dbData.aiReports || [],
+    auditLogs: dbData.auditLogs || [],
     company: dbData.company || {},
     ...(dbData.promoBanner ? { promoBanner: dbData.promoBanner } : {}),
     ...(dbData.showcase ? { showcase: dbData.showcase } : {}),
@@ -1246,15 +1349,24 @@ async function testConnection() {
   }
 }
 
+let resolveAuthReady = null;
+const authReadyPromise = new Promise((resolve) => {
+  resolveAuthReady = resolve;
+});
+
 async function initFirebase() {
   try {
     const cfg = await origFetch("/firebase-applet-config.json", { cache: "no-store" }).then((r) => r.json());
-    if (!cfg || !cfg.projectId || !cfg.firestoreDatabaseId) return;
+    if (!cfg || !cfg.projectId || !cfg.firestoreDatabaseId) {
+      if (resolveAuthReady) resolveAuthReady();
+      return;
+    }
     app = getApps().length ? getApp() : initializeApp(cfg);
     // CRITICAL: always pass explicit firestoreDatabaseId
     db = getFirestore(app, cfg.firestoreDatabaseId);
     auth = getAuth(app);
     googleProvider = new GoogleAuthProvider();
+    googleProvider.setCustomParameters({ prompt: "select_account" });
     initDone = true;
 
     testConnection();
@@ -1262,6 +1374,10 @@ async function initFirebase() {
     onAuthStateChanged(auth, (user) => {
       currentUser = user || null;
       authReady = true;
+      if (resolveAuthReady) {
+        resolveAuthReady();
+        resolveAuthReady = null;
+      }
       notify();
     });
 
@@ -1285,7 +1401,30 @@ async function initFirebase() {
     })().catch(() => {});
   } catch (err) {
     console.error("Firebase cloud init error:", err);
+    if (resolveAuthReady) {
+      resolveAuthReady();
+      resolveAuthReady = null;
+    }
   }
+}
+
+const initPromise = initFirebase();
+
+function formatAuthError(err) {
+  const code = String(err?.code || "");
+  if (code === "auth/popup-blocked") {
+    return "Popup login Google diblokir oleh browser. Silakan izinkan popup untuk situs ini lalu coba lagi.";
+  }
+  if (code === "auth/popup-closed-by-user" || code === "auth/cancelled-popup-request") {
+    return "Jendela login Google ditutup sebelum selesai. Silakan klik Masuk lagi dan pilih akun " + ADMIN_EMAIL + ".";
+  }
+  if (code === "auth/unauthorized-domain") {
+    return "Domain (" + window.location.hostname + ") belum terdaftar di Authorized Domains Firebase Auth.";
+  }
+  if (code === "auth/network-request-failed") {
+    return "Koneksi ke layanan login Google gagal. Periksa jaringan internet Anda lalu coba lagi.";
+  }
+  return String(err?.message || "Gagal login dengan Akun Google CEO.");
 }
 
 window.__SOLAP_CLOUD = {
@@ -1296,17 +1435,43 @@ window.__SOLAP_CLOUD = {
     return () => listeners.delete(cb);
   },
   async signInWithGoogle() {
-    if (!auth || !googleProvider) throw new Error("Firebase Cloud belum siap.");
-    const cred = await signInWithPopup(auth, googleProvider);
+    await initPromise;
+    if (!auth || !googleProvider) throw new Error("Firebase Cloud belum siap. Muat ulang halaman.");
+    let cred;
+    try {
+      cred = await signInWithPopup(auth, googleProvider);
+    } catch (err) {
+      throw new Error(formatAuthError(err));
+    }
+    const pickedEmail = String(cred?.user?.email || "").toLowerCase();
+    const verified = Boolean(cred?.user?.emailVerified);
+    if (!verified || pickedEmail !== ADMIN_EMAIL) {
+      try {
+        await signOut(auth);
+      } catch {}
+      currentUser = null;
+      notify();
+      throw new Error(
+        "Akun " + (pickedEmail || "(tidak dikenal)") + " bukan akun CEO resmi. Gunakan akun Google CEO: " + ADMIN_EMAIL + "."
+      );
+    }
     currentUser = cred.user;
+    authReady = true;
     notify();
     return getState();
   },
   async signOutCloud() {
+    await initPromise;
     if (!auth) return;
     await signOut(auth);
     currentUser = null;
     notify();
+  },
+  async getIdToken(forceRefresh = false) {
+    await initPromise;
+    await authReadyPromise;
+    if (!auth?.currentUser) return "";
+    return auth.currentUser.getIdToken(forceRefresh);
   },
   syncNow,
   pullAllFromCloud,
@@ -1329,5 +1494,3 @@ window.__SOLAP_CLOUD = {
   notifyWebsiteCreated,
   notifyScrapCreated,
 };
-
-initFirebase();
