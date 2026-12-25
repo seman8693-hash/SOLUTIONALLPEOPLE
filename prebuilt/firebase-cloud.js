@@ -390,6 +390,117 @@ function mapScrapDoc(item, isPublicCreate = false) {
   };
 }
 
+function normMovingStatus(val) {
+  const st = String(val || "baru").toLowerCase();
+  return ["baru", "cek_armada", "penawaran_dikirim", "deal", "selesai", "batal"].includes(st) ? st : "baru";
+}
+
+function normMovingKategori(val) {
+  const k = String(val || "rumah").toLowerCase();
+  return ["rumah", "kos", "kantor"].includes(k) ? k : "rumah";
+}
+
+function normMovingPacking(val) {
+  const p = String(val || "tanpa_packing").toLowerCase();
+  return ["tanpa_packing", "kardus", "kayu", "kombinasi"].includes(p) ? p : "tanpa_packing";
+}
+
+function mapMovingDoc(item, isPublicCreate = false) {
+  const id = isPublicCreate ? ensurePrefixId(item?.id, "MOV") : safeId(item?.id, "MOV").toUpperCase();
+  const status = isPublicCreate ? "baru" : normMovingStatus(item?.status);
+  const kategori = normMovingKategori(item?.kategori);
+  const packingOption = normMovingPacking(item?.packingOption);
+  const sumber = isPublicCreate ? "web" : item?.sumber === "admin" ? "admin" : "web";
+  const biayaAngkutan = isPublicCreate ? 0 : nonNeg(item?.biayaAngkutan, 0);
+  const biayaTenaga = isPublicCreate ? 0 : nonNeg(item?.biayaTenaga, 0);
+  const biayaTolParkir = isPublicCreate ? 0 : nonNeg(item?.biayaTolParkir, 0);
+  const biayaPacking = isPublicCreate || packingOption === "tanpa_packing" ? 0 : nonNeg(item?.biayaPacking, 0);
+  const totalEstimasi = isPublicCreate ? 0 : nonNeg(item?.totalEstimasi, 0);
+  const catatanAdmin = isPublicCreate ? "" : trunc(item?.catatanAdmin || "", 500);
+  const safeItems = Array.isArray(item?.items)
+    ? item.items.slice(0, 60).filter((r) => r && typeof r === "object").map((r) => ({
+        nama: trunc(r.nama || "Barang", 120) || "Barang",
+        jumlah: Math.max(1, Math.min(500, Math.round(nonNeg(r.jumlah, 1, 500)))),
+        panjangCm: Math.round(nonNeg(r.panjangCm, 0, 2000)),
+        lebarCm: Math.round(nonNeg(r.lebarCm, 0, 2000)),
+        tinggiCm: Math.round(nonNeg(r.tinggiCm, 0, 2000)),
+        beratKg: Math.round(nonNeg(r.beratKg, 0, 50000) * 100) / 100,
+        volumeTotalM3: Math.round(nonNeg(r.volumeTotalM3, 0, 1000) * 1000) / 1000,
+        beratTotalKg: Math.round(nonNeg(r.beratTotalKg, 0, 500000) * 100) / 100,
+      }))
+    : [];
+  const nowIso = new Date().toISOString();
+  const payload = {
+    id,
+    status,
+    kategori,
+    nama: trunc(item?.nama || "Pelanggan", 120) || "Pelanggan",
+    hp: trunc(item?.hp || "00000", 40) || "00000",
+    email: trunc(item?.email || "", 120),
+    asal: trunc(item?.asal || "Jabotabek", 180) || "Jabotabek",
+    tujuan: trunc(item?.tujuan || "Jabotabek", 180) || "Jabotabek",
+    tanggalRencana: trunc(item?.tanggalRencana || "", 40),
+    infoAkses: trunc(item?.infoAkses || "", 240),
+    infoFoto: trunc(item?.infoFoto || "", 300),
+    items: safeItems,
+    totalItemQty: Math.round(nonNeg(item?.totalItemQty, 0, 10000)),
+    totalBeratKg: Math.round(nonNeg(item?.totalBeratKg, 0, 500000) * 100) / 100,
+    totalVolumeM3: Math.round(nonNeg(item?.totalVolumeM3, 0, 5000) * 1000) / 1000,
+    rekomendasiArmada: trunc(item?.rekomendasiArmada || "", 160),
+    armadaDipilih: trunc(item?.armadaDipilih || "", 120),
+    jumlahRit: Math.max(1, Math.min(20, Math.round(nonNeg(item?.jumlahRit, 1, 20)))),
+    tarifPerRit: isPublicCreate ? 0 : Math.round(nonNeg(item?.tarifPerRit, 0, 500000000)),
+    biayaAngkutan,
+    jumlahTenaga: Math.round(nonNeg(item?.jumlahTenaga, 0, 20)),
+    biayaTenaga,
+    biayaTolParkir,
+    packingOption,
+    biayaPacking,
+    totalEstimasi,
+    catatanCustomer: trunc(item?.catatanCustomer || "", 500),
+    catatanAdmin,
+    sumber,
+    createdAt: trunc(item?.createdAt || nowIso, 60) || nowIso,
+    updatedAt: trunc(nowIso, 60),
+  };
+  return {
+    id,
+    data: {
+      id,
+      status,
+      kategori,
+      nama: payload.nama,
+      hp: payload.hp,
+      email: payload.email,
+      asal: payload.asal,
+      tujuan: payload.tujuan,
+      tanggalRencana: payload.tanggalRencana,
+      infoAkses: payload.infoAkses,
+      infoFoto: payload.infoFoto,
+      totalItemQty: payload.totalItemQty,
+      totalBeratKg: payload.totalBeratKg,
+      totalVolumeM3: payload.totalVolumeM3,
+      rekomendasiArmada: payload.rekomendasiArmada,
+      armadaDipilih: payload.armadaDipilih,
+      jumlahRit: payload.jumlahRit,
+      tarifPerRit: payload.tarifPerRit,
+      biayaAngkutan,
+      jumlahTenaga: payload.jumlahTenaga,
+      biayaTenaga,
+      biayaTolParkir,
+      packingOption,
+      biayaPacking,
+      totalEstimasi,
+      catatanCustomer: payload.catatanCustomer,
+      catatanAdmin,
+      sumber,
+      payload,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    },
+  };
+}
+
 async function syncCollectionFull(colName, items, mapper) {
   if (!db || !Array.isArray(items)) return 0;
   let existingIds = [];
@@ -464,6 +575,9 @@ async function pushPatchToCloud(patch) {
   }
   if (Array.isArray(patch.scrapRequests)) {
     counts.scrapRequests = await syncCollectionFull("scrap_requests", patch.scrapRequests, (r) => mapScrapDoc(r, false));
+  }
+  if (Array.isArray(patch.movingRequests)) {
+    counts.movingRequests = await syncCollectionFull("moving_requests", patch.movingRequests, (r) => mapMovingDoc(r, false));
   }
   if (Array.isArray(patch.shipments)) {
     counts.shipments = await syncCollectionFull("shipments", patch.shipments, mapShipmentDoc);
@@ -1040,6 +1154,17 @@ async function notifyScrapCreated(reqItem) {
   }
 }
 
+async function notifyMovingCreated(reqItem) {
+  await initPromise;
+  if (!reqItem || !db) {
+    throw new Error("Layanan database cloud belum siap. Muat ulang halaman lalu coba lagi.");
+  }
+  const isAdm = getState().isAdmin;
+  const mapped = mapMovingDoc(reqItem, !isAdm);
+  await setDoc(doc(db, "moving_requests", mapped.id), mapped.data);
+  return mapped.data.payload;
+}
+
 const origFetch = (...args) => globalThis.fetch(...args);
 
 async function pullPublicFromCloud() {
@@ -1130,6 +1255,7 @@ async function pullAllFromCloud() {
     ["builder_requests", "builderRequests", (d) => d.data().payload || d.data()],
     ["website_requests", "websiteRequests", (d) => d.data().payload || d.data()],
     ["scrap_requests", "scrapRequests", (d) => d.data().payload || d.data()],
+    ["moving_requests", "movingRequests", (d) => d.data().payload || d.data()],
     ["shipments", "shipments", (d) => d.data().payload || d.data()],
     ["customers", "customers", (d) => d.data().payload || d.data()],
     ["sales", "sales", (d) => d.data().payload || d.data()],
@@ -1280,6 +1406,7 @@ function savePatchToLocalStorage(patch) {
     if (Array.isArray(patch.builderRequests)) localStorage.setItem("sap_builder_v2", JSON.stringify(patch.builderRequests));
     if (Array.isArray(patch.websiteRequests)) localStorage.setItem("sap_website_v2", JSON.stringify(patch.websiteRequests));
     if (Array.isArray(patch.scrapRequests)) localStorage.setItem("sap_scrap_v2", JSON.stringify(patch.scrapRequests));
+    if (Array.isArray(patch.movingRequests)) localStorage.setItem("sap_moving_v1", JSON.stringify(patch.movingRequests));
     if (Array.isArray(patch.shipments)) localStorage.setItem("sap_shipments_v2", JSON.stringify(patch.shipments));
     if (Array.isArray(patch.customers)) localStorage.setItem("sap_customers_v2", JSON.stringify(patch.customers));
     if (Array.isArray(patch.sales)) localStorage.setItem("sap_sales_v2", JSON.stringify(patch.sales));
@@ -1321,6 +1448,7 @@ function readLocalStorageStore() {
     builderRequests: safeRead("sap_builder_v2", []),
     websiteRequests: safeRead("sap_website_v2", []),
     scrapRequests: safeRead("sap_scrap_v2", []),
+    movingRequests: safeRead("sap_moving_v1", []),
     shipments: safeRead("sap_shipments_v2", []),
     customers: safeRead("sap_customers_v2", []),
     sales: safeRead("sap_sales_v2", []),
@@ -1348,6 +1476,7 @@ async function syncNow() {
     builderRequests: dbData.builderRequests || [],
     websiteRequests: dbData.websiteRequests || [],
     scrapRequests: dbData.scrapRequests || [],
+    movingRequests: dbData.movingRequests || [],
     shipments: dbData.shipments || [],
     customers: dbData.customers || [],
     sales: dbData.sales || [],
@@ -1551,4 +1680,5 @@ window.__SOLAP_CLOUD = {
   notifyBuilderCreated,
   notifyWebsiteCreated,
   notifyScrapCreated,
+  notifyMovingCreated,
 };

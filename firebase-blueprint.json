@@ -283,6 +283,45 @@
       },
       "required": ["id", "status", "nama", "hp", "jenisBarang", "lokasi", "createdAt", "updatedAt"]
     },
+    "MovingRequest": {
+      "title": "MovingRequest",
+      "description": "Publicly submittable moving estimate request (baru/web/zero-price only); readable and manageable only by verified CEO/admin.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "status": { "type": "string", "enum": ["baru", "cek_armada", "penawaran_dikirim", "deal", "selesai", "batal"] },
+        "kategori": { "type": "string", "enum": ["rumah", "kos", "kantor"] },
+        "nama": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "hp": { "type": "string", "minLength": 5, "maxLength": 40 },
+        "email": { "type": "string", "maxLength": 120 },
+        "asal": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "tujuan": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "tanggalRencana": { "type": "string", "maxLength": 40 },
+        "infoAkses": { "type": "string", "maxLength": 240 },
+        "infoFoto": { "type": "string", "maxLength": 300 },
+        "totalItemQty": { "type": "number" },
+        "totalBeratKg": { "type": "number" },
+        "totalVolumeM3": { "type": "number" },
+        "rekomendasiArmada": { "type": "string", "maxLength": 160 },
+        "armadaDipilih": { "type": "string", "maxLength": 120 },
+        "jumlahRit": { "type": "number" },
+        "tarifPerRit": { "type": "number" },
+        "biayaAngkutan": { "type": "number" },
+        "jumlahTenaga": { "type": "number" },
+        "biayaTenaga": { "type": "number" },
+        "biayaTolParkir": { "type": "number" },
+        "packingOption": { "type": "string", "enum": ["tanpa_packing", "kardus", "kayu", "kombinasi"] },
+        "biayaPacking": { "type": "number" },
+        "totalEstimasi": { "type": "number" },
+        "catatanCustomer": { "type": "string", "maxLength": 500 },
+        "catatanAdmin": { "type": "string", "maxLength": 500 },
+        "sumber": { "type": "string", "enum": ["web", "admin"] },
+        "payload": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "status", "kategori", "nama", "hp", "asal", "tujuan", "packingOption", "biayaAngkutan", "biayaTenaga", "biayaTolParkir", "biayaPacking", "totalEstimasi", "sumber", "createdAt", "updatedAt"]
+    },
     "AdminRecord": {
       "title": "AdminRecord",
       "description": "Read-only admin membership registry entry.",
@@ -336,6 +375,10 @@
     "/bookings/{bookingId}": {
       "schema": { "$ref": "#/entities/Booking" },
       "description": "Cargo bookings created publicly (pending status only) and managed/issued by verified admins."
+    },
+    "/moving_requests/{requestId}": {
+      "schema": { "$ref": "#/entities/MovingRequest" },
+      "description": "Moving/pindahan estimate requests created publicly (baru/web/zero-price only) and readable/manageable only by verified CEO/admin."
     },
     "/bpjs_requests/{requestId}": {
       "schema": { "$ref": "#/entities/BpjsRequest" },

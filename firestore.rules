@@ -49,6 +49,21 @@ service cloud.firestore {
         && (!('noIssued' in data.payload) || data.payload.noIssued == '')
       );
     }
+    function isCleanMovingPublicPayload(data) {
+      return !('payload' in data) || (
+        data.payload is map
+        && data.payload.size() <= 60
+        && (!('status' in data.payload) || data.payload.status == 'baru')
+        && (!('sumber' in data.payload) || data.payload.sumber == 'web')
+        && (!('catatanAdmin' in data.payload) || data.payload.catatanAdmin == '')
+        && (!('biayaAngkutan' in data.payload) || data.payload.biayaAngkutan == 0)
+        && (!('biayaTenaga' in data.payload) || data.payload.biayaTenaga == 0)
+        && (!('biayaTolParkir' in data.payload) || data.payload.biayaTolParkir == 0)
+        && (!('biayaPacking' in data.payload) || data.payload.biayaPacking == 0)
+        && (!('totalEstimasi' in data.payload) || data.payload.totalEstimasi == 0)
+        && (!('items' in data.payload) || (data.payload.items is list && data.payload.items.size() <= 60))
+      );
+    }
     function isValidModa(val) {
       return val in ['darat', 'udara', 'laut'];
     }
@@ -331,6 +346,54 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidMovingRequest(data) {
+      return data.keys().hasAll([
+          'id', 'status', 'kategori', 'nama', 'hp', 'asal', 'tujuan',
+          'packingOption', 'biayaAngkutan', 'biayaTenaga', 'biayaTolParkir',
+          'biayaPacking', 'totalEstimasi', 'sumber', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'status', 'kategori', 'nama', 'hp', 'email', 'asal', 'tujuan',
+          'tanggalRencana', 'infoAkses', 'infoFoto', 'totalItemQty', 'totalBeratKg',
+          'totalVolumeM3', 'rekomendasiArmada', 'armadaDipilih', 'jumlahRit',
+          'tarifPerRit', 'biayaAngkutan', 'jumlahTenaga', 'biayaTenaga',
+          'biayaTolParkir', 'packingOption', 'biayaPacking', 'totalEstimasi',
+          'catatanCustomer', 'catatanAdmin', 'sumber', 'payload', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.status in ['baru', 'cek_armada', 'penawaran_dikirim', 'deal', 'selesai', 'batal']
+        && data.kategori in ['rumah', 'kos', 'kantor']
+        && data.nama is string && data.nama.size() >= 1 && data.nama.size() <= 120
+        && data.hp is string && data.hp.size() >= 5 && data.hp.size() <= 40
+        && isOptString(data, 'email', 120)
+        && data.asal is string && data.asal.size() >= 1 && data.asal.size() <= 180
+        && data.tujuan is string && data.tujuan.size() >= 1 && data.tujuan.size() <= 180
+        && isOptString(data, 'tanggalRencana', 40)
+        && isOptString(data, 'infoAkses', 240)
+        && isOptString(data, 'infoFoto', 300)
+        && isOptNonNegNumber(data, 'totalItemQty')
+        && isOptNonNegNumber(data, 'totalBeratKg')
+        && isOptNonNegNumber(data, 'totalVolumeM3')
+        && isOptString(data, 'rekomendasiArmada', 160)
+        && isOptString(data, 'armadaDipilih', 120)
+        && isOptNonNegNumber(data, 'jumlahRit')
+        && isOptNonNegNumber(data, 'tarifPerRit')
+        && (data.biayaAngkutan is int || data.biayaAngkutan is float) && data.biayaAngkutan >= 0 && data.biayaAngkutan <= 100000000000
+        && isOptNonNegNumber(data, 'jumlahTenaga')
+        && (data.biayaTenaga is int || data.biayaTenaga is float) && data.biayaTenaga >= 0 && data.biayaTenaga <= 100000000000
+        && (data.biayaTolParkir is int || data.biayaTolParkir is float) && data.biayaTolParkir >= 0 && data.biayaTolParkir <= 100000000000
+        && data.packingOption in ['tanpa_packing', 'kardus', 'kayu', 'kombinasi']
+        && (data.biayaPacking is int || data.biayaPacking is float) && data.biayaPacking >= 0 && data.biayaPacking <= 100000000000
+        && (data.packingOption != 'tanpa_packing' || data.biayaPacking == 0)
+        && (data.totalEstimasi is int || data.totalEstimasi is float) && data.totalEstimasi >= 0 && data.totalEstimasi <= 100000000000
+        && isOptString(data, 'catatanCustomer', 500)
+        && isOptString(data, 'catatanAdmin', 500)
+        && data.sumber in ['web', 'admin']
+        && isBoundedPayload(data, 60)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     // ---- Admin Registry (no client writes) ----
     match /admins/{adminUid} {
       allow get: if isSignedIn() && isValidId(adminUid) && request.auth.uid == adminUid;
@@ -403,6 +466,47 @@ service cloud.firestore {
           ])
         );
       allow delete: if isValidId(bookingId) && isAdmin();
+    }
+
+    // ---- Moving / Pindahan Requests (Public CREATE baru/zero-price only; Admin full access) ----
+    match /moving_requests/{requestId} {
+      allow get: if isValidId(requestId) && isAdmin();
+      allow list: if isAdmin() && request.query.limit >= 1 && request.query.limit <= 300;
+      allow create: if isValidId(requestId)
+        && isValidMovingRequest(incoming())
+        && incoming().id == requestId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            isPublicCode(requestId, '^MOV-[A-Z0-9_\\-]{2,28}$')
+            && incoming().status == 'baru'
+            && incoming().sumber == 'web'
+            && incoming().biayaAngkutan == 0
+            && incoming().biayaTenaga == 0
+            && incoming().biayaTolParkir == 0
+            && incoming().biayaPacking == 0
+            && incoming().totalEstimasi == 0
+            && (!('catatanAdmin' in incoming()) || incoming().catatanAdmin == '')
+            && isCleanMovingPublicPayload(incoming())
+          )
+        );
+      allow update: if isValidMovingRequest(incoming())
+        && isValidId(requestId)
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().id == existing().id
+        && isAdmin()
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'status', 'kategori', 'nama', 'hp', 'email', 'asal', 'tujuan',
+          'tanggalRencana', 'infoAkses', 'infoFoto', 'totalItemQty', 'totalBeratKg',
+          'totalVolumeM3', 'rekomendasiArmada', 'armadaDipilih', 'jumlahRit',
+          'tarifPerRit', 'biayaAngkutan', 'jumlahTenaga', 'biayaTenaga',
+          'biayaTolParkir', 'packingOption', 'biayaPacking', 'totalEstimasi',
+          'catatanCustomer', 'catatanAdmin', 'sumber', 'payload', 'updatedAt'
+        ]);
+      allow delete: if isValidId(requestId) && isAdmin();
     }
 
     // ---- Legacy Request Collections (Admin ONLY) ----

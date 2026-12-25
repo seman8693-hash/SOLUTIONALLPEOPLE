@@ -4939,6 +4939,15 @@ __MovingSection=()=>{
         }))
       };
       const res=await fetch("/api/moving-requests",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
+      const ct=res.headers.get("content-type")||"";
+      if(ct.includes("text/html")||(!res.ok&&res.status===404)){
+        if(!window.__SOLAP_CLOUD||!window.__SOLAP_CLOUD.notifyMovingCreated)throw new Error("Layanan cloud belum siap. Silakan kirim lewat WhatsApp.");
+        const rnd=Math.floor(1000+Math.random()*9000);
+        const docItem={...payload,id:"MOV-"+Date.now().toString(36).toUpperCase().slice(-4)+rnd,status:"baru",sumber:"web",totalItemQty:calc.qtyTot,totalBeratKg:calc.kgR,totalVolumeM3:calc.volR,rekomendasiArmada:calc.fleet,armadaDipilih:calc.fleet,jumlahRit:1,tarifPerRit:0,biayaAngkutan:0,jumlahTenaga:0,biayaTenaga:0,biayaTolParkir:0,biayaPacking:0,totalEstimasi:0,catatanAdmin:"",items:payload.items.map(it=>({...it,volumeTotalM3:Math.round(((it.panjangCm*it.lebarCm*it.tinggiCm*it.jumlah)/1e6)*1e3)/1e3,beratTotalKg:Math.round(it.beratKg*it.jumlah*100)/100}))};
+        const savedDoc=await window.__SOLAP_CLOUD.notifyMovingCreated(docItem);
+        setSaved(savedDoc);
+        return;
+      }
       const data=await res.json().catch(()=>({}));
       if(!res.ok||!data.success)throw new Error(data.error||"Gagal mengirim permintaan estimasi.");
       setSaved(data.request);

@@ -37,6 +37,31 @@ import type {
   MovingRequestRecord,
   MovingSummarySnapshot,
 } from "../../server/moving-engine";
+import {
+  cloudClearErpWorkspace,
+  cloudConvertQuotationToOrder,
+  cloudCreateCeoApprovalRequest,
+  cloudCreateCompanyRecord,
+  cloudCreateMovingRequest,
+  cloudDecideCeoApproval,
+  cloudDeleteMovingRequest,
+  cloudDownloadCompanyBackup,
+  cloudFetchCompanyState,
+  cloudImportErpBackup,
+  cloudRequestDeleteCompanyRecord,
+  cloudResetErpModalBase,
+  cloudRestoreCompanyBackup,
+  cloudRunAutoDetectPacking,
+  cloudShiftErpYear,
+  cloudTriggerEcosystemSync,
+  cloudUpdateCompanyRecord,
+  cloudUpdateErpConfig,
+  cloudUpdateErpMaster,
+  cloudUpdateMovingRequest,
+  cloudUpdatePackingRecord,
+  isStaticCloudMode,
+  markStaticCloudMode,
+} from "./cloud-fallback";
 
 export interface CompanyDbSlice {
   usersRoles: UserRoleRecord[];
@@ -92,11 +117,22 @@ export interface CompanyStateResponse {
 declare global {
   interface Window {
     __SOLAP_CLOUD?: {
+      getState?: () => {
+        ready: boolean;
+        signedIn: boolean;
+        email: string;
+        displayName: string;
+        emailVerified: boolean;
+        isAdmin: boolean;
+      };
       getCurrentUser?: () => { email?: string; displayName?: string; uid?: string } | null;
       getIdToken?: (forceRefresh?: boolean) => Promise<string | null>;
       signInWithGoogle?: () => Promise<any>;
       signOut?: () => Promise<any>;
       notifyStoreSaved?: (patch: Record<string, any>) => void;
+      notifyMovingCreated?: (item: Record<string, any>) => Promise<any>;
+      pullAllFromCloud?: () => Promise<Record<string, any>>;
+      pushPatchToCloud?: (patch: Record<string, any>) => Promise<any>;
     };
   }
 }
@@ -110,6 +146,26 @@ export async function getCeoAuthHeaders(forceRefresh = false): Promise<Record<st
     "Content-Type": "application/json",
     Authorization: `Bearer ${token}`,
   };
+}
+
+class StaticHostFallbackError extends Error {
+  constructor() {
+    super("STATIC_HOST_MODE");
+    this.name = "StaticHostFallbackError";
+  }
+}
+
+async function withCloudFallback<T>(serverCall: () => Promise<T>, cloudCall: () => Promise<T>): Promise<T> {
+  if (isStaticCloudMode()) return cloudCall();
+  try {
+    return await serverCall();
+  } catch (err) {
+    if (err instanceof StaticHostFallbackError) {
+      markStaticCloudMode();
+      return cloudCall();
+    }
+    throw err;
+  }
 }
 
 async function apiJson<T>(url: string, init: RequestInit = {}): Promise<T> {
@@ -127,7 +183,13 @@ async function apiJson<T>(url: string, init: RequestInit = {}): Promise<T> {
   if (res.status === 401) {
     res = await doFetch(true);
   }
+  const contentType = res.headers.get("content-type") || "";
   const text = await res.text();
+  const looksLikeHtml =
+    contentType.includes("text/html") || /^\s*<!doctype\s+html/i.test(text);
+  if (looksLikeHtml) {
+    throw new StaticHostFallbackError();
+  }
   let data: any = {};
   try {
     data = text ? JSON.parse(text) : {};
@@ -141,19 +203,26 @@ async function apiJson<T>(url: string, init: RequestInit = {}): Promise<T> {
 }
 
 export function fetchCompanyState(): Promise<CompanyStateResponse> {
-  return apiJson<CompanyStateResponse>("/api/company/state", { method: "GET" });
+  return withCloudFallback(
+    () => apiJson<CompanyStateResponse>("/api/company/state", { method: "GET" }),
+    () => cloudFetchCompanyState()
+  );
 }
 
 export function createCompanyRecord<T = any>(collection: string, payload: Record<string, any>) {
-  return apiJson<{
-    success: boolean;
-    record: T;
-    approvalCreated: CeoApprovalRecord | null;
-    metrics: CompanySnapshotMetrics;
-  }>(`/api/company/records/${encodeURIComponent(collection)}`, {
-    method: "POST",
-    body: JSON.stringify(payload),
-  });
+  return withCloudFallback(
+    () =>
+      apiJson<{
+        success: boolean;
+        record: T;
+        approvalCreated: CeoApprovalRecord | null;
+        metrics: CompanySnapshotMetrics;
+      }>(`/api/company/records/${encodeURIComponent(collection)}`, {
+        method: "POST",
+        body: JSON.stringify(payload),
+      }),
+    () => cloudCreateCompanyRecord<T>(collection, payload)
+  );
 }
 
 export function updateCompanyRecord<T = any>(
@@ -161,39 +230,51 @@ export function updateCompanyRecord<T = any>(
   id: string,
   patch: Record<string, any>
 ) {
-  return apiJson<{
-    success: boolean;
-    record: T;
-    metrics: CompanySnapshotMetrics;
-  }>(`/api/company/records/${encodeURIComponent(collection)}/${encodeURIComponent(id)}`, {
-    method: "PATCH",
-    body: JSON.stringify(patch),
-  });
+  return withCloudFallback(
+    () =>
+      apiJson<{
+        success: boolean;
+        record: T;
+        metrics: CompanySnapshotMetrics;
+      }>(`/api/company/records/${encodeURIComponent(collection)}/${encodeURIComponent(id)}`, {
+        method: "PATCH",
+        body: JSON.stringify(patch),
+      }),
+    () => cloudUpdateCompanyRecord<T>(collection, id, patch)
+  );
 }
 
 export function requestDeleteCompanyRecord(collection: string, id: string, reason: string) {
-  return apiJson<{
-    success: boolean;
-    approval: CeoApprovalRecord;
-    metrics: CompanySnapshotMetrics;
-  }>(
-    `/api/company/records/${encodeURIComponent(collection)}/${encodeURIComponent(id)}/request-delete`,
-    {
-      method: "POST",
-      body: JSON.stringify({ reason }),
-    }
+  return withCloudFallback(
+    () =>
+      apiJson<{
+        success: boolean;
+        approval: CeoApprovalRecord;
+        metrics: CompanySnapshotMetrics;
+      }>(
+        `/api/company/records/${encodeURIComponent(collection)}/${encodeURIComponent(id)}/request-delete`,
+        {
+          method: "POST",
+          body: JSON.stringify({ reason }),
+        }
+      ),
+    () => cloudRequestDeleteCompanyRecord(collection, id, reason)
   );
 }
 
 export function convertQuotationToOrder(quotationId: string) {
-  return apiJson<{
-    success: boolean;
-    order: OrderRecord;
-    metrics: CompanySnapshotMetrics;
-  }>(`/api/company/quotations/${encodeURIComponent(quotationId)}/convert`, {
-    method: "POST",
-    body: JSON.stringify({}),
-  });
+  return withCloudFallback(
+    () =>
+      apiJson<{
+        success: boolean;
+        order: OrderRecord;
+        metrics: CompanySnapshotMetrics;
+      }>(`/api/company/quotations/${encodeURIComponent(quotationId)}/convert`, {
+        method: "POST",
+        body: JSON.stringify({}),
+      }),
+    () => cloudConvertQuotationToOrder(quotationId)
+  );
 }
 
 export function createCeoApprovalRequest(payload: {
@@ -209,67 +290,101 @@ export function createCeoApprovalRequest(payload: {
   recommendedAction?: string;
   targetModule?: string;
 }) {
-  return apiJson<{
-    success: boolean;
-    approval: CeoApprovalRecord;
-    metrics: CompanySnapshotMetrics;
-  }>("/api/company/approvals/request", {
-    method: "POST",
-    body: JSON.stringify(payload),
-  });
+  return withCloudFallback(
+    () =>
+      apiJson<{
+        success: boolean;
+        approval: CeoApprovalRecord;
+        metrics: CompanySnapshotMetrics;
+      }>("/api/company/approvals/request", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      }),
+    () => cloudCreateCeoApprovalRequest(payload)
+  );
 }
 
 export function decideCeoApproval(id: string, decision: "approved" | "rejected", note: string) {
-  return apiJson<{
-    success: boolean;
-    approval: CeoApprovalRecord;
-    metrics: CompanySnapshotMetrics;
-  }>(`/api/company/approvals/${encodeURIComponent(id)}/decide`, {
-    method: "POST",
-    body: JSON.stringify({ decision, note }),
-  });
+  return withCloudFallback(
+    () =>
+      apiJson<{
+        success: boolean;
+        approval: CeoApprovalRecord;
+        metrics: CompanySnapshotMetrics;
+      }>(`/api/company/approvals/${encodeURIComponent(id)}/decide`, {
+        method: "POST",
+        body: JSON.stringify({ decision, note }),
+      }),
+    () => cloudDecideCeoApproval(id, decision, note)
+  );
 }
 
 export function chatWithExecutive(executive: ExecutiveRole, message: string) {
-  return apiJson<{
-    success: boolean;
-    executive: ExecutiveRole;
-    reply: string;
-    model: string;
-    entries: AiConversationEntry[];
-  }>("/api/company/executives/chat", {
-    method: "POST",
-    body: JSON.stringify({ executive, message }),
-  });
+  return withCloudFallback(
+    () =>
+      apiJson<{
+        success: boolean;
+        executive: ExecutiveRole;
+        reply: string;
+        model: string;
+        entries: AiConversationEntry[];
+      }>("/api/company/executives/chat", {
+        method: "POST",
+        body: JSON.stringify({ executive, message }),
+      }),
+    async () => {
+      throw new Error("Chat eksekutif otomatis memerlukan server Node.js aktif. Fitur data Panel, Keuangan, ERP, Packing, dan Pindahan tetap berjalan penuh via Firestore.");
+    }
+  );
 }
 
 export function generateCeoReport(reportType: "daily" | "weekly" | "executive_brief") {
-  return apiJson<{
-    success: boolean;
-    report: AiReportRecord;
-    model: string;
-  }>("/api/company/executives/report", {
-    method: "POST",
-    body: JSON.stringify({ reportType }),
-  });
+  return withCloudFallback(
+    () =>
+      apiJson<{
+        success: boolean;
+        report: AiReportRecord;
+        model: string;
+      }>("/api/company/executives/report", {
+        method: "POST",
+        body: JSON.stringify({ reportType }),
+      }),
+    async () => {
+      throw new Error("Ringkasan otomatis memerlukan server Node.js aktif.");
+    }
+  );
 }
 
 export function runAiAuditScan() {
-  return apiJson<{
-    success: boolean;
-    findings: AuditFinding[];
-    report: AiReportRecord;
-    auditLog: AuditLogRecord;
-    model: string;
-  }>("/api/company/audit/scan", {
-    method: "POST",
-    body: JSON.stringify({}),
-  });
+  return withCloudFallback(
+    () =>
+      apiJson<{
+        success: boolean;
+        findings: AuditFinding[];
+        report: AiReportRecord;
+        auditLog: AuditLogRecord;
+        model: string;
+      }>("/api/company/audit/scan", {
+        method: "POST",
+        body: JSON.stringify({}),
+      }),
+    async () => {
+      throw new Error("Pemindaian audit otomatis memerlukan server Node.js aktif.");
+    }
+  );
 }
 
 export async function downloadCompanyBackup() {
+  if (isStaticCloudMode()) {
+    return cloudDownloadCompanyBackup();
+  }
   const headers = await getCeoAuthHeaders();
   const res = await fetch("/api/company/backup", { method: "GET", headers });
+  const ct = res.headers.get("content-type") || "";
+  if (ct.includes("text/html")) {
+    markStaticCloudMode();
+    return cloudDownloadCompanyBackup();
+  }
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
     throw new Error(err?.error || `Gagal mengunduh backup (HTTP ${res.status})`);
@@ -286,102 +401,138 @@ export async function downloadCompanyBackup() {
 }
 
 export function restoreCompanyBackup(snapshot: Record<string, any>) {
-  return apiJson<{ success: boolean; metrics: CompanySnapshotMetrics }>("/api/company/backup/restore", {
-    method: "POST",
-    body: JSON.stringify(snapshot),
-  });
+  return withCloudFallback(
+    () =>
+      apiJson<{ success: boolean; metrics: CompanySnapshotMetrics }>("/api/company/backup/restore", {
+        method: "POST",
+        body: JSON.stringify(snapshot),
+      }),
+    () => cloudRestoreCompanyBackup(snapshot)
+  );
 }
 
 export function updateErpConfig(patch: Partial<ErpConfig>) {
-  return apiJson<{
-    success: boolean;
-    erpConfig: ErpConfig;
-    db: CompanyDbSlice;
-    metrics: CompanySnapshotMetrics;
-  }>("/api/company/erp/config", {
-    method: "PUT",
-    body: JSON.stringify(patch),
-  });
+  return withCloudFallback(
+    () =>
+      apiJson<{
+        success: boolean;
+        erpConfig: ErpConfig;
+        db: CompanyDbSlice;
+        metrics: CompanySnapshotMetrics;
+      }>("/api/company/erp/config", {
+        method: "PUT",
+        body: JSON.stringify(patch),
+      }),
+    () => cloudUpdateErpConfig(patch)
+  );
 }
 
 export function updateErpMaster(patch: Partial<ErpMaster>) {
-  return apiJson<{
-    success: boolean;
-    erpMaster: ErpMaster;
-    db: CompanyDbSlice;
-    metrics: CompanySnapshotMetrics;
-  }>("/api/company/erp/master", {
-    method: "PUT",
-    body: JSON.stringify(patch),
-  });
+  return withCloudFallback(
+    () =>
+      apiJson<{
+        success: boolean;
+        erpMaster: ErpMaster;
+        db: CompanyDbSlice;
+        metrics: CompanySnapshotMetrics;
+      }>("/api/company/erp/master", {
+        method: "PUT",
+        body: JSON.stringify(patch),
+      }),
+    () => cloudUpdateErpMaster(patch)
+  );
 }
 
 export function shiftErpYear(fromYear: number, toYear: number) {
-  return apiJson<{
-    success: boolean;
-    db: CompanyDbSlice;
-    metrics: CompanySnapshotMetrics;
-  }>("/api/company/erp/master/shift-year", {
-    method: "POST",
-    body: JSON.stringify({ fromYear, toYear }),
-  });
+  return withCloudFallback(
+    () =>
+      apiJson<{
+        success: boolean;
+        db: CompanyDbSlice;
+        metrics: CompanySnapshotMetrics;
+      }>("/api/company/erp/master/shift-year", {
+        method: "POST",
+        body: JSON.stringify({ fromYear, toYear }),
+      }),
+    () => cloudShiftErpYear(fromYear, toYear)
+  );
 }
 
 export function resetErpModalBase() {
-  return apiJson<{
-    success: boolean;
-    erpConfig: ErpConfig;
-    metrics: CompanySnapshotMetrics;
-  }>("/api/company/erp/reset-modal-base", {
-    method: "POST",
-    body: JSON.stringify({}),
-  });
+  return withCloudFallback(
+    () =>
+      apiJson<{
+        success: boolean;
+        erpConfig: ErpConfig;
+        metrics: CompanySnapshotMetrics;
+      }>("/api/company/erp/reset-modal-base", {
+        method: "POST",
+        body: JSON.stringify({}),
+      }),
+    () => cloudResetErpModalBase()
+  );
 }
 
 export function importErpBackup(payload: Record<string, any>) {
-  return apiJson<{
-    success: boolean;
-    db: CompanyDbSlice;
-    metrics: CompanySnapshotMetrics;
-  }>("/api/company/erp/import", {
-    method: "POST",
-    body: JSON.stringify(payload),
-  });
+  return withCloudFallback(
+    () =>
+      apiJson<{
+        success: boolean;
+        db: CompanyDbSlice;
+        metrics: CompanySnapshotMetrics;
+      }>("/api/company/erp/import", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      }),
+    () => cloudImportErpBackup(payload)
+  );
 }
 
 export function clearErpWorkspace() {
-  return apiJson<{
-    success: boolean;
-    db: CompanyDbSlice;
-    metrics: CompanySnapshotMetrics;
-  }>("/api/company/erp/clear", {
-    method: "POST",
-    body: JSON.stringify({}),
-  });
+  return withCloudFallback(
+    () =>
+      apiJson<{
+        success: boolean;
+        db: CompanyDbSlice;
+        metrics: CompanySnapshotMetrics;
+      }>("/api/company/erp/clear", {
+        method: "POST",
+        body: JSON.stringify({}),
+      }),
+    () => cloudClearErpWorkspace()
+  );
 }
 
 export function triggerEcosystemSync() {
-  return apiJson<{
-    success: boolean;
-    mutated: boolean;
-    db: CompanyDbSlice;
-    metrics: CompanySnapshotMetrics;
-  }>("/api/company/sync-now", {
-    method: "POST",
-    body: JSON.stringify({}),
-  });
+  return withCloudFallback(
+    () =>
+      apiJson<{
+        success: boolean;
+        mutated: boolean;
+        db: CompanyDbSlice;
+        metrics: CompanySnapshotMetrics;
+      }>("/api/company/sync-now", {
+        method: "POST",
+        body: JSON.stringify({}),
+      }),
+    () => cloudTriggerEcosystemSync()
+  );
 }
 
 export function runAutoDetectPacking() {
-  return apiJson<{
-    success: boolean;
-    updatedCount: number;
-    packingSummary: PackingSummarySnapshot;
-    metrics: CompanySnapshotMetrics;
-  }>("/api/company/packing/auto-detect", {
-    method: "POST",
-    body: JSON.stringify({}),
-  });
+  return withCloudFallback(
+    () =>
+      apiJson<{
+        success: boolean;
+        updatedCount: number;
+        packingSummary: PackingSummarySnapshot;
+        metrics: CompanySnapshotMetrics;
+      }>("/api/company/packing/auto-detect", {
+        method: "POST",
+        body: JSON.stringify({}),
+      }),
+    () => cloudRunAutoDetectPacking()
+  );
 }
 
 export function updatePackingRecord(
@@ -395,46 +546,62 @@ export function updatePackingRecord(
     packingNote?: string;
   }
 ) {
-  return apiJson<{
-    success: boolean;
-    record: any;
-    packingSummary: PackingSummarySnapshot;
-    metrics: CompanySnapshotMetrics;
-  }>(`/api/company/packing/${encodeURIComponent(source)}/${encodeURIComponent(id)}`, {
-    method: "PATCH",
-    body: JSON.stringify(patch),
-  });
+  return withCloudFallback(
+    () =>
+      apiJson<{
+        success: boolean;
+        record: any;
+        packingSummary: PackingSummarySnapshot;
+        metrics: CompanySnapshotMetrics;
+      }>(`/api/company/packing/${encodeURIComponent(source)}/${encodeURIComponent(id)}`, {
+        method: "PATCH",
+        body: JSON.stringify(patch),
+      }),
+    () => cloudUpdatePackingRecord(source, id, patch)
+  );
 }
 
 export function createMovingRequest(payload: Record<string, any>) {
-  return apiJson<{
-    success: boolean;
-    record: MovingRequestRecord;
-    movingSummary: MovingSummarySnapshot;
-  }>("/api/company/moving", {
-    method: "POST",
-    body: JSON.stringify(payload),
-  });
+  return withCloudFallback(
+    () =>
+      apiJson<{
+        success: boolean;
+        record: MovingRequestRecord;
+        movingSummary: MovingSummarySnapshot;
+      }>("/api/company/moving", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      }),
+    () => cloudCreateMovingRequest(payload)
+  );
 }
 
 export function updateMovingRequest(id: string, patch: Record<string, any>) {
-  return apiJson<{
-    success: boolean;
-    record: MovingRequestRecord;
-    movingSummary: MovingSummarySnapshot;
-  }>(`/api/company/moving/${encodeURIComponent(id)}`, {
-    method: "PATCH",
-    body: JSON.stringify(patch),
-  });
+  return withCloudFallback(
+    () =>
+      apiJson<{
+        success: boolean;
+        record: MovingRequestRecord;
+        movingSummary: MovingSummarySnapshot;
+      }>(`/api/company/moving/${encodeURIComponent(id)}`, {
+        method: "PATCH",
+        body: JSON.stringify(patch),
+      }),
+    () => cloudUpdateMovingRequest(id, patch)
+  );
 }
 
 export function deleteMovingRequest(id: string) {
-  return apiJson<{
-    success: boolean;
-    movingSummary: MovingSummarySnapshot;
-  }>(`/api/company/moving/${encodeURIComponent(id)}`, {
-    method: "DELETE",
-  });
+  return withCloudFallback(
+    () =>
+      apiJson<{
+        success: boolean;
+        movingSummary: MovingSummarySnapshot;
+      }>(`/api/company/moving/${encodeURIComponent(id)}`, {
+        method: "DELETE",
+      }),
+    () => cloudDeleteMovingRequest(id)
+  );
 }
 
 export function pushCloudSnapshot(db?: Partial<CompanyDbSlice>) {
