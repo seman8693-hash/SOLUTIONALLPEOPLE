@@ -102,7 +102,7 @@ export const PwaWidget: React.FC = () => {
       {!isOnline && (
         <div
           role="status"
-          className="fixed bottom-4 left-4 z-[9990] flex items-center gap-2 rounded-full bg-amber-500 px-3.5 py-2 text-xs font-black text-white shadow-lg border border-amber-300"
+          className="fixed bottom-20 sm:bottom-4 left-4 z-[9995] flex items-center gap-2 rounded-full bg-amber-500 px-3.5 py-2 text-xs font-black text-white shadow-lg border border-amber-300"
         >
           <WifiOff size={14} className="shrink-0" />
           <span>Mode Offline — Data tersimpan ditampilkan</span>
@@ -110,7 +110,7 @@ export const PwaWidget: React.FC = () => {
       )}
 
       {!isInstalled && !dismissed && (isInstallable || isIOS) && (
-        <div className="fixed bottom-4 right-4 z-[9990] flex items-center gap-1.5">
+        <div className="fixed bottom-20 sm:bottom-4 right-3 sm:right-4 z-[9995] flex items-center gap-1.5">
           <button
             type="button"
             onClick={() => {

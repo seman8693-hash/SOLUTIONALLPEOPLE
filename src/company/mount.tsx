@@ -11,6 +11,7 @@ import { MiniErpWorkspace } from "./MiniErpWorkspace";
 import { GlobalPrintCenterHost } from "./PrintCenterModal";
 import { GlobalProofModalHost } from "./TrackingProofModal";
 import { PwaWidget } from "./PwaWidget";
+import { MobileAppShell } from "./MobileAppShell";
 
 type CompanySection =
   | "ceo-dashboard"
@@ -212,6 +213,7 @@ function ensureGlobalPrintHost() {
   document.body.appendChild(div);
   createRoot(div).render(
     <>
+      <MobileAppShell />
       <GlobalPrintCenterHost />
       <GlobalProofModalHost />
       <PwaWidget />
