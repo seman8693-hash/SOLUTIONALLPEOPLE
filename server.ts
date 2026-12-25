@@ -3903,6 +3903,17 @@ async function startServer() {
     const staticPath = fs.existsSync(path.join(distPath, "index.html"))
       ? distPath
       : prebuiltPath;
+    app.get("/.well-known/assetlinks.json", (req, res) => {
+      const candidates = [
+        path.join(distPath, ".well-known", "assetlinks.json"),
+        path.join(prebuiltPath, ".well-known", "assetlinks.json"),
+      ];
+      const filePath = candidates.find((p) => fs.existsSync(p));
+      if (!filePath) return res.status(404).json({ error: "assetlinks.json not found" });
+      res.setHeader("Content-Type", "application/json; charset=utf-8");
+      res.setHeader("Cache-Control", "no-cache, must-revalidate");
+      return res.sendFile(filePath);
+    });
     app.use(express.static(staticPath));
     app.get("*", (req, res) => {
       res.sendFile(path.join(staticPath, "index.html"));

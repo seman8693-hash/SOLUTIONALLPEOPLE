@@ -1526,11 +1526,46 @@ const authReadyPromise = new Promise((resolve) => {
   resolveAuthReady = resolve;
 });
 
+async function fetchFirebaseConfig() {
+  const delays = [0, 700, 1600, 3000];
+  for (let i = 0; i < delays.length; i++) {
+    if (delays[i] > 0) {
+      await new Promise((resolve) => setTimeout(resolve, delays[i]));
+    }
+    try {
+      const res = await origFetch("/firebase-applet-config.json", { cache: "no-store" });
+      if (!res.ok) continue;
+      const text = await res.text();
+      if (!text || text.trim()[0] !== "{") continue;
+      const parsed = JSON.parse(text);
+      if (parsed && parsed.projectId && parsed.firestoreDatabaseId) {
+        try {
+          localStorage.setItem("sap_fb_cfg_cache_v1", JSON.stringify(parsed));
+        } catch {}
+        return parsed;
+      }
+    } catch {
+      // retry on transient network or rate-limit errors
+    }
+  }
+  try {
+    const cached = localStorage.getItem("sap_fb_cfg_cache_v1");
+    if (cached) {
+      const parsed = JSON.parse(cached);
+      if (parsed && parsed.projectId && parsed.firestoreDatabaseId) return parsed;
+    }
+  } catch {}
+  return null;
+}
+
 async function initFirebase() {
   try {
-    const cfg = await origFetch("/firebase-applet-config.json", { cache: "no-store" }).then((r) => r.json());
+    const cfg = await fetchFirebaseConfig();
     if (!cfg || !cfg.projectId || !cfg.firestoreDatabaseId) {
-      if (resolveAuthReady) resolveAuthReady();
+      if (resolveAuthReady) {
+        resolveAuthReady();
+        resolveAuthReady = null;
+      }
       return;
     }
     app = getApps().length ? getApp() : initializeApp(cfg);

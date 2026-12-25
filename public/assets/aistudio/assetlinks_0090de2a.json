@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "dev.workers.seman8693.solutionallpeople.twa",
+        "sha256_cert_fingerprints": ["BD:C8:C2:D5:36:65:82:51:6B:E9:67:AD:C2:AD:E1:7A:6A:AC:B5:79:17:68:4F:B8:DD:60:49:F6:EE:69:DF:8E"]
+      }
+    }]

@@ -3238,14 +3238,14 @@
       (function () {
         if ("serviceWorker" in navigator) {
           window.addEventListener("load", function () {
-            navigator.serviceWorker
-              .register("/sw.js", { scope: "/" })
-              .then(function (reg) {
-                try {
-                  reg.update();
-                } catch (e) {}
-              })
-              .catch(function () {});
+            var delay = /\.run\.app$/i.test(window.location.hostname) ? 1500 : 300;
+            setTimeout(function () {
+              try {
+                navigator.serviceWorker
+                  .register("/sw.js", { scope: "/", updateViaCache: "none" })
+                  .catch(function () {});
+              } catch (e) {}
+            }, delay);
           });
         }
       })();
