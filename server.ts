@@ -2906,25 +2906,124 @@ function buildDynamicAssistantKnowledge(activeMode: "admin" | "catalog") {
     }
   }
 
+  const movingList: any[] = Array.isArray(db.movingRequests) ? db.movingRequests : [];
+  const ftlCfg = db.ftlConfig && typeof db.ftlConfig === "object" ? db.ftlConfig : {};
+  const activeFleets = Array.isArray(ftlCfg.fleets)
+    ? ftlCfg.fleets.filter((f: any) => f && f.active !== false)
+    : [];
+  const activeFtlPromos = Array.isArray(ftlCfg.promos)
+    ? ftlCfg.promos.filter((p: any) => p && p.active !== false)
+    : [];
+
   const baseInfo: Record<string, any> = {
     perusahaan: {
-      nama: company.nama,
-      slogan: company.slogan,
-      alamat: company.alamat,
-      teleponWa: company.hp,
-      email: company.email,
+      nama: company.nama || "Solution All People (SOLAP)",
+      slogan: company.slogan || "One Solution, For Everyone",
+      alamat: company.alamat || "Palanyar, Kec. Cipeucang, Kabupaten Pandeglang, Banten 14722",
+      teleponWa: company.hp || "0856-9431-0979",
+      email: company.email || "procurement@solutionallpeople.co.id",
+      wilayahCargo: "Tangerang Raya & Jabodetabek ke seluruh Indonesia (Pindahan/Moving dari Jabotabek).",
     },
     layananResmiTerdeteksiOtomatis: services,
+    urutanBagianWebsitePublik: [
+      "Banner Utama (Tombol: Hitung Ongkir, Cek Resi, Panduan Packing, Pindahan, Tentang Kami • Visi Misi)",
+      "Promo & Kalkulator Ongkir LTL (Darat, Udara, Laut)",
+      "Kalkulator FTL & Hitungan Kubikasi (m³)",
+      "Layanan & Panduan Packing Barang (3 tab)",
+      "Layanan Pindahan Rumah, Kos & Kantor / Moving (3 tab)",
+      "5 Pertanyaan Utama (FAQ)",
+      "Pricelist Cepat & Katalog",
+      "Portofolio & Mitra",
+      "Visi & Misi SOLAP",
+      "Alamat & Peta Lokasi Kantor",
+    ],
     panduanLogistikResmi: {
-      rumusVolumetrik: "Panjang × Lebar × Tinggi (cm) ÷ divisor. Darat & Kapal Laut ÷ 4000; Udara ÷ 5000 (express) atau ÷ 6000 (reguler/airline).",
+      rumusVolumetrik:
+        "Panjang × Lebar × Tinggi (cm) ÷ divisor. Darat & Kapal Laut ÷ 4000; Udara ÷ 5000 (express) atau ÷ 6000 (reguler/airline). Berat tagihan adalah nilai terbesar antara berat aktual vs volumetrik.",
+      rumusKubikasiFtl: "(Panjang × Lebar × Tinggi cm × Qty) ÷ 1.000.000 = m³.",
       aturanLeadTime: {
         darat: "Dihitung dari pickup (penjemputan barang)",
         laut: "Dihitung dari keberangkatan kapal",
         udara: "Dihitung dari keberangkatan pesawat",
       },
-      bookingDanIssued: "Pengguna dapat membuat Booking Cargo LTL & FTL online (kode BKG-xxxx), cek status/Issued (ISS-KRM-xxxx), serta lacak resi di website.",
-      armadaFtl: "Tersedia Blind Van, Pickup Box/Bak, CDE Engkel Box, CDE Engkel Bak Terbuka, CDD Double Box, Fuso Box/Bak, Tronton Box, dan Wingbox.",
-      cloudSync: "Terintegrasi dengan Google Cloud Firestore dan peta lokasi kantor interaktif Google Maps.",
+      bookingDanIssued:
+        "Pelanggan dapat membuat Booking Cargo LTL & FTL online (kode BKG-xxxx), cek status/Issued (ISS-KRM-xxxx), serta lacak resi langsung melalui tombol Cek Resi di website.",
+      armadaFtl:
+        activeFleets.length > 0
+          ? activeFleets.map((f: any) => f.nama || f.name).filter(Boolean)
+          : [
+              "Blind Van",
+              "Pickup Box/Bak",
+              "CDE Engkel Box",
+              "CDE Engkel Bak Terbuka",
+              "CDD Double Box",
+              "Fuso Box/Bak",
+              "Tronton Box",
+              "Wingbox",
+            ],
+      promoFtlAktif: activeFtlPromos.length,
+    },
+    panduanPackingResmi: {
+      pengertian:
+        "Packing adalah perlindungan tambahan di luar kemasan bawaan agar barang lebih aman dari benturan, getaran, debu, kelembapan, dan tumpukan selama pengiriman. Biaya packing dihitung terpisah dari ongkir cargo.",
+      limaJenisPacking: [
+        "Packing Kardus — barang umum, pakaian, dokumen, perlengkapan rumah, kemasan pabrik.",
+        "Bubble Wrap — lapisan peredam benturan untuk kaca, keramik, aksesori, dan elektronik.",
+        "Packing Kayu — rangka peti/palang kayu kuat untuk TV, monitor, elektronik besar, mesin, barang rapuh & berat.",
+        "Stretch Film — plastik lilit elastis untuk menyatukan beberapa koli & menahan debu/cipratan air ringan.",
+        "Packing Pallet — tatakan kayu/plastik untuk banyak koli & muatan usaha agar aman ditumpuk/forklift.",
+      ],
+      barangWajibDipacking: [
+        "Elektronik & Layar (TV LED/LCD, monitor, PC, laptop, printer, AC, kulkas, mesin cuci, audio)",
+        "Barang Pecah Belah & Kaca (kaca, keramik, piring, gelas, guci, cermin, etalase, lampu, akuarium)",
+        "Mesin, Sparepart & Barang Berat (mesin, genset, kompresor, pompa, panel, dinamo, alat proyek)",
+        "Cairan, Kimia & Kemasan Botol (cat, oli, parfum, sirup, tinta, sabun cair, jerigen/drum)",
+        "Muatan Berat (≥100 kg)",
+      ],
+      barangDisarankanDipacking: [
+        "Furnitur & Perlengkapan Rumah (lemari, meja, sofa, kasur, kursi, rak)",
+        "Banyak Koli & Muatan Usaha (≥5 koli, grosir, stok gudang/pabrik, UMKM, proyek)",
+        "Barang Umum & Tekstil (pakaian, kain, sepatu, tas, buku, dokumen)",
+      ],
+      rumusPackingKayu:
+        "(P + L + T cm) ÷ 3 × tarif acuan. Barang Umum: Rp3.000–4.500/cm; Mesin/Barang Berat: Rp8.000–12.000/cm. Belum termasuk ongkir cargo.",
+      limaLangkahPesan: [
+        "Pilih jenis packing",
+        "Kirim foto & ukuran barang (P × L × T cm)",
+        "Cek estimasi biaya packing",
+        "Setujui penawaran",
+        "Proses packing, lalu pengiriman",
+      ],
+    },
+    layananPindahanResmi: {
+      cakupan: "Pindahan Rumah, Kos & Kantor — Dari Jabotabek, melalui mitra angkutan SOLAP.",
+      komponenEstimasi: [
+        "01. Angkutan — tarif kendaraan per rit × jumlah rit.",
+        "02. Tenaga angkat dan akses — cek kebutuhan tenaga, lantai atau lift, tol, dan parkir.",
+        "03. Packing opsional — kardus atau peti kayu. Biaya hanya ditambahkan jika dipilih.",
+      ],
+      aturanPenting:
+        "Tanpa packing, tidak ada biaya packing tambahan. Harga dan jadwal dikonfirmasi sebelum booking.",
+      contohDaftarBarang:
+        "Sofa (1× 200×80×80 cm, 35 kg = 1,280 m³) + Kardus (2× 60×40×40 cm, 10 kg = 0,192 m³) → Total contoh: 55 kg dan 1,472 m³.",
+      caraPesan:
+        "Buka bagian Pindahan Rumah, Kos & Kantor di website → Tab 2 (Cek Volume & Mobil) → Tab 3 (Minta Estimasi) untuk mendapat kode MOV-xxxx dan lanjut konfirmasi via WhatsApp.",
+      dataYangDisiapkan: [
+        "Nama, jumlah, dan foto barang",
+        "Ukuran dan berat per barang",
+        "Asal, tujuan, dan tanggal rencana",
+        "Info lantai atau lift",
+      ],
+    },
+    visiMisiResmi: {
+      visi: "Menjadi mitra pengiriman cargo darat, udara, dan laut yang paling tepercaya, cepat, dan mudah dijangkau di Indonesia — menghubungkan bisnis maupun perorangan dari Tangerang Raya ke seluruh pelosok negeri.",
+      pilar: ["Amanah", "Cepat", "Transparan", "Solutif"],
+      misi: [
+        "01. Pengiriman Multi-Moda Nasional (darat, udara, dan laut dari Tangerang Raya ke seluruh Indonesia).",
+        "02. Tarif & Perhitungan Volume Transparan (Darat/Laut ÷4000, Udara ÷5000/÷6000).",
+        "03. Booking Online & Pelacakan Mudah (kode BKG-xxxx, Issued/AWB/BL, cek resi kapan saja).",
+        "04. Mitra Logistik Jangka Panjang untuk bisnis, UMKM, proyek, dan perorangan.",
+      ],
     },
     jumlahDataLive: liveCounts,
   };
@@ -2932,13 +3031,17 @@ function buildDynamicAssistantKnowledge(activeMode: "admin" | "catalog") {
   if (activeMode === "admin") {
     baseInfo.modulCloudTerdeteksiOtomatis = modules;
     baseInfo.ringkasanAdminLive = {
-      bookingPendingAtauConfirmed: (db.bookings || []).filter((b: any) => b?.status === "pending" || b?.status === "confirmed").length,
+      bookingPendingAtauConfirmed: (db.bookings || []).filter(
+        (b: any) => b?.status === "pending" || b?.status === "confirmed"
+      ).length,
+      permintaanPindahanTotal: movingList.length,
       tarifVendorExcel: Array.isArray(db.vendorRates) ? db.vendorRates.length : 0,
       fiturAdminTerbaru: [
-        "SOLAP AI COMPANY: 7 AI Executives (CEO, CFO, CMO, SALES, COO, LOGISTICS, AUDITOR)",
-        "Dashboard CEO Finance-First + CEO Approval Center + Audit Trail",
+        "Dashboard CEO & Approval Center",
+        "Keuangan, Finance Management & Mini-ERP v21",
+        "Sales CRM Dashboard, Sumber Customer & Export Excel",
+        "Otomatisasi Packing Cargo (Booking + Resi) & Manajemen Pindahan/Moving",
         "Upload Excel/CSV multi-vendor & Pricelist FTL per Kota/Kabupaten",
-        "Kelola Booking & Issued cargo LTL/FTL (BKG-xxxx -> ISS-KRM-xxxx) & Dokumen DO/STT/Manifest/Surat Jalan/Resi",
         "Sinkronisasi Google Cloud Firestore (akun tunggal CEO seman8693@gmail.com)",
       ],
     };
@@ -3001,6 +3104,7 @@ function answerLocallyFromAppData(
 
   const vendorRates: any[] = Array.isArray(db.vendorRates) ? db.vendorRates : [];
   const bookings: any[] = Array.isArray(db.bookings) ? db.bookings : [];
+  const movingList: any[] = Array.isArray(db.movingRequests) ? db.movingRequests : [];
   const shipments: any[] = Array.isArray(db.shipments) ? db.shipments : [];
   const bpjsList: any[] = Array.isArray(db.bpjsRequests) ? db.bpjsRequests : [];
   const builderList: any[] = Array.isArray(db.builderRequests) ? db.builderRequests : [];
@@ -3010,10 +3114,31 @@ function answerLocallyFromAppData(
   const customers: any[] = Array.isArray(db.customers) ? db.customers : [];
   const kriLimit = Number(ctx?.ringkasanBisnis?.batasMinimumKRI ?? db.kriLimit ?? 5) || 5;
 
-  // 1. Cek kode spesifik (BKG-, ISS-, BPJ-, BGN-, WEB-, BKS-, INV-)
-  const codeMatch = qRaw.toUpperCase().match(/\b(?:BKG|ISS|BPJ|BGN|WEB|BKS|INV)-[A-Z0-9-]+\b/);
+  // 1. Cek kode spesifik (BKG-, ISS-, MOV-, INV-, dan kode admin)
+  const codeMatch = qRaw.toUpperCase().match(/\b(?:BKG|ISS|MOV|BPJ|BGN|WEB|BKS|INV)-[A-Z0-9-]+\b/);
   if (codeMatch) {
     const code = codeMatch[0];
+    if (code.startsWith("MOV-")) {
+      const found = movingList.find((r: any) => String(r?.id || "").toUpperCase() === code);
+      if (found) {
+        const estText = Number(found.totalEstimasi) > 0
+          ? formatRpLocal(found.totalEstimasi)
+          : "Menunggu konfirmasi mitra angkutan";
+        return [
+          `🏠 **Status Estimasi Pindahan: ${found.id}**`,
+          `• Jenis: **Pindahan ${String(found.kategori || "rumah").toUpperCase()}**`,
+          `• Status: **${String(found.status || "baru").replace(/_/g, " ").toUpperCase()}**`,
+          `• Rute: ${found.asal || "Jabotabek"} → **${found.tujuan || "-"}**${found.tanggalRencana ? ` (Tgl: ${found.tanggalRencana})` : ""}`,
+          `• Total Muatan: **${found.totalBeratKg || 0} kg** & **${Number(found.totalVolumeM3 || 0).toFixed(3).replace(".", ",")} m³**`,
+          `• Armada: **${found.armadaDipilih || found.rekomendasiArmada || "-"}**`,
+          `• Packing: **${found.packingOption === "tanpa_packing" ? "Tanpa Packing (Rp 0 tambahan)" : String(found.packingOption || "-").toUpperCase()}**`,
+          `• Estimasi Biaya: **${estText}**`,
+          activeMode === "admin" ? `• Customer: ${found.nama || "-"} (${found.hp || "-"})` : "",
+          `_Harga dan jadwal dikonfirmasi sebelum booking._`,
+        ].filter(Boolean).join("\n");
+      }
+      return `Kode estimasi pindahan **${code}** belum ditemukan di data website saat ini.`;
+    }
     if (code.startsWith("BKS-")) {
       const found = scrapList.find((r: any) => String(r?.id || "").toUpperCase() === code);
       if (found) {
@@ -3120,7 +3245,7 @@ function answerLocallyFromAppData(
     }
   }
 
-  // 2. Kalkulator Volumetrik langsung (jika user mengetik dimensi P x L x T)
+  // 2. Kalkulator Volumetrik & Estimasi Packing Kayu langsung (jika user mengetik dimensi P x L x T)
   const dimMatch = q.match(/(\d+(?:[.,]\d+)?)\s*[x×*]\s*(\d+(?:[.,]\d+)?)\s*[x×*]\s*(\d+(?:[.,]\d+)?)/);
   if (dimMatch) {
     const p = parseFloat(dimMatch[1].replace(",", ".")) || 0;
@@ -3131,13 +3256,105 @@ function answerLocallyFromAppData(
     const w4000 = Math.round((vol / 4000) * 100) / 100;
     const w5000 = Math.round((vol / 5000) * 100) / 100;
     const w6000 = Math.round((vol / 6000) * 100) / 100;
-    return [
-      `📐 **Hasil Hitung Volumetrik (${p} × ${l} × ${t} cm)**`,
-      `• Volume kubikasi: **${m3} m³**`,
+    const avg = Math.round(((p + l + t) / 3) * 10) / 10;
+    const isHeavy = /mesin|berat|genset|industri|kompresor/.test(q);
+    const packMin = Math.round(avg * (isHeavy ? 8000 : 3000));
+    const packMax = Math.round(avg * (isHeavy ? 12000 : 4500));
+    const lines = [
+      `📐 **Hasil Hitung Volumetrik & Kubikasi (${p} × ${l} × ${t} cm)**`,
+      `• Volume kubikasi (FTL / Pindahan): **${m3} m³**`,
       `• Darat & Kapal Laut (÷4000): **${w4000} kg** _(lead time dari pickup / keberangkatan kapal)_`,
       `• Udara Express (÷5000): **${w5000} kg** _(lead time dari keberangkatan pesawat)_`,
       `• Udara Reguler (÷6000): **${w6000} kg** _(lead time dari keberangkatan pesawat)_`,
+      `• **Estimasi Packing Kayu (${isHeavy ? "Mesin/Berat" : "Barang Umum"}):** rata-rata ${avg} cm → **${formatRpLocal(packMin)} – ${formatRpLocal(packMax)}** _(terpisah dari ongkir)_`,
       `• Berat tagihan (chargeable) adalah yang **terbesar** antara berat aktual vs berat volumetrik.`,
+    ];
+    return lines.join("\n");
+  }
+
+  // 2b. Layanan & Panduan Packing Barang
+  if (/packing|kemas|kardus|bubble|peti\s*kayu|kayu|stretch|pallet|palet|pecah\s*belah|fragile/.test(q)) {
+    return [
+      `📦 **Layanan & Panduan Packing Barang SOLAP**`,
+      `**Arti packing:** Perlindungan tambahan di luar kemasan bawaan agar barang lebih aman dari benturan, getaran, debu, kelembapan, dan tumpukan selama pengiriman. Biaya packing dihitung **terpisah** dari ongkir.`,
+      ``,
+      `**5 Jenis Packing:**`,
+      `• **Packing Kardus** — pakaian, dokumen, barang umum & kemasan pabrik.`,
+      `• **Bubble Wrap** — peredam benturan untuk kaca, keramik & elektronik.`,
+      `• **Packing Kayu** — rangka peti kuat untuk TV, monitor, mesin & barang rapuh/berat.`,
+      `• **Stretch Film** — plastik lilit untuk menyatukan koli & tahan debu/cipratan ringan.`,
+      `• **Packing Pallet** — tatakan kayu/plastik untuk banyak koli & muatan usaha.`,
+      ``,
+      `**Barang yang WAJIB dipacking:** Elektronik & layar (TV/laptop/AC/kulkas), kaca/pecah belah, mesin/sparepart/berat, cairan/kimia/botol, dan muatan ≥100 kg.`,
+      `**DISARANKAN:** Furnitur, banyak koli/muatan usaha (≥5 koli), serta barang umum & tekstil.`,
+      ``,
+      `**Rumus Estimasi Packing Kayu:** \`(P + L + T cm) ÷ 3 × tarif acuan\``,
+      `• Barang umum: **Rp3.000–4.500/cm** | Mesin/barang berat: **Rp8.000–12.000/cm** _(belum termasuk ongkir)_.`,
+      `• Ketik ukuran misalnya \`100x50x60 packing kayu\` untuk hitung otomatis, atau buka bagian **Panduan Packing** di website.`,
+      `• **5 Langkah pesan:** Pilih jenis packing → kirim foto & ukuran → cek estimasi → setujui penawaran → packing lalu kirim.`,
+    ].join("\n");
+  }
+
+  // 2c. Layanan Pindahan Rumah, Kos & Kantor (Moving)
+  if (/pindah|moving|kos\b|kost\b|rumah|kantor|sofa|angkut|tenaga\s*angkat|\brit\b/.test(q)) {
+    return [
+      `🏠 **Layanan Pindahan Rumah, Kos & Kantor (Moving) — Dari Jabotabek**`,
+      `Cek kendaraan, tenaga angkat, dan opsi packing sesuai kebutuhan melalui **mitra angkutan SOLAP**.`,
+      ``,
+      `**Apa yang masuk estimasi?**`,
+      `• **01. Angkutan:** Tarif kendaraan per rit × jumlah rit.`,
+      `• **02. Tenaga angkat & akses:** Kebutuhan tenaga, lantai atau lift, tol, dan parkir.`,
+      `• **03. Packing opsional:** Kardus atau peti kayu. Biaya hanya ditambahkan jika dipilih.`,
+      ``,
+      `**Contoh daftar barang (ilustrasi di website):**`,
+      `• Sofa: 1× (200×80×80 cm, 35 kg) = **1,280 m³**`,
+      `• Kardus: 2× (60×40×40 cm, 10 kg) = **0,192 m³**`,
+      `• Total contoh: **55 kg dan 1,472 m³**`,
+      ``,
+      `**Cara minta estimasi:** Buka bagian **Pindahan** di website → Tab **Cek Volume & Mobil** → Tab **Minta Estimasi** (mendapat kode **MOV-xxxx**). Siapkan nama, jumlah & foto barang, ukuran/berat, asal-tujuan, tanggal, serta info lantai/lift.`,
+      `• **Penting:** _Tanpa packing, tidak ada biaya packing tambahan. Harga dan jadwal dikonfirmasi sebelum booking._`,
+      `• Konsultasi WhatsApp: **${hp}**.`,
+    ].join("\n");
+  }
+
+  // 2d. FTL / Full Truck Load & Kubikasi
+  if (/\b(ftl|full\s*truck|cbm|m3|wingbox|tronton|fuso|cde|cdd|blind\s*van|pickup|engkel)\b/.test(q)) {
+    const fc = db.ftlConfig && typeof db.ftlConfig === "object" ? db.ftlConfig : {};
+    const fl = Array.isArray(fc.fleets) ? fc.fleets.filter((f: any) => f && f.active !== false) : [];
+    const pr = Array.isArray(fc.promos) ? fc.promos.filter((p: any) => p && p.active !== false) : [];
+    return [
+      `🚛 **FTL (Full Truck Load) & Kalkulator Kubikasi SOLAP**`,
+      `• Rumus kubikasi: **(P × L × T cm × Qty) ÷ 1.000.000 = m³**.`,
+      `• Pilihan armada aktif: **${fl.length || 8} tipe** (Blind Van, Pickup Box/Bak, CDE Engkel Box/Bak Terbuka, CDD, Fuso, Tronton, hingga Wingbox).`,
+      `• Promo FTL aktif di sistem: **${pr.length} promo**.`,
+      `• Gunakan bagian **Kalkulator FTL & Hitungan Kubikasi** di halaman utama untuk rekomendasi truk otomatis dan lanjut booking online.`,
+    ].join("\n");
+  }
+
+  // 2e. Visi & Misi
+  if (/visi|misi|tentang\s*kami|siapa\s*solap|perusahaan\s*apa|profil/.test(q)) {
+    return [
+      `🎯 **Visi & Misi Solution All People (SOLAP)**`,
+      `**Visi:** Menjadi mitra pengiriman cargo darat, udara, dan laut yang paling tepercaya, cepat, dan mudah dijangkau di Indonesia — menghubungkan bisnis maupun perorangan dari Tangerang Raya ke seluruh pelosok negeri.`,
+      `**Pilar:** Amanah · Cepat · Transparan · Solutif`,
+      ``,
+      `**Misi:**`,
+      `• **01.** Pengiriman multi-moda nasional (darat, udara, laut) yang aman dan tepat waktu.`,
+      `• **02.** Tarif & perhitungan volumetrik transparan (Darat/Laut ÷4000, Udara ÷5000/÷6000).`,
+      `• **03.** Booking online mudah (kode **BKG-xxxx**), penerbitan Issued/AWB/BL & cek resi kapan saja.`,
+      `• **04.** Mitra logistik jangka panjang untuk UMKM, perusahaan, dan proyek.`,
+    ].join("\n");
+  }
+
+  // 2f. 5 Pertanyaan Utama (FAQ)
+  if (/faq|pertanyaan\s*utama|jangkauan|ke\s*mana\s*saja|bisa\s*kirim/.test(q)) {
+    return [
+      `❓ **5 Pertanyaan Utama Tentang SOLAP**`,
+      `1. **SOLAP itu perusahaan apa?** Penyedia layanan koordinasi pengiriman cargo darat, udara, dan laut dari Tangerang Raya & Jabodetabek ke seluruh Indonesia.`,
+      `2. **Bisa kirim ke mana saja?** Seluruh kota dan pulau di Indonesia (partai kecil LTL maupun penuh FTL).`,
+      `3. **Berapa biayanya?** Menyesuaikan rute, moda, dan berat terbesar (aktual vs volumetrik ÷4000 / ÷5000 / ÷6000).`,
+      `4. **Bagaimana cara pesan?** Cek ongkir → Booking Online (kode **BKG-xxxx**) → Konfirmasi WA **${hp}** → Pickup & terbit Issued/AWB/BL.`,
+      `5. **Bagaimana cek paket?** Gunakan tombol **Cek Resi** di bagian atas atau ketik kode \`BKG-xxxx\` / \`ISS-KRM-xxxx\` / \`MOV-xxxx\` di chat ini.`,
     ].join("\n");
   }
 
@@ -3179,8 +3396,8 @@ function answerLocallyFromAppData(
     ].join("\n");
   }
 
-  // 6. Jasa BPJS
-  if (/bpjs|jht|kpj|pencairan|klaim|pengkinian|resign|phk/.test(q)) {
+  // 6. Jasa BPJS (hanya mode admin — tidak ditampilkan di asisten website publik)
+  if (activeMode === "admin" && /bpjs|jht|kpj|pencairan|klaim|pengkinian|resign|phk/.test(q)) {
     const lines = [
       `🛡️ **Jasa Pendampingan Pencairan BPJS Ketenagakerjaan**`,
       `• Layanan meliputi: **Klaim JHT (saldo < 10 juta & > 10 juta)**, **resign/PHK**, **penggabungan kartu KPJ**, dan **pengkinian data**.`,
@@ -3201,8 +3418,8 @@ function answerLocallyFromAppData(
     return lines.join("\n");
   }
 
-  // 7. Jasa Tukang Bangunan
-  if (/tukang|bangunan|renovasi|keramik|granit|plafon|gypsum|baja ringan|kanopi|\bcat\b|plumbing|listrik|borongan|harian|survei|rab/.test(q)) {
+  // 7. Jasa Tukang Bangunan (hanya mode admin)
+  if (activeMode === "admin" && /tukang|bangunan|renovasi|keramik|granit|plafon|gypsum|baja ringan|kanopi|\bcat\b|plumbing|listrik|borongan|harian|survei|rab/.test(q)) {
     const lines = [
       `🏗️ **Jasa Tukang Bangunan & Renovasi SOLAP**`,
       `• Layanan: **Bangun baru**, **renovasi rumah/ruko/gudang**, **pasang keramik & granit**, **pengecatan**, **plafon gypsum**, **baja ringan/kanopi**, **listrik & plumbing**.`,
@@ -3223,8 +3440,8 @@ function answerLocallyFromAppData(
     return lines.join("\n");
   }
 
-  // 7b. Jasa Pembuatan Website
-  if (/website|\bweb\b|domain|\.com|\.id|hosting|cms|landing\s*page|toko\s*online|bikin\s*web|buat\s*web|499/.test(q)) {
+  // 7b. Jasa Pembuatan Website (hanya mode admin)
+  if (activeMode === "admin" && /website|\bweb\b|domain|\.com|\.id|hosting|cms|landing\s*page|toko\s*online|bikin\s*web|buat\s*web|499/.test(q)) {
     const lines = [
       `🌐 **Jasa Pembuatan Website UMKM & Bisnis — Solution All**`,
       `• **Paket Website Dasar UMKM:** Cuma **Rp 499.000**`,
@@ -3247,8 +3464,8 @@ function answerLocallyFromAppData(
     return lines.join("\n");
   }
 
-  // 7c. Pembelian Barang Bekas Elektronik, Baterai & Limbah
-  if (/bekas|limbah|baterai|batre|\baki\b|elektronik|rongsok|scrap|e-?waste|beli\s*barang\s*bekas|jual\s*barang\s*bekas|tembaga|besi\s*tua/.test(q)) {
+  // 7c. Pembelian Barang Bekas (hanya mode admin)
+  if (activeMode === "admin" && /bekas|limbah|baterai|batre|\baki\b|elektronik|rongsok|scrap|e-?waste|beli\s*barang\s*bekas|jual\s*barang\s*bekas|tembaga|besi\s*tua/.test(q)) {
     const lines = [
       `♻️ **Pembelian Barang Bekas Elektronik, Baterai & Limbah — SOLAP**`,
       `• Kami menerima: **Elektronik Bekas** (PC/Laptop/Server/AC/TV), **Baterai & Aki Bekas** (Lithium/VRLA/Aki Mobil & Motor), **Kabel/Logam/Tembaga**, serta **Limbah Pabrik / Non-B3**.`,
@@ -3405,38 +3622,34 @@ function answerLocallyFromAppData(
         `• Ketik kode langsung: \`BKG-xxxx\`, \`ISS-KRM-xxxx\`, \`SOLAP-xxxx\`, atau \`INV-KRM-xxxx\``,
       ].join("\n");
     }
-    const svcs = Array.isArray(dynamicKnowledge?.layananResmiTerdeteksiOtomatis)
-      ? dynamicKnowledge.layananResmiTerdeteksiOtomatis
-      : [];
-    const svcLines = svcs.length > 0
-      ? svcs.slice(0, 6).map((s: any) => `• **${s.name}**`)
-      : [
-          `• **Cargo Darat, Trucking & Charter** (÷4000, dari pickup)`,
-          `• **Cargo Udara** (÷5000 / ÷6000, dari keberangkatan pesawat)`,
-          `• **Cargo Laut / Kapal** (÷4000, dari keberangkatan kapal)`,
-          `• **Booking Cargo Online & Cek Issued**`,
-          `• **Kalkulator Berat Volumetrik (÷4000 / ÷5000 / ÷6000)**`,
-          `• **Portofolio, Mitra Pengiriman & Klien**`,
-      ];
+    const svcLines = [
+      `• **Cargo LTL (Darat, Udara, Laut)** — Darat/Laut ÷4000, Udara ÷5000/÷6000`,
+      `• **Cargo FTL & Kalkulator Kubikasi** — Blind Van hingga Wingbox`,
+      `• **Layanan & Panduan Packing Barang** — 5 jenis packing, barang wajib & estimasi kayu`,
+      `• **Layanan Pindahan Rumah, Kos & Kantor (Moving)** — dari Jabotabek, hitung m³ & cek armada`,
+      `• **5 Pertanyaan Utama (FAQ), Pricelist & Katalog, Portofolio & Mitra**`,
+      `• **Visi & Misi, Cek Resi & Peta Lokasi Kantor**`,
+    ];
     return [
-      `👋 **Halo! Saya Asisten SOLAP Cargo (${company.nama || "Solution All People"})**`,
-      `Saya menjawab langsung berdasarkan data real-time Cargo LTL & FTL di aplikasi ini:`,
+      `👋 **Halo! Saya Asisten Resmi SOLAP (${company.nama || "Solution All People"})**`,
+      `Saya menjawab langsung sesuai informasi yang tampil di website publik ini:`,
       ...svcLines,
       ``,
       `**Coba tanyakan:**`,
       `• \`rumus volumetrik\` atau ketik ukuran \`100x80x60\``,
-      `• \`tarif ongkir\` / \`booking cargo\` / \`alamat & whatsapp\``,
-      `• \`visi & misi\` / \`portofolio & mitra\` / \`lacak resi\``,
-      `• Atau ketik kode booking/issued seperti \`BKG-xxxx\` atau \`ISS-KRM-xxxx\``,
+      `• \`info packing\` / \`barang wajib dipacking\` / \`100x50x60 packing kayu\``,
+      `• \`info pindahan\` / \`cek armada FTL\` / \`tarif ongkir\``,
+      `• \`visi & misi\` / \`FAQ\` / \`alamat & whatsapp\``,
+      `• Atau ketik kode langsung: \`BKG-xxxx\`, \`ISS-KRM-xxxx\`, atau \`MOV-xxxx\``,
     ].join("\n");
   }
 
-  // Fallback lokal yang jujur & khusus Cargo / SOLAP AI COMPANY
+  // Fallback lokal yang jujur & 100% sesuai isi website publik
   return [
-    `ℹ️ Saya membaca langsung data SOLAP Cargo di aplikasi ini. Pertanyaan "${qRaw}" belum cocok dengan kata kunci spesifik saat ini.`,
+    `ℹ️ Saya menjawab sesuai informasi resmi yang ada di website publik SOLAP. Pertanyaan "${qRaw}" belum cocok dengan kata kunci spesifik saat ini.`,
     activeMode === "admin"
-      ? `Silakan coba: **ringkasan**, **invoice**, **tarif ongkir**, **booking cargo**, **rumus volumetrik**, **alamat**, atau ketik kode \`BKG-\` / \`ISS-\` / \`INV-\`.`
-      : `Silakan coba: **layanan cargo**, **tarif ongkir**, **rumus volumetrik** (mis. \`100x80x60\`), **booking cargo**, **visi & misi**, **portofolio & mitra**, **alamat & wa**, atau ketik kode \`BKG-\` / \`ISS-\`.`,
+      ? `Silakan coba: **ringkasan**, **invoice**, **tarif ongkir**, **booking cargo**, **packing**, **pindahan**, **rumus volumetrik**, **alamat**, atau ketik kode \`BKG-\` / \`ISS-\` / \`MOV-\` / \`INV-\`.`
+      : `Silakan coba: **tarif ongkir**, **rumus volumetrik** (mis. \`100x80x60\`), **packing barang**, **pindahan rumah/kos/kantor**, **FTL & kubikasi**, **FAQ**, **visi & misi**, **alamat & wa**, atau ketik kode \`BKG-\` / \`ISS-\` / \`MOV-\`.`,
   ].join("\n");
 }
 
@@ -3466,7 +3679,7 @@ app.post("/api/ai/assistant", aiLimiter, async (req, res) => {
     // For exact tracking codes or dimension calculations, answer deterministically first
     const upperQ = latestMessage.text.toUpperCase();
     const isCodeOrDimension =
-      /\b(?:BKG|ISS|INV)-[A-Z0-9-]+\b/.test(upperQ) ||
+      /\b(?:BKG|ISS|MOV|INV)-[A-Z0-9-]+\b/.test(upperQ) ||
       /(\d+(?:[.,]\d+)?)\s*[x×*]\s*(\d+(?:[.,]\d+)?)\s*[x×*]\s*(\d+(?:[.,]\d+)?)/.test(latestMessage.text.toLowerCase());
 
     if (isCodeOrDimension) {
@@ -3486,10 +3699,15 @@ app.post("/api/ai/assistant", aiLimiter, async (req, res) => {
     const ai = createGeminiClient();
     if (ai) {
       const sys = [
-        "Anda adalah Asisten Resmi SOLAP Cargo (Solution All People). Fokus 100% hanya pada layanan pengiriman cargo LTL (Darat, Udara, Laut), FTL Charter (Blind Van, Pickup, CDE Engkel Box/Bak Terbuka, CDD, Fuso, Tronton, Wingbox), perhitungan kubikasi/volumetrik, booking cargo, pelacakan resi, dan profil perusahaan.",
-        "Jangan pernah menyebutkan produk non-cargo seperti BPJS, tukang bangunan, jasa website, barang bekas, atau alat K3/APAR.",
-        "Gunakan data nyata dari pengetahuan aplikasi di bawah ini. Jika data tarif/rute belum tersedia, nyatakan dengan jujur dan arahkan ke formulir Booking Cargo Online atau WhatsApp resmi.",
-        "DATA REAL-TIME SOLAP:",
+        "SOP RESMI ASISTEN WEBSITE PUBLIK SOLAP (Solution All People):",
+        "1. Jawab HANYA berdasarkan informasi yang benar-benar ada di website publik SOLAP: Cargo LTL (Darat, Udara, Laut), Cargo FTL & Kubikasi (Blind Van s/d Wingbox), Layanan & Panduan Packing Barang (arti packing, 5 jenis packing, barang WAJIB vs DISARANKAN, rumus kayu (P+L+T)÷3×tarif acuan, 5 langkah pesan), Layanan Pindahan Rumah/Kos/Kantor (Moving dari Jabotabek, 3 komponen estimasi, contoh 55 kg & 1,472 m³, aturan 'tanpa packing tidak ada biaya packing tambahan', kode MOV-xxxx), 5 Pertanyaan Utama (FAQ), Pricelist & Katalog, Portofolio & Mitra, Visi & Misi, Cek Resi/Booking/Issued (BKG-xxxx / ISS-KRM-xxxx), serta Alamat & Kontak resmi.",
+        "2. DILARANG menyebutkan layanan di luar website publik (seperti BPJS, tukang bangunan, jasa website, barang bekas, alat K3/APAR) saat mode catalog.",
+        "3. DILARANG mengarang tarif, diskon, estimasi waktu, nomor rekening, atau janji di luar data yang diberikan. Jika rute/tarif belum ada di data live, katakan dengan jujur dan arahkan ke Kalkulator Ongkir, Formulir Booking/Estimasi di website, atau WhatsApp resmi 0856-9431-0979.",
+        activeMode === "catalog"
+          ? "4. MODE PUBLIK (CATALOG): Jangan pernah membocorkan data internal admin (omzet, profit, modal, biaya vendor, data pribadi pelanggan lain, atau menu admin)."
+          : "4. MODE ADMIN: Boleh merujuk ringkasan operasional yang tersedia di data live.",
+        "5. Gunakan bahasa Indonesia yang ramah, ringkas, jelas, dan mudah dibaca (gunakan poin seperlunya).",
+        "DATA RESMI REAL-TIME WEBSITE PUBLIK SOLAP:",
         JSON.stringify(dynamicKnowledge),
       ].join("\n\n");
 
