@@ -20,6 +20,17 @@ import {
   normalizeIsoDate,
   syncEcosystemConnections,
 } from "./server/erp-engine.js";
+import {
+  buildPackingMetadataPatch,
+  buildPackingSummary,
+  type PackingRateTier,
+  type PackingStatus,
+  type PackingType,
+} from "./server/packing-engine.js";
+import {
+  buildMovingSummary,
+  normalizeMovingRecord,
+} from "./server/moving-engine.js";
 import type {
   ApprovalCategory,
   AuditLogRecord,
@@ -187,6 +198,7 @@ function getInitialDb() {
     shippingRates: INITIAL_SHIPPING_RATES,
     vendorRates: INITIAL_VENDOR_RATES,
     bookings: INITIAL_BOOKINGS,
+    movingRequests: [],
     bpjsRequests: INITIAL_BPJS_REQUESTS,
     builderRequests: INITIAL_BUILDER_REQUESTS,
     websiteRequests: INITIAL_WEBSITE_REQUESTS,
@@ -238,6 +250,7 @@ function readDb() {
         ["shippingRates", INITIAL_SHIPPING_RATES],
         ["vendorRates", INITIAL_VENDOR_RATES],
         ["bookings", INITIAL_BOOKINGS],
+        ["movingRequests", []],
         ["bpjsRequests", INITIAL_BPJS_REQUESTS],
         ["builderRequests", INITIAL_BUILDER_REQUESTS],
         ["websiteRequests", INITIAL_WEBSITE_REQUESTS],
@@ -327,6 +340,7 @@ function sanitizeStorePatch(body: any) {
     "shippingRates",
     "vendorRates",
     "bookings",
+    "movingRequests",
     "bpjsRequests",
     "builderRequests",
     "websiteRequests",
@@ -735,6 +749,8 @@ app.get("/api/company/state", requireCeoAuth, (req, res) => {
   return res.json({
     db: sanitizeDbForResponse(db, true),
     metrics,
+    packingSummary: buildPackingSummary(db),
+    movingSummary: buildMovingSummary(db),
     ceoUser: (req as any).ceoUser,
   });
 });
@@ -1997,6 +2013,357 @@ app.post("/api/company/sync-now", verifySameOrigin, requireCeoAuth, (req, res) =
   });
 });
 
+app.post("/api/company/packing/auto-detect", verifySameOrigin, requireCeoAuth, (req, res) => {
+  const db = readDb();
+  const ceo = (req as any).ceoUser;
+  const nowIso = new Date().toISOString();
+  let updatedCount = 0;
+
+  if (Array.isArray(db.bookings)) {
+    db.bookings = db.bookings.map((b: any) => {
+      if (!b || typeof b !== "object" || String(b.status || "").toLowerCase() === "cancelled") {
+        return b;
+      }
+      const patch = buildPackingMetadataPatch(b);
+      if (
+        b.packingType !== patch.packingType ||
+        b.packingRequired !== patch.packingRequired ||
+        b.packingStatus !== patch.packingStatus ||
+        b.packingEstMax !== patch.packingEstMax
+      ) {
+        updatedCount++;
+        return { ...b, ...patch, packingUpdatedAt: nowIso };
+      }
+      return b;
+    });
+  }
+
+  if (Array.isArray(db.shipments)) {
+    db.shipments = db.shipments.map((s: any) => {
+      if (!s || typeof s !== "object") return s;
+      const patch = buildPackingMetadataPatch(s);
+      if (
+        s.packingType !== patch.packingType ||
+        s.packingRequired !== patch.packingRequired ||
+        s.packingStatus !== patch.packingStatus ||
+        s.packingEstMax !== patch.packingEstMax
+      ) {
+        updatedCount++;
+        return { ...s, ...patch, packingUpdatedAt: nowIso };
+      }
+      return s;
+    });
+  }
+
+  ensureErpDbContainers(db);
+  syncEcosystemConnections(db);
+  appendAudit(db, {
+    actor: ceo.email,
+    actorRole: "CEO",
+    action: "AUTO_DETECT_PACKING",
+    module: "logistics-ops",
+    entityId: "ALL_PACKING",
+    severity: "info",
+    summary: `Auto-deteksi packing selesai: ${updatedCount} data booking/resi diperbarui.`,
+  });
+  db.updatedAt = nowIso;
+  writeDb(db);
+  return res.json({
+    success: true,
+    updatedCount,
+    packingSummary: buildPackingSummary(db),
+    metrics: buildCompanyMetrics(db),
+  });
+});
+
+app.patch("/api/company/packing/:source/:id", verifySameOrigin, requireCeoAuth, (req, res) => {
+  const source = String(req.params.source || "");
+  const id = String(req.params.id || "");
+  if ((source !== "bookings" && source !== "shipments") || !id) {
+    return res.status(400).json({ error: "Sumber data atau ID tidak valid." });
+  }
+  const db = readDb();
+  const list = Array.isArray(db[source]) ? db[source] : [];
+  const idx = list.findIndex((r: any) => String(r?.id) === id);
+  if (idx < 0) {
+    return res.status(404).json({ error: `Data ${id} tidak ditemukan di ${source}.` });
+  }
+  const existing = list[idx];
+  const body = req.body && typeof req.body === "object" && !Array.isArray(req.body) ? req.body : {};
+  const validTypes: PackingType[] = ["kardus", "bubble", "kayu", "stretch", "pallet", "tanpa_packing"];
+  const validStatuses: PackingStatus[] = [
+    "perlu_konfirmasi",
+    "menunggu_packing",
+    "selesai_packing",
+    "tanpa_packing",
+  ];
+  const overrides: Partial<{
+    packingType: PackingType;
+    packingRateTier: PackingRateTier;
+    packingStatus: PackingStatus;
+    biayaPacking: number;
+    packingNote: string;
+  }> = {};
+  if (validTypes.includes(body.packingType)) overrides.packingType = body.packingType;
+  if (body.packingRateTier === "umum" || body.packingRateTier === "berat") {
+    overrides.packingRateTier = body.packingRateTier;
+  }
+  if (validStatuses.includes(body.packingStatus)) overrides.packingStatus = body.packingStatus;
+  if (body.biayaPacking !== undefined) {
+    overrides.biayaPacking = clampMoney(body.biayaPacking, 0, 500_000_000);
+  }
+  if (body.packingNote !== undefined) {
+    overrides.packingNote = stripCtrl(body.packingNote, 400);
+  }
+
+  const nowIso = new Date().toISOString();
+  const patch = buildPackingMetadataPatch(existing, overrides);
+  const updated: any = {
+    ...existing,
+    ...patch,
+    packingUpdatedAt: nowIso,
+    updatedAt: nowIso,
+  };
+
+  if (source === "bookings") {
+    const oldPack = clampMoney(existing.biayaPacking, 0);
+    const newPack = clampMoney(updated.biayaPacking, 0);
+    const oldTotal = clampMoney(existing.totalTagihan, 0);
+    const baseOngkir =
+      clampMoney(existing.ongkirBorongan, 0) > 0
+        ? clampMoney(existing.ongkirBorongan, 0)
+        : clampMoney(existing.tarifPerKg, 0) > 0 && Number(existing.beratChargeable) > 0
+        ? Math.round(clampMoney(existing.tarifPerKg, 0) * Number(existing.beratChargeable))
+        : Math.max(0, oldTotal - oldPack - clampMoney(existing.asuransi, 0) + clampMoney(existing.diskonNominal, 0));
+    updated.totalTagihan = Math.max(
+      0,
+      baseOngkir + newPack + clampMoney(existing.asuransi, 0) - clampMoney(existing.diskonNominal, 0)
+    );
+  }
+
+  list[idx] = updated;
+  db[source] = list;
+  ensureErpDbContainers(db);
+  syncEcosystemConnections(db);
+
+  const ceo = (req as any).ceoUser;
+  appendAudit(db, {
+    actor: ceo.email,
+    actorRole: "CEO",
+    action: "UPDATE_PACKING",
+    module: "logistics-ops",
+    entityId: id,
+    severity: "info",
+    summary: `Memperbarui packing ${source} ${id}: ${patch.packingLabel} (${patch.packingStatus}), biaya Rp ${Number(patch.biayaPacking || 0).toLocaleString("id-ID")}.`,
+  });
+  db.updatedAt = nowIso;
+  writeDb(db);
+  return res.json({
+    success: true,
+    record: updated,
+    packingSummary: buildPackingSummary(db),
+    metrics: buildCompanyMetrics(db),
+  });
+});
+
+app.post("/api/moving-requests", submitLimiter, (req, res) => {
+  const body = req.body && typeof req.body === "object" && !Array.isArray(req.body) ? req.body : {};
+  const nama = stripCtrl(body.nama || "", 120);
+  const hp = stripCtrl(body.hp || "", 40);
+  const tujuan = stripCtrl(body.tujuan || "", 180);
+  if (!nama || !hp || !tujuan) {
+    return res.status(400).json({ error: "Nama lengkap, nomor WhatsApp/HP, dan alamat tujuan wajib diisi." });
+  }
+  const db = readDb();
+  const list = Array.isArray(db.movingRequests) ? db.movingRequests : [];
+  let code = `MOV-${Math.floor(1000 + Math.random() * 9000)}`;
+  let guard = 0;
+  while (list.some((r: any) => String(r?.id || "").toUpperCase() === code) && guard < 20) {
+    code = `MOV-${Math.floor(1000 + Math.random() * 9000)}`;
+    guard++;
+  }
+  const nowIso = new Date().toISOString();
+  const record = normalizeMovingRecord({
+    ...body,
+    id: code,
+    status: "baru",
+    sumber: "web",
+    tarifPerRit: 0,
+    biayaTenaga: 0,
+    biayaTolParkir: 0,
+    biayaPacking: 0,
+    catatanAdmin: "",
+    createdAt: nowIso,
+    updatedAt: nowIso,
+  });
+  if (!record) {
+    return res.status(400).json({ error: "Data permintaan pindahan tidak valid." });
+  }
+  db.movingRequests = [record, ...list];
+  appendAudit(db, {
+    actor: nama,
+    actorRole: "CUSTOMER",
+    action: "CREATE_MOVING_REQUEST",
+    module: "logistics-ops",
+    entityId: record.id,
+    severity: "info",
+    summary: `Permintaan pindahan baru ${record.id} (${record.kategori}): ${record.asal} → ${record.tujuan} (${record.totalVolumeM3} m³, ${record.totalBeratKg} kg).`,
+  });
+  db.updatedAt = nowIso;
+  writeDb(db);
+  return res.json({ success: true, request: record });
+});
+
+app.get("/api/moving-requests/track/:code", trackLimiter, (req, res) => {
+  res.setHeader("Cache-Control", "no-store");
+  const code = String(req.params.code || "").trim().toUpperCase();
+  if (!code) {
+    return res.status(400).json({ error: "Kode pindahan wajib diisi." });
+  }
+  const db = readDb();
+  const list = Array.isArray(db.movingRequests) ? db.movingRequests : [];
+  const raw = list.find((r: any) => String(r?.id || "").toUpperCase() === code);
+  const found = normalizeMovingRecord(raw);
+  if (!found) {
+    return res.status(404).json({ error: `Kode pindahan "${code}" tidak ditemukan.` });
+  }
+  return res.json({
+    success: true,
+    request: {
+      id: found.id,
+      status: found.status,
+      kategori: found.kategori,
+      asal: found.asal,
+      tujuan: found.tujuan,
+      tanggalRencana: found.tanggalRencana,
+      totalBeratKg: found.totalBeratKg,
+      totalVolumeM3: found.totalVolumeM3,
+      rekomendasiArmada: found.rekomendasiArmada,
+      armadaDipilih: found.armadaDipilih,
+      packingOption: found.packingOption,
+      totalEstimasi: found.totalEstimasi,
+      updatedAt: found.updatedAt,
+    },
+  });
+});
+
+app.post("/api/company/moving", verifySameOrigin, requireCeoAuth, (req, res) => {
+  const body = req.body && typeof req.body === "object" && !Array.isArray(req.body) ? req.body : {};
+  const nama = stripCtrl(body.nama || "", 120);
+  const hp = stripCtrl(body.hp || "", 40);
+  const tujuan = stripCtrl(body.tujuan || "", 180);
+  if (!nama || !tujuan) {
+    return res.status(400).json({ error: "Nama pelanggan dan tujuan pindahan wajib diisi." });
+  }
+  const db = readDb();
+  const list = Array.isArray(db.movingRequests) ? db.movingRequests : [];
+  let code = `MOV-${Math.floor(1000 + Math.random() * 9000)}`;
+  let guard = 0;
+  while (list.some((r: any) => String(r?.id || "").toUpperCase() === code) && guard < 20) {
+    code = `MOV-${Math.floor(1000 + Math.random() * 9000)}`;
+    guard++;
+  }
+  const nowIso = new Date().toISOString();
+  const record = normalizeMovingRecord({
+    ...body,
+    id: code,
+    nama,
+    hp,
+    tujuan,
+    sumber: "admin",
+    createdAt: nowIso,
+    updatedAt: nowIso,
+  });
+  if (!record) {
+    return res.status(400).json({ error: "Data pindahan tidak valid." });
+  }
+  db.movingRequests = [record, ...list];
+  const ceo = (req as any).ceoUser;
+  appendAudit(db, {
+    actor: ceo.email,
+    actorRole: "CEO",
+    action: "CREATE_MOVING_ADMIN",
+    module: "logistics-ops",
+    entityId: record.id,
+    severity: "info",
+    summary: `Menambahkan permintaan pindahan ${record.id} (${record.nama}): ${record.asal} → ${record.tujuan}.`,
+  });
+  db.updatedAt = nowIso;
+  writeDb(db);
+  return res.json({
+    success: true,
+    record,
+    movingSummary: buildMovingSummary(db),
+  });
+});
+
+app.patch("/api/company/moving/:id", verifySameOrigin, requireCeoAuth, (req, res) => {
+  const id = String(req.params.id || "").trim().toUpperCase();
+  if (!id) return res.status(400).json({ error: "ID pindahan tidak valid." });
+  const db = readDb();
+  const list = Array.isArray(db.movingRequests) ? db.movingRequests : [];
+  const idx = list.findIndex((r: any) => String(r?.id || "").toUpperCase() === id);
+  if (idx < 0) return res.status(404).json({ error: `Permintaan pindahan ${id} tidak ditemukan.` });
+  const existing = list[idx];
+  const body = req.body && typeof req.body === "object" && !Array.isArray(req.body) ? req.body : {};
+  const nowIso = new Date().toISOString();
+  const updated = normalizeMovingRecord({
+    ...existing,
+    ...body,
+    id: existing.id,
+    createdAt: existing.createdAt,
+    updatedAt: nowIso,
+  });
+  if (!updated) return res.status(400).json({ error: "Perubahan data pindahan tidak valid." });
+  list[idx] = updated;
+  db.movingRequests = list;
+  const ceo = (req as any).ceoUser;
+  appendAudit(db, {
+    actor: ceo.email,
+    actorRole: "CEO",
+    action: "UPDATE_MOVING",
+    module: "logistics-ops",
+    entityId: updated.id,
+    severity: "info",
+    summary: `Memperbarui pindahan ${updated.id}: status ${updated.status}, armada ${updated.armadaDipilih}, total Rp ${updated.totalEstimasi.toLocaleString("id-ID")}.`,
+  });
+  db.updatedAt = nowIso;
+  writeDb(db);
+  return res.json({
+    success: true,
+    record: updated,
+    movingSummary: buildMovingSummary(db),
+  });
+});
+
+app.delete("/api/company/moving/:id", verifySameOrigin, requireCeoAuth, (req, res) => {
+  const id = String(req.params.id || "").trim().toUpperCase();
+  if (!id) return res.status(400).json({ error: "ID pindahan tidak valid." });
+  const db = readDb();
+  const list = Array.isArray(db.movingRequests) ? db.movingRequests : [];
+  const next = list.filter((r: any) => String(r?.id || "").toUpperCase() !== id);
+  if (next.length === list.length) {
+    return res.status(404).json({ error: `Permintaan pindahan ${id} tidak ditemukan.` });
+  }
+  db.movingRequests = next;
+  const ceo = (req as any).ceoUser;
+  appendAudit(db, {
+    actor: ceo.email,
+    actorRole: "CEO",
+    action: "DELETE_MOVING",
+    module: "logistics-ops",
+    entityId: id,
+    severity: "warning",
+    summary: `Menghapus permintaan pindahan ${id}.`,
+  });
+  db.updatedAt = new Date().toISOString();
+  writeDb(db);
+  return res.json({
+    success: true,
+    movingSummary: buildMovingSummary(db),
+  });
+});
+
 app.post("/api/bookings", submitLimiter, (req, res) => {
   const body = req.body || {};
   const pengirim = String(body.pengirim || "").trim().slice(0, 120);
@@ -2110,12 +2477,23 @@ app.post("/api/bookings", submitLimiter, (req, res) => {
     invoiceId: "",
     sumber: body.sumber === "admin" ? "admin" : "web"
   };
-  db.bookings = [booking, ...bookings];
+  const bookingWithPacking = {
+    ...booking,
+    ...buildPackingMetadataPatch(booking, {
+      packingType: body.packingType,
+      packingRateTier: body.packingRateTier,
+      packingStatus: body.packingStatus,
+      biayaPacking,
+      packingNote: body.packingNote,
+    }),
+    packingUpdatedAt: new Date().toISOString(),
+  };
+  db.bookings = [bookingWithPacking, ...bookings];
   ensureErpDbContainers(db);
   syncEcosystemConnections(db);
   db.updatedAt = new Date().toISOString();
   writeDb(db);
-  res.json({ success: true, booking });
+  res.json({ success: true, booking: bookingWithPacking });
 });
 
 app.get("/api/bookings/track/:code", trackLimiter, (req, res) => {
@@ -2163,6 +2541,11 @@ app.get("/api/bookings/track/:code", trackLimiter, (req, res) => {
       leadTime: found.leadTime || "",
       leadTimeNote: found.leadTimeNote || getLeadTimeBasis(found.moda),
       totalTagihan: Number(found.totalTagihan) || 0,
+      biayaPacking: Number(found.biayaPacking) || 0,
+      packingRequired: Boolean(found.packingRequired),
+      packingRequirementLabel: found.packingRequirementLabel || "",
+      packingLabel: found.packingLabel || "",
+      packingStatus: found.packingStatus || "",
       createdAt: found.createdAt,
       issuedAt: found.issuedAt || "",
       shipmentId: found.shipmentId || ""

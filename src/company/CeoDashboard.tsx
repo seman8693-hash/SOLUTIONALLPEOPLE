@@ -4,6 +4,8 @@ import {
   Bot,
   CheckCircle2,
   FileBarChart,
+  Home,
+  PackageCheck,
   RefreshCw,
   ShieldAlert,
   TrendingUp,
@@ -18,6 +20,8 @@ import {
   YAxis,
 } from "recharts";
 import type { CompanySnapshotMetrics, DashboardMetricCard } from "../../server/types";
+import type { PackingSummarySnapshot } from "../../server/packing-engine";
+import type { MovingSummarySnapshot } from "../../server/moving-engine";
 import {
   fmtIdr,
   pushCloudSnapshot,
@@ -28,6 +32,8 @@ import {
 interface Props {
   db: CompanyDbSlice;
   metrics: CompanySnapshotMetrics;
+  packingSummary?: PackingSummarySnapshot;
+  movingSummary?: MovingSummarySnapshot;
   loading: boolean;
   onRefresh: () => void;
   onNavigate: (section: string) => void;
@@ -43,7 +49,15 @@ function StatusBadge({ status }: { status: DashboardMetricCard["status"] }) {
   return <span className="solap-cmp-status solap-cmp-status-empty">BELUM ADA DATA</span>;
 }
 
-export function CeoDashboard({ db, metrics, loading, onRefresh, onNavigate }: Props) {
+export function CeoDashboard({
+  db,
+  metrics,
+  packingSummary,
+  movingSummary,
+  loading,
+  onRefresh,
+  onNavigate,
+}: Props) {
   const [syncingEco, setSyncingEco] = React.useState(false);
   const [syncMsg, setSyncMsg] = React.useState<string | null>(null);
 
@@ -160,6 +174,171 @@ export function CeoDashboard({ db, metrics, loading, onRefresh, onNavigate }: Pr
             </div>
           </div>
         ))}
+      </div>
+
+      {/* Live Automated Packing Summary Card */}
+      <div className="solap-cmp-card">
+        <div className="solap-cmp-card-head">
+          <h3 className="solap-cmp-card-title">
+            <PackageCheck size={17} />
+            Otomatisasi Packing Cargo (Terhubung ke Booking &amp; Resi)
+          </h3>
+          <button type="button" className="solap-cmp-btn solap-cmp-btn-primary" onClick={() => onNavigate("logistics-ops")}>
+            Kelola Otomatisasi Packing
+          </button>
+        </div>
+        {!packingSummary || packingSummary.totalRecords === 0 ? (
+          <div className="solap-cmp-empty">
+            BELUM ADA DATA booking atau resi untuk dianalisis packing. Setiap booking baru otomatis dideteksi jenis &amp; estimasi biaya packing-nya.
+          </div>
+        ) : (
+          <div className="solap-cmp-kpi-grid" style={{ marginBottom: 0 }}>
+            <div className="solap-cmp-kpi">
+              <div className="solap-cmp-kpi-top">
+                <span className="solap-cmp-kpi-label">Total Dianalisis</span>
+                <span className="solap-cmp-status solap-cmp-status-ok">ADA DATA</span>
+              </div>
+              <div className="solap-cmp-kpi-val">{packingSummary.totalRecords} Kiriman</div>
+              <div className="solap-cmp-kpi-meta">Booking &amp; Resi aktif</div>
+            </div>
+            <div className="solap-cmp-kpi">
+              <div className="solap-cmp-kpi-top">
+                <span className="solap-cmp-kpi-label">Wajib Packing</span>
+                <span className="solap-cmp-status solap-cmp-status-partial">WAJIB</span>
+              </div>
+              <div className="solap-cmp-kpi-val">{packingSummary.wajibCount} Kiriman</div>
+              <div className="solap-cmp-kpi-meta">
+                Elektronik, kaca, mesin, cairan, &ge;100 kg
+              </div>
+            </div>
+            <div className="solap-cmp-kpi">
+              <div className="solap-cmp-kpi-top">
+                <span className="solap-cmp-kpi-label">Menunggu / Selesai</span>
+                <span className="solap-cmp-status solap-cmp-status-ok">PROGRES</span>
+              </div>
+              <div className="solap-cmp-kpi-val">
+                {packingSummary.selesaiPackingCount} / {packingSummary.totalRecords}
+              </div>
+              <div className="solap-cmp-kpi-meta">
+                Perlu konfirmasi: {packingSummary.perluKonfirmasiCount} &bull; Proses:{" "}
+                {packingSummary.menungguPackingCount}
+              </div>
+            </div>
+            <div className="solap-cmp-kpi">
+              <div className="solap-cmp-kpi-top">
+                <span className="solap-cmp-kpi-label">Biaya Packing Tercatat</span>
+                <span
+                  className={`solap-cmp-status ${
+                    packingSummary.totalBiayaPacking > 0 ? "solap-cmp-status-ok" : "solap-cmp-status-empty"
+                  }`}
+                >
+                  {packingSummary.totalBiayaPacking > 0 ? "ADA DATA" : "BELUM ADA DATA"}
+                </span>
+              </div>
+              <div
+                className={
+                  packingSummary.totalBiayaPacking > 0
+                    ? "solap-cmp-kpi-val"
+                    : "solap-cmp-kpi-val solap-cmp-kpi-val-empty"
+                }
+              >
+                {packingSummary.totalBiayaPacking > 0
+                  ? fmtIdr(packingSummary.totalBiayaPacking)
+                  : "BELUM ADA DATA"}
+              </div>
+              <div className="solap-cmp-kpi-meta">Terpisah dari ongkir cargo</div>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Live Moving / Pindahan Summary Card */}
+      <div className="solap-cmp-card">
+        <div className="solap-cmp-card-head">
+          <h3 className="solap-cmp-card-title">
+            <Home size={17} />
+            Layanan Pindahan / Moving (Rumah, Kos &amp; Kantor)
+          </h3>
+          <button
+            type="button"
+            className="solap-cmp-btn solap-cmp-btn-primary"
+            onClick={() => {
+              try {
+                (window as any).__SOLAP_LOGISTICS_TAB = "moving";
+              } catch {}
+              onNavigate("logistics-ops");
+            }}
+          >
+            Kelola Pindahan / Moving
+          </button>
+        </div>
+        {!movingSummary || movingSummary.totalRequests === 0 ? (
+          <div className="solap-cmp-empty">
+            BELUM ADA DATA permintaan pindahan. Permintaan dari form publik website (atau input manual admin) otomatis masuk dan dihitung total volume (m&sup3;) &amp; rekomendasi armadanya di sini.
+          </div>
+        ) : (
+          <div className="solap-cmp-kpi-grid" style={{ marginBottom: 0 }}>
+            <div className="solap-cmp-kpi">
+              <div className="solap-cmp-kpi-top">
+                <span className="solap-cmp-kpi-label">Total Permintaan</span>
+                <span className="solap-cmp-status solap-cmp-status-ok">ADA DATA</span>
+              </div>
+              <div className="solap-cmp-kpi-val">{movingSummary.totalRequests} Permintaan</div>
+              <div className="solap-cmp-kpi-meta">
+                Rumah: {movingSummary.categoryCounts.rumah} &bull; Kos: {movingSummary.categoryCounts.kos} &bull; Kantor: {movingSummary.categoryCounts.kantor}
+              </div>
+            </div>
+            <div className="solap-cmp-kpi">
+              <div className="solap-cmp-kpi-top">
+                <span className="solap-cmp-kpi-label">Baru / Cek Armada</span>
+                <span className="solap-cmp-status solap-cmp-status-partial">ANTRIAN</span>
+              </div>
+              <div className="solap-cmp-kpi-val">
+                {movingSummary.baruCount + movingSummary.cekArmadaCount} Antrian
+              </div>
+              <div className="solap-cmp-kpi-meta">
+                Penawaran: {movingSummary.penawaranCount} &bull; Deal/Selesai:{" "}
+                {movingSummary.dealCount + movingSummary.selesaiCount}
+              </div>
+            </div>
+            <div className="solap-cmp-kpi">
+              <div className="solap-cmp-kpi-top">
+                <span className="solap-cmp-kpi-label">Total Volume &amp; Berat</span>
+                <span className="solap-cmp-status solap-cmp-status-ok">MUATAN</span>
+              </div>
+              <div className="solap-cmp-kpi-val">
+                {movingSummary.totalVolumeM3.toFixed(2).replace(".", ",")} m&sup3;
+              </div>
+              <div className="solap-cmp-kpi-meta">
+                {movingSummary.totalBeratKg} kg &bull; Pakai packing: {movingSummary.withPackingCount}
+              </div>
+            </div>
+            <div className="solap-cmp-kpi">
+              <div className="solap-cmp-kpi-top">
+                <span className="solap-cmp-kpi-label">Estimasi Nilai Pindahan</span>
+                <span
+                  className={`solap-cmp-status ${
+                    movingSummary.totalEstimasiNilai > 0 ? "solap-cmp-status-ok" : "solap-cmp-status-empty"
+                  }`}
+                >
+                  {movingSummary.totalEstimasiNilai > 0 ? "ADA DATA" : "BELUM ADA DATA"}
+                </span>
+              </div>
+              <div
+                className={
+                  movingSummary.totalEstimasiNilai > 0
+                    ? "solap-cmp-kpi-val"
+                    : "solap-cmp-kpi-val solap-cmp-kpi-val-empty"
+                }
+              >
+                {movingSummary.totalEstimasiNilai > 0
+                  ? fmtIdr(movingSummary.totalEstimasiNilai)
+                  : "BELUM ADA DATA"}
+              </div>
+              <div className="solap-cmp-kpi-meta">Angkutan + Tenaga + Tol/Parkir + Packing</div>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* BEP Progress Breakdown */}

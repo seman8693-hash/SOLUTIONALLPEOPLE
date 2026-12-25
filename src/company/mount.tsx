@@ -131,6 +131,8 @@ function CompanySuiteHost({ section, onNavigate }: HostProps) {
       <CeoDashboard
         db={state.db}
         metrics={state.metrics}
+        packingSummary={state.packingSummary}
+        movingSummary={state.movingSummary}
         loading={loading}
         onRefresh={loadState}
         onNavigate={onNavigate}
@@ -162,6 +164,8 @@ function CompanySuiteHost({ section, onNavigate }: HostProps) {
       section={normalized}
       db={state.db}
       metrics={state.metrics}
+      packingSummary={state.packingSummary}
+      movingSummary={state.movingSummary}
       onStateChanged={loadState}
       onNavigate={onNavigate}
     />

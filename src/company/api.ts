@@ -27,6 +27,16 @@ import type {
   UserRoleRecord,
   VendorRecord,
 } from "../../server/types";
+import type {
+  PackingRateTier,
+  PackingStatus,
+  PackingSummarySnapshot,
+  PackingType,
+} from "../../server/packing-engine";
+import type {
+  MovingRequestRecord,
+  MovingSummarySnapshot,
+} from "../../server/moving-engine";
 
 export interface CompanyDbSlice {
   usersRoles: UserRoleRecord[];
@@ -45,6 +55,7 @@ export interface CompanyDbSlice {
   aiReports: AiReportRecord[];
   aiConversations: AiConversationEntry[];
   bookings: any[];
+  movingRequests?: MovingRequestRecord[];
   shipments: any[];
   customers: CustomerRecord[];
   sales: any[];
@@ -69,6 +80,8 @@ export interface CompanyDbSlice {
 export interface CompanyStateResponse {
   db: CompanyDbSlice;
   metrics: CompanySnapshotMetrics;
+  packingSummary?: PackingSummarySnapshot;
+  movingSummary?: MovingSummarySnapshot;
   ceoUser: {
     email: string;
     name: string;
@@ -356,6 +369,71 @@ export function triggerEcosystemSync() {
   }>("/api/company/sync-now", {
     method: "POST",
     body: JSON.stringify({}),
+  });
+}
+
+export function runAutoDetectPacking() {
+  return apiJson<{
+    success: boolean;
+    updatedCount: number;
+    packingSummary: PackingSummarySnapshot;
+    metrics: CompanySnapshotMetrics;
+  }>("/api/company/packing/auto-detect", {
+    method: "POST",
+    body: JSON.stringify({}),
+  });
+}
+
+export function updatePackingRecord(
+  source: "bookings" | "shipments",
+  id: string,
+  patch: {
+    packingType?: PackingType;
+    packingRateTier?: PackingRateTier;
+    packingStatus?: PackingStatus;
+    biayaPacking?: number;
+    packingNote?: string;
+  }
+) {
+  return apiJson<{
+    success: boolean;
+    record: any;
+    packingSummary: PackingSummarySnapshot;
+    metrics: CompanySnapshotMetrics;
+  }>(`/api/company/packing/${encodeURIComponent(source)}/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    body: JSON.stringify(patch),
+  });
+}
+
+export function createMovingRequest(payload: Record<string, any>) {
+  return apiJson<{
+    success: boolean;
+    record: MovingRequestRecord;
+    movingSummary: MovingSummarySnapshot;
+  }>("/api/company/moving", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function updateMovingRequest(id: string, patch: Record<string, any>) {
+  return apiJson<{
+    success: boolean;
+    record: MovingRequestRecord;
+    movingSummary: MovingSummarySnapshot;
+  }>(`/api/company/moving/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    body: JSON.stringify(patch),
+  });
+}
+
+export function deleteMovingRequest(id: string) {
+  return apiJson<{
+    success: boolean;
+    movingSummary: MovingSummarySnapshot;
+  }>(`/api/company/moving/${encodeURIComponent(id)}`, {
+    method: "DELETE",
   });
 }
 

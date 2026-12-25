@@ -2916,6 +2916,314 @@
         display: block;
         border-radius: 12px;
       }
+      .solap-pack-tabs {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        padding: 6px;
+        border-radius: 16px;
+        background: rgba(4, 30, 56, 0.42);
+        border: 1px solid rgba(255, 255, 255, 0.2);
+      }
+      .solap-pack-tab {
+        appearance: none;
+        flex: 1 1 160px;
+        border: 0;
+        cursor: pointer;
+        padding: 10px 14px;
+        border-radius: 12px;
+        font-size: 0.82rem;
+        font-weight: 800;
+        color: rgba(235, 246, 255, 0.92);
+        background: transparent;
+        transition: background-color 0.16s ease, color 0.16s ease, transform 0.16s ease;
+        text-align: center;
+      }
+      .solap-pack-tab:hover {
+        color: #ffffff;
+        background: rgba(255, 255, 255, 0.14);
+      }
+      .solap-pack-tab-on {
+        background: linear-gradient(180deg, #ffffff 0%, #e7f2fa 100%);
+        color: #063052;
+        box-shadow: 0 4px 12px rgba(4, 30, 56, 0.26);
+      }
+      .solap-move-shell {
+        position: relative;
+        overflow: hidden;
+        border-radius: 28px;
+        margin: 0 0 28px;
+        background:
+          radial-gradient(520px 300px at 90% 0%, rgba(56, 152, 255, 0.34), transparent 70%),
+          linear-gradient(160deg, #061c46 0%, #0a2d6b 48%, #0d47a1 100%);
+        color: #ffffff;
+        box-shadow: 0 22px 54px rgba(5, 24, 60, 0.22);
+        border: 1px solid rgba(147, 197, 253, 0.26);
+      }
+      .solap-move-inner {
+        position: relative;
+        padding: 26px 22px;
+        display: flex;
+        flex-direction: column;
+        gap: 18px;
+      }
+      .solap-move-head {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: 14px;
+      }
+      .solap-move-eyebrow {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 0.72rem;
+        font-weight: 900;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        color: #93c5fd;
+        margin-bottom: 6px;
+      }
+      .solap-move-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 6px 12px;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.12);
+        border: 1px solid rgba(191, 219, 254, 0.34);
+        font-size: 0.73rem;
+        font-weight: 800;
+        color: #eff6ff;
+        white-space: nowrap;
+      }
+      .solap-move-title {
+        margin: 0;
+        font-size: clamp(1.38rem, 2.5vw, 1.9rem);
+        font-weight: 900;
+        line-height: 1.15;
+        color: #ffffff;
+      }
+      .solap-move-title span {
+        color: #93c5fd;
+      }
+      .solap-move-sub {
+        margin: 6px 0 0;
+        font-size: 0.9rem;
+        line-height: 1.5;
+        color: rgba(235, 244, 255, 0.92);
+        max-width: 650px;
+      }
+      .solap-move-tabs {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        padding: 6px;
+        border-radius: 16px;
+        background: rgba(3, 18, 46, 0.45);
+        border: 1px solid rgba(191, 219, 254, 0.22);
+      }
+      .solap-move-tab {
+        appearance: none;
+        flex: 1 1 160px;
+        border: 0;
+        cursor: pointer;
+        padding: 10px 14px;
+        border-radius: 12px;
+        font-size: 0.82rem;
+        font-weight: 800;
+        color: rgba(235, 244, 255, 0.92);
+        background: transparent;
+        transition: background-color 0.16s ease, color 0.16s ease;
+        text-align: center;
+      }
+      .solap-move-tab:hover {
+        background: rgba(255, 255, 255, 0.14);
+        color: #ffffff;
+      }
+      .solap-move-tab-on {
+        background: linear-gradient(180deg, #ffffff 0%, #eff6ff 100%);
+        color: #061c46;
+        box-shadow: 0 4px 12px rgba(4, 20, 52, 0.28);
+      }
+      .solap-move-grid {
+        display: grid;
+        grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.25fr);
+        gap: 18px;
+        align-items: start;
+      }
+      .solap-move-poster-btn {
+        appearance: none;
+        display: block;
+        width: 100%;
+        border: 1px solid rgba(191, 219, 254, 0.34);
+        border-radius: 20px;
+        overflow: hidden;
+        padding: 0;
+        cursor: zoom-in;
+        background: #eaf2ff;
+        box-shadow: 0 12px 28px rgba(4, 20, 52, 0.34);
+      }
+      .solap-move-poster-btn img {
+        display: block;
+        width: 100%;
+        height: auto;
+      }
+      .solap-move-panel {
+        background: #f5f9ff;
+        color: #0b2447;
+        border-radius: 20px;
+        padding: 18px;
+        border: 1px solid rgba(191, 219, 254, 0.72);
+        box-shadow: 0 10px 26px rgba(4, 20, 52, 0.18);
+      }
+      .solap-move-step-row {
+        display: flex;
+        gap: 12px;
+        align-items: flex-start;
+        padding: 12px 0;
+        border-bottom: 1px solid #dbeafe;
+      }
+      .solap-move-step-row:last-child {
+        border-bottom: 0;
+        padding-bottom: 2px;
+      }
+      .solap-move-step-num {
+        width: 30px;
+        height: 30px;
+        flex: 0 0 auto;
+        border-radius: 999px;
+        background: #dbeafe;
+        color: #0a47a8;
+        font-size: 0.78rem;
+        font-weight: 900;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .solap-move-table-wrap {
+        width: 100%;
+        overflow-x: auto;
+        border-radius: 14px;
+        border: 1px solid #cfe0fb;
+        background: #ffffff;
+      }
+      .solap-move-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 0.8rem;
+      }
+      .solap-move-table th {
+        text-align: left;
+        background: #e6f0ff;
+        color: #0b2a5c;
+        font-weight: 800;
+        padding: 9px 10px;
+        white-space: nowrap;
+      }
+      .solap-move-table td {
+        padding: 8px 10px;
+        border-top: 1px solid #e6eefc;
+        vertical-align: middle;
+      }
+      .solap-move-inp {
+        width: 100%;
+        border: 1px solid #cbd5e1;
+        border-radius: 10px;
+        padding: 8px 10px;
+        font-size: 0.84rem;
+        color: #0f172a;
+        background: #ffffff;
+        box-sizing: border-box;
+      }
+      .solap-move-inp:focus {
+        outline: 2px solid #2563eb;
+        border-color: #2563eb;
+      }
+      .solap-move-form-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px;
+      }
+      .solap-move-cta-box {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 14px 16px;
+        border-radius: 16px;
+        background: linear-gradient(135deg, #0b57d0 0%, #093d99 100%);
+        color: #ffffff;
+        margin-top: 14px;
+      }
+      .solap-move-btn {
+        appearance: none;
+        border: 0;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        padding: 10px 16px;
+        border-radius: 12px;
+        font-size: 0.82rem;
+        font-weight: 800;
+        text-decoration: none;
+        transition: opacity 0.16s ease, transform 0.12s ease;
+      }
+      .solap-move-btn:hover {
+        opacity: 0.94;
+        transform: translateY(-1px);
+      }
+      .solap-move-btn-primary {
+        background: #fbbf24;
+        color: #0f172a;
+      }
+      .solap-move-btn-wa {
+        background: #10b981;
+        color: #ffffff;
+      }
+      .solap-move-btn-soft {
+        background: #dbeafe;
+        color: #0b3b8c;
+      }
+      .solap-move-note {
+        font-size: 0.78rem;
+        color: rgba(226, 238, 255, 0.92);
+        background: rgba(255, 255, 255, 0.1);
+        border: 1px solid rgba(191, 219, 254, 0.25);
+        border-radius: 12px;
+        padding: 10px 14px;
+      }
+      .solap-move-lightbox {
+        position: fixed;
+        inset: 0;
+        z-index: 9999;
+        background: rgba(4, 16, 40, 0.88);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 20px;
+      }
+      .solap-move-lightbox img {
+        max-width: min(92vw, 680px);
+        max-height: 90vh;
+        border-radius: 18px;
+        box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+      }
+      @media (max-width: 860px) {
+        .solap-move-grid {
+          grid-template-columns: 1fr;
+        }
+        .solap-move-form-grid {
+          grid-template-columns: 1fr;
+        }
+        .solap-move-inner {
+          padding: 20px 15px;
+        }
+      }
 
     </style>
   </head>

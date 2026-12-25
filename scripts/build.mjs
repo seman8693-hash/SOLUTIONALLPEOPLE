@@ -50,7 +50,7 @@ if (fs.existsSync(srcMain)) {
   if (fs.existsSync(aistudioSrcDir)) {
     const aistudioDestDir = path.join(distDir, "assets", "aistudio");
     fs.mkdirSync(aistudioDestDir, { recursive: true });
-    for (const fileName of ["image_066562d1.png", "image_5c3c8f0a.png"]) {
+    for (const fileName of ["image_066562d1.png", "image_5c3c8f0a.png", "image_947db95c.png"]) {
       const srcFile = path.join(aistudioSrcDir, fileName);
       if (fs.existsSync(srcFile)) {
         fs.copyFileSync(srcFile, path.join(aistudioDestDir, fileName));

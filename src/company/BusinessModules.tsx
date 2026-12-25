@@ -29,6 +29,10 @@ import {
   YAxis,
 } from "recharts";
 import type { CompanySnapshotMetrics, CustomerRecord, LeadStage } from "../../server/types";
+import type { PackingSummarySnapshot } from "../../server/packing-engine";
+import type { MovingSummarySnapshot } from "../../server/moving-engine";
+import { PackingAutomationPanel } from "./PackingAutomationPanel";
+import { MovingManagementPanel } from "./MovingManagementPanel";
 import {
   convertQuotationToOrder,
   createCompanyRecord,
@@ -56,6 +60,8 @@ interface Props {
     | "reports";
   db: CompanyDbSlice;
   metrics: CompanySnapshotMetrics;
+  packingSummary?: PackingSummarySnapshot;
+  movingSummary?: MovingSummarySnapshot;
   onStateChanged: () => void;
   onNavigate: (section: string) => void;
 }
@@ -70,10 +76,31 @@ const LEAD_STAGES: LeadStage[] = [
   "LOST",
 ];
 
-export function BusinessModules({ section, db, metrics, onStateChanged, onNavigate }: Props) {
+export function BusinessModules({
+  section,
+  db,
+  metrics,
+  packingSummary,
+  movingSummary,
+  onStateChanged,
+  onNavigate,
+}: Props) {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [logisticsTab, setLogisticsTab] = useState<"packing" | "moving" | "vendors">("packing");
+
+  React.useEffect(() => {
+    if (section === "logistics-ops") {
+      const requested = (window as any).__SOLAP_LOGISTICS_TAB;
+      if (requested === "moving" || requested === "packing" || requested === "vendors") {
+        setLogisticsTab(requested);
+        try {
+          delete (window as any).__SOLAP_LOGISTICS_TAB;
+        } catch {}
+      }
+    }
+  }, [section]);
 
   const [financeTab, setFinanceTab] = useState<
     "transactions" | "expenses" | "receivables" | "liabilities"
@@ -2305,7 +2332,62 @@ export function BusinessModules({ section, db, metrics, onStateChanged, onNaviga
         {error ? <div className="solap-cmp-alert solap-cmp-alert-crit">{error}</div> : null}
         {notice ? <div className="solap-cmp-alert solap-cmp-alert-ok">{notice}</div> : null}
 
-        <div className="solap-cmp-card">
+        <div className="solap-cmp-tabs">
+          <button
+            type="button"
+            className={`solap-cmp-tab ${logisticsTab === "packing" ? "solap-cmp-tab-active" : ""}`}
+            onClick={() => setLogisticsTab("packing")}
+          >
+            Otomatisasi Packing ({packingSummary?.totalRecords || 0})
+          </button>
+          <button
+            type="button"
+            className={`solap-cmp-tab ${logisticsTab === "moving" ? "solap-cmp-tab-active" : ""}`}
+            onClick={() => setLogisticsTab("moving")}
+          >
+            Pindahan / Moving ({movingSummary?.totalRequests || 0})
+          </button>
+          <button
+            type="button"
+            className={`solap-cmp-tab ${logisticsTab === "vendors" ? "solap-cmp-tab-active" : ""}`}
+            onClick={() => setLogisticsTab("vendors")}
+          >
+            Vendor &amp; Transporter ({db.vendors.length})
+          </button>
+        </div>
+
+        {logisticsTab === "packing" ? (
+          <PackingAutomationPanel
+            packingSummary={packingSummary}
+            onStateChanged={onStateChanged}
+            onNotify={(msg) => {
+              setError(null);
+              setNotice(msg);
+            }}
+            onError={(msg) => {
+              setNotice(null);
+              setError(msg);
+            }}
+          />
+        ) : null}
+
+        {logisticsTab === "moving" ? (
+          <MovingManagementPanel
+            movingSummary={movingSummary}
+            onStateChanged={onStateChanged}
+            onNotify={(msg) => {
+              setError(null);
+              setNotice(msg);
+            }}
+            onError={(msg) => {
+              setNotice(null);
+              setError(msg);
+            }}
+          />
+        ) : null}
+
+        {logisticsTab === "vendors" ? (
+          <div className="solap-cmp-card">
           <div className="solap-cmp-card-head">
             <h3 className="solap-cmp-card-title">
               <Truck size={17} />
@@ -2425,6 +2507,7 @@ export function BusinessModules({ section, db, metrics, onStateChanged, onNaviga
             </div>
           )}
         </div>
+        ) : null}
       </div>
     );
   }
