@@ -6,11 +6,14 @@ import {
   Home,
   MessageCircle,
   Plus,
+  Printer,
   Save,
   Trash2,
   Truck,
   UserPlus,
 } from "lucide-react";
+import { openPrintCenter } from "./PrintCenterModal";
+import { fromMovingRecord } from "./print-engine";
 import {
   MOVING_CATEGORY_LABELS,
   MOVING_PACKING_LABELS,
@@ -978,6 +981,14 @@ export function MovingManagementPanel({
                           >
                             <Save size={13} />
                             {isSaving ? "..." : "Simpan"}
+                          </button>
+                          <button
+                            type="button"
+                            className="solap-cmp-btn"
+                            onClick={() => openPrintCenter(fromMovingRecord(it), "MOVING", "A4")}
+                          >
+                            <Printer size={13} />
+                            Cetak / Termal
                           </button>
                           {waHref ? (
                             <a

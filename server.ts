@@ -683,6 +683,11 @@ app.get("/api/shipments/track/:code", trackLimiter, (req, res) => {
           kurir: foundShipment.kurir || foundShipment.transporter || "SOLAP Cargo",
           estimasiTiba: foundShipment.estimasiTiba || foundBooking?.estimasiTiba || "-",
           catatan: foundShipment.catatan || foundShipment.posisiTerakhir || "",
+          milestones: Array.isArray(foundShipment.milestones)
+            ? foundShipment.milestones
+            : Array.isArray(foundBooking?.milestones)
+            ? foundBooking.milestones
+            : [],
           updatedAt: foundShipment.updatedAt || "",
         }
       : null,
@@ -701,6 +706,7 @@ app.get("/api/shipments/track/:code", trackLimiter, (req, res) => {
           estimasiTiba: foundBooking.estimasiTiba || "",
           leadTime: foundBooking.leadTime || "",
           shipmentId: foundBooking.shipmentId || "",
+          milestones: Array.isArray(foundBooking.milestones) ? foundBooking.milestones : [],
         }
       : null,
   });
@@ -1793,7 +1799,7 @@ app.post("/api/company/backup/restore", verifySameOrigin, requireCeoAuth, (req, 
   const current = readDb();
   const allowedRestoreKeys = [
     "company", "promoBanner", "showcase", "ftlConfig", "shippingRates", "vendorRates",
-    "bookings", "shipments", "customers", "sales", "kpiTarget", "kriLimit",
+    "bookings", "movingRequests", "shipments", "customers", "sales", "kpiTarget", "kriLimit",
     "transactions", "expenses", "receivables", "liabilities", "leads",
     "quotations", "orders", "vendors", "campaigns", "operationsTasks", "ceoApprovals", "aiReports",
     "erpConfig", "erpMaster", "erpOrders", "purchases", "otherIncomes", "erpCosts", "cashAdjustments",
@@ -2548,7 +2554,8 @@ app.get("/api/bookings/track/:code", trackLimiter, (req, res) => {
       packingStatus: found.packingStatus || "",
       createdAt: found.createdAt,
       issuedAt: found.issuedAt || "",
-      shipmentId: found.shipmentId || ""
+      shipmentId: found.shipmentId || "",
+      milestones: Array.isArray(found.milestones) ? found.milestones : [],
     }
   });
 });

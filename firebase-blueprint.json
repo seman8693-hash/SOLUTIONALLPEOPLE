@@ -357,6 +357,23 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["id", "action", "createdAt"]
+    },
+    "TrackingPublic": {
+      "title": "TrackingPublic",
+      "description": "Public non-PII shipment milestone tracking document (no phone, email, street address, or prices) readable only by exact code get; writable only by verified CEO/admin.",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "status": { "type": "string", "maxLength": 60 },
+        "originCity": { "type": "string", "maxLength": 120 },
+        "destCity": { "type": "string", "maxLength": 120 },
+        "moda": { "type": "string", "maxLength": 40 },
+        "koli": { "type": "number" },
+        "weightKg": { "type": "number" },
+        "milestones": { "type": "array", "description": "Bounded list (max 10) of 4-stage proof milestones (stage, label, active, tanggal, jam, lokasi, catatan, photoUrl, videoUrl, updatedAt)." },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["code", "milestones", "updatedAt"]
     }
   },
   "firestore": {
@@ -491,6 +508,10 @@
     "/admins/{adminUid}": {
       "schema": { "$ref": "#/entities/AdminRecord" },
       "description": "Trusted admin role lookup registry (no client writes)."
+    },
+    "/tracking_public/{code}": {
+      "schema": { "$ref": "#/entities/TrackingPublic" },
+      "description": "Public non-PII tracking proof milestones readable only via single-doc get by exact code (list disabled); writable only by verified CEO/admin."
     }
   }
 }

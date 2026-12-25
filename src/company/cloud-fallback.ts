@@ -659,19 +659,63 @@ export async function cloudDownloadCompanyBackup() {
   URL.revokeObjectURL(url);
 }
 
+const ALLOWED_RESTORE_KEYS = [
+  "company",
+  "promoBanner",
+  "showcase",
+  "ftlConfig",
+  "shippingRates",
+  "vendorRates",
+  "bookings",
+  "movingRequests",
+  "shipments",
+  "customers",
+  "sales",
+  "kpiTarget",
+  "kriLimit",
+  "transactions",
+  "expenses",
+  "receivables",
+  "liabilities",
+  "leads",
+  "quotations",
+  "orders",
+  "vendors",
+  "campaigns",
+  "operationsTasks",
+  "ceoApprovals",
+  "aiReports",
+  "erpConfig",
+  "erpMaster",
+  "erpOrders",
+  "purchases",
+  "otherIncomes",
+  "erpCosts",
+  "cashAdjustments",
+];
+
 export async function cloudRestoreCompanyBackup(snapshot: Record<string, any>) {
+  if (!snapshot || typeof snapshot !== "object" || Array.isArray(snapshot)) {
+    throw new Error("Format file backup JSON tidak valid.");
+  }
   const { db } = await ensureLoaded();
   const touched: string[] = [];
-  for (const [k, v] of Object.entries(snapshot || {})) {
-    if (k === "auditLogs") continue;
-    if (Array.isArray(v) || (v && typeof v === "object")) {
-      db[k] = v;
-      touched.push(k);
+  for (const k of ALLOWED_RESTORE_KEYS) {
+    if (k in snapshot) {
+      const v = snapshot[k];
+      if (Array.isArray(v) || (v && typeof v === "object") || typeof v === "number") {
+        db[k] = v;
+        touched.push(k);
+      }
     }
   }
-  if (touched.length > 0) {
-    await commitPatch(touched, makeAudit("RESTORE_BACKUP", `Restore backup (${touched.length} bagian)`, "warning"));
+  if (touched.length === 0) {
+    throw new Error("Tidak ada bagian data yang valid di dalam file backup.");
   }
+  await commitPatch(
+    touched,
+    makeAudit("BACKUP_RESTORE", `Recovery/restore snapshot (${touched.length} bagian). Audit log lama tetap utuh.`, "warning")
+  );
   return {
     success: true,
     metrics: buildCompanyMetrics(db) as CompanySnapshotMetrics,

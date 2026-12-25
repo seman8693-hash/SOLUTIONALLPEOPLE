@@ -6,10 +6,13 @@ import {
   Download,
   MessageCircle,
   PackageCheck,
+  Printer,
   RefreshCw,
   Save,
   ShieldAlert,
 } from "lucide-react";
+import { openPrintCenter } from "./PrintCenterModal";
+import { fromPackingItem } from "./print-engine";
 import type {
   PackingQueueItem,
   PackingRateTier,
@@ -537,6 +540,14 @@ export function PackingAutomationPanel({
                           >
                             <Save size={13} />
                             {isSaving ? "Menyimpan..." : "Simpan"}
+                          </button>
+                          <button
+                            type="button"
+                            className="solap-cmp-btn"
+                            onClick={() => openPrintCenter(fromPackingItem(it), "LABEL", "THERMAL_100x150")}
+                          >
+                            <Printer size={13} />
+                            Cetak / Termal
                           </button>
                           {waHref ? (
                             <a

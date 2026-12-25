@@ -8,6 +8,8 @@ import { ExecutiveCenter } from "./ExecutiveCenter";
 import { ApprovalCenter } from "./ApprovalCenter";
 import { BusinessModules } from "./BusinessModules";
 import { MiniErpWorkspace } from "./MiniErpWorkspace";
+import { GlobalPrintCenterHost } from "./PrintCenterModal";
+import { GlobalProofModalHost } from "./TrackingProofModal";
 
 type CompanySection =
   | "ceo-dashboard"
@@ -199,6 +201,30 @@ export function unmountSolapCompany(el: HTMLElement | null) {
 
 (window as any).__SOLAP_COMPANY_MOUNT = mountSolapCompany;
 (window as any).__SOLAP_COMPANY_UNMOUNT = unmountSolapCompany;
+
+function ensureGlobalPrintHost() {
+  if (typeof document === "undefined") return;
+  const id = "solap-global-print-host";
+  if (document.getElementById(id)) return;
+  const div = document.createElement("div");
+  div.id = id;
+  document.body.appendChild(div);
+  createRoot(div).render(
+    <>
+      <GlobalPrintCenterHost />
+      <GlobalProofModalHost />
+    </>
+  );
+}
+
+if (typeof document !== "undefined") {
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", ensureGlobalPrintHost, { once: true });
+  } else {
+    ensureGlobalPrintHost();
+  }
+}
+
 try {
   window.dispatchEvent(new CustomEvent("solap-company-ready"));
 } catch {}

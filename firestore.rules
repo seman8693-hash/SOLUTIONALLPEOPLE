@@ -394,6 +394,25 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidTrackingPublic(data) {
+      return data.keys().hasAll(['code', 'milestones', 'updatedAt'])
+        && data.keys().hasOnly([
+          'code', 'status', 'originCity', 'destCity', 'moda',
+          'koli', 'weightKg', 'milestones', 'updatedAt'
+        ])
+        && isValidId(data.code)
+        && isOptString(data, 'status', 60)
+        && isOptString(data, 'originCity', 120)
+        && isOptString(data, 'destCity', 120)
+        && isOptString(data, 'moda', 40)
+        && isOptNonNegNumber(data, 'koli')
+        && isOptNonNegNumber(data, 'weightKg')
+        && data.milestones is list
+        && data.milestones.size() <= 10
+        && (data.milestones.size() == 0 || data.milestones[0] is map)
+        && data.updatedAt is timestamp;
+    }
+
     // ---- Admin Registry (no client writes) ----
     match /admins/{adminUid} {
       allow get: if isSignedIn() && isValidId(adminUid) && request.auth.uid == adminUid;
@@ -793,6 +812,27 @@ service cloud.firestore {
         isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['erpConfig', 'erpMaster', 'updatedAt'])
       );
       allow delete: if false;
+    }
+
+    // ---- Public Non-PII Tracking Milestones (get by exact code only; list denied; admin writes only) ----
+    match /tracking_public/{code} {
+      allow get: if isValidId(code);
+      allow list: if false;
+      allow create: if isValidId(code)
+        && isValidTrackingPublic(incoming())
+        && incoming().code == code
+        && incoming().updatedAt == request.time
+        && isAdmin();
+      allow update: if isValidId(code)
+        && isValidTrackingPublic(incoming())
+        && incoming().code == existing().code
+        && incoming().updatedAt == request.time
+        && isAdmin()
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'status', 'originCity', 'destCity', 'moda',
+          'koli', 'weightKg', 'milestones', 'updatedAt'
+        ]);
+      allow delete: if isValidId(code) && isAdmin();
     }
   }
 }

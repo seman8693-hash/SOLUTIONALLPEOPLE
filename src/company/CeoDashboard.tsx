@@ -3,12 +3,15 @@ import {
   AlertTriangle,
   Bot,
   CheckCircle2,
+  Download,
   FileBarChart,
   Home,
   PackageCheck,
   RefreshCw,
   ShieldAlert,
+  ShieldCheck,
   TrendingUp,
+  Upload,
 } from "lucide-react";
 import {
   Bar,
@@ -23,8 +26,10 @@ import type { CompanySnapshotMetrics, DashboardMetricCard } from "../../server/t
 import type { PackingSummarySnapshot } from "../../server/packing-engine";
 import type { MovingSummarySnapshot } from "../../server/moving-engine";
 import {
+  downloadCompanyBackup,
   fmtIdr,
   pushCloudSnapshot,
+  restoreCompanyBackup,
   triggerEcosystemSync,
   type CompanyDbSlice,
 } from "./api";
@@ -60,6 +65,9 @@ export function CeoDashboard({
 }: Props) {
   const [syncingEco, setSyncingEco] = React.useState(false);
   const [syncMsg, setSyncMsg] = React.useState<string | null>(null);
+  const [recoveryBusy, setRecoveryBusy] = React.useState(false);
+  const [recoveryMsg, setRecoveryMsg] = React.useState<{ type: "ok" | "err"; text: string } | null>(null);
+  const restoreInputRef = React.useRef<HTMLInputElement | null>(null);
 
   const orderedCards: DashboardMetricCard[] = [
     metrics.metrics.totalRevenue,
@@ -576,6 +584,132 @@ export function CeoDashboard({
         {syncMsg ? (
           <div className="solap-cmp-alert solap-cmp-alert-ok" style={{ marginTop: 10 }}>
             {syncMsg}
+          </div>
+        ) : null}
+      </div>
+
+      {/* Backup, Recovery & Immutable Audit Protection */}
+      <div className="solap-cmp-card">
+        <div className="solap-cmp-card-head">
+          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            <ShieldCheck size={18} color="#0f766e" />
+            <h3 className="solap-cmp-card-title">Backup, Recovery &amp; Perlindungan Audit</h3>
+          </div>
+          <span className="solap-cmp-status solap-cmp-status-ok">
+            AUDIT TERKUNCI ({db.auditLogs?.length || 0} LOG)
+          </span>
+        </div>
+        <p style={{ margin: "0 0 12px", fontSize: 13, color: "#475569", lineHeight: 1.55 }}>
+          Data tersimpan di <strong>Firebase Firestore (cloud)</strong> — terpisah dari tampilan website. Saat update UI atau re-deploy ke Cloudflare, data dan riwayat audit tidak akan berubah. Riwayat audit bersifat permanen (tidak bisa diubah atau dihapus).
+        </p>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center" }}>
+          <button
+            type="button"
+            className="solap-cmp-btn solap-cmp-btn-primary"
+            disabled={recoveryBusy}
+            onClick={async () => {
+              setRecoveryBusy(true);
+              setRecoveryMsg(null);
+              try {
+                await downloadCompanyBackup();
+                setRecoveryMsg({
+                  type: "ok",
+                  text: "Backup JSON penuh (termasuk Pindahan & Audit Trail) berhasil diunduh ke perangkat Anda.",
+                });
+              } catch (err: any) {
+                setRecoveryMsg({ type: "err", text: err?.message || "Gagal mengunduh backup JSON." });
+              } finally {
+                setRecoveryBusy(false);
+              }
+            }}
+          >
+            <Download size={14} />
+            Unduh Backup JSON
+          </button>
+
+          <button
+            type="button"
+            className="solap-cmp-btn solap-cmp-btn-green"
+            disabled={recoveryBusy}
+            onClick={async () => {
+              setRecoveryBusy(true);
+              setRecoveryMsg(null);
+              try {
+                const cloud = (window as any).__SOLAP_CLOUD;
+                if (cloud?.pullAllFromCloud) {
+                  await cloud.pullAllFromCloud();
+                }
+                await onRefresh();
+                setRecoveryMsg({
+                  type: "ok",
+                  text: "Recovery cloud selesai — seluruh data terbaru berhasil dimuat ulang dari Firebase Firestore.",
+                });
+              } catch (err: any) {
+                setRecoveryMsg({ type: "err", text: err?.message || "Gagal memulihkan data dari cloud." });
+              } finally {
+                setRecoveryBusy(false);
+              }
+            }}
+          >
+            <RefreshCw size={14} />
+            Recovery dari Cloud
+          </button>
+
+          <button
+            type="button"
+            className="solap-cmp-btn"
+            disabled={recoveryBusy}
+            onClick={() => restoreInputRef.current?.click()}
+          >
+            <Upload size={14} />
+            Recovery dari File JSON
+          </button>
+          <input
+            ref={restoreInputRef}
+            type="file"
+            accept=".json,application/json"
+            style={{ display: "none" }}
+            onChange={async (e) => {
+              const file = e.target.files?.[0];
+              e.target.value = "";
+              if (!file) return;
+              setRecoveryBusy(true);
+              setRecoveryMsg(null);
+              try {
+                const rawText = await file.text();
+                const parsed = JSON.parse(rawText);
+                await restoreCompanyBackup(parsed);
+                await onRefresh();
+                setRecoveryMsg({
+                  type: "ok",
+                  text: "Data berhasil dipulihkan dari file backup JSON. Riwayat audit lama tetap utuh.",
+                });
+              } catch (err: any) {
+                setRecoveryMsg({
+                  type: "err",
+                  text: err?.message || "File backup JSON tidak valid atau gagal dipulihkan.",
+                });
+              } finally {
+                setRecoveryBusy(false);
+              }
+            }}
+          />
+
+          <button type="button" className="solap-cmp-btn" onClick={() => onNavigate("audit-trail")}>
+            Lihat Audit Trail ({db.auditLogs?.length || 0})
+          </button>
+        </div>
+        {recoveryMsg ? (
+          <div
+            className={`solap-cmp-alert ${recoveryMsg.type === "ok" ? "solap-cmp-alert-ok" : ""}`}
+            style={{
+              marginTop: 10,
+              ...(recoveryMsg.type === "err"
+                ? { background: "#fef2f2", borderColor: "#fecaca", color: "#991b1b" }
+                : {}),
+            }}
+          >
+            {recoveryMsg.text}
           </div>
         ) : null}
       </div>

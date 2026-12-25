@@ -1614,6 +1614,122 @@ function formatAuthError(err) {
   return String(err?.message || "Gagal login dengan Akun Google CEO.");
 }
 
+function sanitizeTrackingMilestones(raw) {
+  const list = Array.isArray(raw) ? raw.slice(0, 10) : [];
+  const validStages = new Set(["diterima_gudang", "berangkat", "perjalanan", "diterima_cust"]);
+  return list
+    .filter((it) => it && typeof it === "object")
+    .map((it) => {
+      const stage = validStages.has(String(it.stage || "")) ? String(it.stage) : "diterima_gudang";
+      const rawPhoto = String(it.photoUrl || "").trim();
+      let photoUrl = "";
+      if (/^https?:\/\//i.test(rawPhoto)) photoUrl = rawPhoto.slice(0, 600);
+      else if (/^data:image\/(jpeg|jpg|png|webp);base64,[a-zA-Z0-9+/=]+$/i.test(rawPhoto) && rawPhoto.length <= 220000) {
+        photoUrl = rawPhoto;
+      }
+      const rawVideo = String(it.videoUrl || "").trim();
+      const videoUrl = /^https?:\/\//i.test(rawVideo) ? rawVideo.slice(0, 600) : "";
+      return {
+        stage,
+        label: trunc(it.label || stage, 80),
+        active: Boolean(it.active),
+        tanggal: trunc(it.tanggal || "", 20),
+        jam: trunc(it.jam || "", 12),
+        lokasi: trunc(it.lokasi || "", 140),
+        catatan: trunc(it.catatan || "", 260),
+        photoUrl,
+        videoUrl,
+        updatedAt: trunc(it.updatedAt || "", 40),
+      };
+    });
+}
+
+async function savePublicTracking(codes, info) {
+  await initPromise;
+  if (!db) return { synced: false, reason: "offline", message: "Cloud Firestore belum siap." };
+  if (!getState().isAdmin) {
+    return {
+      synced: false,
+      reason: "not_admin",
+      message: "Login Google CEO (" + ADMIN_EMAIL + ") diperlukan untuk publikasi ke Tracking Website.",
+    };
+  }
+  const codeList = (Array.isArray(codes) ? codes : [codes])
+    .map((c) => safeId(String(c || "").toUpperCase(), "").slice(0, 120))
+    .filter((c) => c.length >= 2);
+  if (codeList.length === 0) {
+    return { synced: false, reason: "no_code", message: "Kode tracking tidak valid." };
+  }
+  const milestones = sanitizeTrackingMilestones(info?.milestones);
+  const estSize = JSON.stringify(milestones).length;
+  if (estSize > 850000) {
+    return {
+      synced: false,
+      reason: "too_large",
+      message: "Total ukuran foto melebihi batas dokumen cloud (1MB). Kurangi foto atau gunakan link https://.",
+    };
+  }
+  try {
+    const basePayload = {
+      status: trunc(info?.status || "diproses", 60),
+      originCity: trunc(info?.originCity || "Tangerang Raya", 120),
+      destCity: trunc(info?.destCity || "-", 120),
+      moda: trunc(info?.moda || "darat", 40),
+      koli: nonNeg(info?.koli, 0),
+      weightKg: nonNeg(info?.weightKg, 0),
+      milestones,
+      updatedAt: serverTimestamp(),
+    };
+    const uniqueCodes = Array.from(new Set(codeList));
+    for (const c of uniqueCodes) {
+      await setDoc(doc(db, "tracking_public", c), {
+        code: c,
+        ...basePayload,
+      });
+    }
+    return { synced: true, codes: uniqueCodes };
+  } catch (err) {
+    try {
+      handleFirestoreError(err, OperationType.WRITE, "tracking_public");
+    } catch (wrapped) {
+      return { synced: false, reason: "error", message: wrapped.message };
+    }
+  }
+}
+
+async function getPublicTracking(codes) {
+  await initPromise;
+  if (!db) return null;
+  const codeList = Array.from(
+    new Set(
+      (Array.isArray(codes) ? codes : [codes])
+        .map((c) => safeId(String(c || "").toUpperCase(), "").slice(0, 120))
+        .filter((c) => c.length >= 2)
+    )
+  );
+  for (const c of codeList) {
+    try {
+      const snap = await getDoc(doc(db, "tracking_public", c));
+      if (snap.exists()) {
+        const d = snap.data();
+        return {
+          code: d.code || c,
+          status: d.status || "",
+          originCity: d.originCity || "",
+          destCity: d.destCity || "",
+          moda: d.moda || "",
+          koli: Number(d.koli) || 0,
+          weightKg: Number(d.weightKg) || 0,
+          milestones: sanitizeTrackingMilestones(d.milestones),
+        };
+      }
+    } catch {
+      // Try next candidate code
+    }
+  }
+  return null;
+}
+
 window.__SOLAP_CLOUD = {
   getState,
   subscribe(cb) {
@@ -1670,6 +1786,8 @@ window.__SOLAP_CLOUD = {
   pullShowcase,
   saveFtlConfig,
   pullFtlConfig,
+  savePublicTracking,
+  getPublicTracking,
   notifyStoreSaved(patch) {
     if (patch && typeof patch === "object") {
       scheduleAutoPush(patch);

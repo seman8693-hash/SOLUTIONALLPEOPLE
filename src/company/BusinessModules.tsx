@@ -9,6 +9,7 @@ import {
   FileSpreadsheet,
   Megaphone,
   Plus,
+  Printer,
   RefreshCw,
   Search,
   ShieldAlert,
@@ -33,6 +34,8 @@ import type { PackingSummarySnapshot } from "../../server/packing-engine";
 import type { MovingSummarySnapshot } from "../../server/moving-engine";
 import { PackingAutomationPanel } from "./PackingAutomationPanel";
 import { MovingManagementPanel } from "./MovingManagementPanel";
+import { openPrintCenter } from "./PrintCenterModal";
+import { fromOrder } from "./print-engine";
 import {
   convertQuotationToOrder,
   createCompanyRecord,
@@ -1997,6 +2000,15 @@ export function BusinessModules({
                             <option value="completed">COMPLETED</option>
                             <option value="cancelled">CANCELLED</option>
                           </select>
+                          <button
+                            type="button"
+                            className="solap-cmp-btn"
+                            style={{ marginTop: 6, width: "100%", justifyContent: "center" }}
+                            onClick={() => openPrintCenter(fromOrder(o, db.company), "DO", "A4")}
+                          >
+                            <Printer size={13} />
+                            Cetak DO / Termal
+                          </button>
                         </td>
                       </tr>
                     ))}
