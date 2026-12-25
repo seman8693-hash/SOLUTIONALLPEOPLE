@@ -19,6 +19,14 @@
     <meta name="geo.region" content="ID-BT" />
     <meta name="geo.placename" content="Palanyar, Kec. Cipeucang, Kabupaten Pandeglang, Banten 14722, Indonesia" />
     <meta name="theme-color" content="#094a7a" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="SOLAP Cargo" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/pwa-192x192.png" />
+    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
 
     <!-- OpenGraph Social Cards -->
     <meta property="og:type" content="website" />
@@ -3226,6 +3234,22 @@
       }
 
     </style>
+    <script>
+      (function () {
+        if ("serviceWorker" in navigator) {
+          window.addEventListener("load", function () {
+            navigator.serviceWorker
+              .register("/sw.js", { scope: "/" })
+              .then(function (reg) {
+                try {
+                  reg.update();
+                } catch (e) {}
+              })
+              .catch(function () {});
+          });
+        }
+      })();
+    </script>
   </head>
   <body>
     <noscript>

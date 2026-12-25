@@ -23,3 +23,14 @@
 /assets/index-Cd-880RH.css
   Cache-Control: no-cache, must-revalidate
 
+/assets/solap-company.js
+  Cache-Control: no-cache, must-revalidate
+
+/assets/solap-company.css
+  Cache-Control: no-cache, must-revalidate
+
+/sw.js
+  Cache-Control: no-cache, must-revalidate
+
+/manifest.webmanifest
+  Cache-Control: no-cache, must-revalidate

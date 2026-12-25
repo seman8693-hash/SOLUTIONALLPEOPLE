@@ -10,6 +10,7 @@ import { BusinessModules } from "./BusinessModules";
 import { MiniErpWorkspace } from "./MiniErpWorkspace";
 import { GlobalPrintCenterHost } from "./PrintCenterModal";
 import { GlobalProofModalHost } from "./TrackingProofModal";
+import { PwaWidget } from "./PwaWidget";
 
 type CompanySection =
   | "ceo-dashboard"
@@ -213,6 +214,7 @@ function ensureGlobalPrintHost() {
     <>
       <GlobalPrintCenterHost />
       <GlobalProofModalHost />
+      <PwaWidget />
     </>
   );
 }

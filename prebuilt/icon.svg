@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+  <rect width="128" height="128" rx="28" fill="url(#solapGrad)"/>
+  <circle cx="64" cy="58" r="34" stroke="#ffffff" stroke-width="5" opacity="0.95"/>
+  <ellipse cx="64" cy="58" rx="17" ry="34" stroke="#bae6fd" stroke-width="3.5"/>
+  <path d="M32 52h64M32 66h64" stroke="#bae6fd" stroke-width="3.5" stroke-linecap="round"/>
+  <path d="M26 78c10 14 23 22 38 22s28-8 38-22" stroke="#ffd159" stroke-width="7" stroke-linecap="round"/>
+  <circle cx="90" cy="36" r="6" fill="#42da6e" stroke="#ffffff" stroke-width="2.5"/>
+  <defs>
+    <linearGradient id="solapGrad" x1="12" y1="8" x2="116" y2="120" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0b5d94"/>
+      <stop offset="100%" stop-color="#042542"/>
+    </linearGradient>
+  </defs>
+</svg>
