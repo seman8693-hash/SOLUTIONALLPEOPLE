@@ -1409,12 +1409,27 @@ async function initFirebase() {
     db = getFirestore(app, cfg.firestoreDatabaseId);
     auth = getAuth(app);
     googleProvider = new GoogleAuthProvider();
-    googleProvider.setCustomParameters({ prompt: "select_account" });
+    googleProvider.setCustomParameters({ prompt: "select_account", login_hint: ADMIN_EMAIL });
     initDone = true;
 
     testConnection();
 
     onAuthStateChanged(auth, (user) => {
+      if (user) {
+        const em = String(user.email || "").toLowerCase();
+        const ver = Boolean(user.emailVerified);
+        if (!ver || em !== ADMIN_EMAIL) {
+          signOut(auth).catch(() => {});
+          currentUser = null;
+          authReady = true;
+          if (resolveAuthReady) {
+            resolveAuthReady();
+            resolveAuthReady = null;
+          }
+          notify();
+          return;
+        }
+      }
       currentUser = user || null;
       authReady = true;
       if (resolveAuthReady) {

@@ -39,7 +39,7 @@ function CompanySuiteHost({ section, onNavigate }: HostProps) {
       const data = await fetchCompanyState();
       setState(data);
     } catch (err: any) {
-      setAuthError(err?.message || "Gagal memuat SOLAP AI COMPANY.");
+      setAuthError(err?.message || "Gagal memuat SOLAP COMPANY.");
     } finally {
       setLoading(false);
     }
@@ -76,7 +76,7 @@ function CompanySuiteHost({ section, onNavigate }: HostProps) {
             <ShieldAlert size={36} color="#0b5d94" />
           </div>
           <h3 style={{ margin: "0 0 8px", fontSize: 18, fontWeight: 800, color: "#072947" }}>
-            Autentikasi Akun CEO SOLAP AI COMPANY Diperlukan
+            Autentikasi Akun CEO SOLAP COMPANY Diperlukan
           </h3>
           <p style={{ margin: "0 0 16px", fontSize: 13.5, color: "#475569", lineHeight: 1.55 }}>
             {authError}
@@ -101,7 +101,7 @@ function CompanySuiteHost({ section, onNavigate }: HostProps) {
       <div className="solap-cmp-wrap">
         <div className="solap-cmp-card">
           <div style={{ fontSize: 14, fontWeight: 700, color: "#0b5d94" }}>
-            Memuat data terpadu SOLAP AI COMPANY dari backend...
+            Memuat data terpadu SOLAP COMPANY dari backend...
           </div>
         </div>
       </div>
