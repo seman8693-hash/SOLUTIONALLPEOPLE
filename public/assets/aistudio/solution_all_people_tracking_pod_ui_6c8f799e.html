@@ -1,0 +1,1116 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>SOLUTION ALL PEOPLE — Tracking &amp; POD</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-canvas: #050B14;
+      --bg-shell: #071324;
+      --bg-surface: rgba(14, 34, 61, 0.78);
+      --accent-amber: #F59E0B;
+      --accent-teal: #14B8A6;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100dvh;
+      background:
+        radial-gradient(circle at 18% 12%, rgba(20, 184, 166, 0.14), transparent 36%),
+        radial-gradient(circle at 84% 86%, rgba(245, 158, 11, 0.12), transparent 40%),
+        var(--bg-canvas);
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      color: #F8FAFC;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .phone-frame {
+      width: 390px;
+      height: 844px;
+      max-width: 100vw;
+      max-height: 100dvh;
+      background: linear-gradient(180deg, #09182D 0%, #071324 55%, #050E1B 100%);
+      border-radius: 42px;
+      border: 1px solid rgba(148, 163, 184, 0.24);
+      box-shadow:
+        0 30px 90px rgba(0, 0, 0, 0.78),
+        0 0 0 1px rgba(20, 184, 166, 0.08) inset;
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    @media (max-width: 430px) {
+      body {
+        padding: 0;
+      }
+      .phone-frame {
+        border-radius: 0;
+        border: none;
+        width: 100vw;
+        height: 100dvh;
+      }
+    }
+
+    .glass-card {
+      background: var(--bg-surface);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(148, 163, 184, 0.16);
+      box-shadow: 0 12px 30px rgba(2, 6, 23, 0.35);
+    }
+
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    .scroll-area::-webkit-scrollbar {
+      width: 4px;
+    }
+    .scroll-area::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.25);
+      border-radius: 999px;
+    }
+
+    @keyframes toastIn {
+      from { opacity: 0; transform: translateY(12px) scale(0.98); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .toast-enter {
+      animation: toastIn 0.22s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    @keyframes pulseDot {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.55); }
+      50% { box-shadow: 0 0 0 7px rgba(245, 158, 11, 0); }
+    }
+    .active-pulse {
+      animation: pulseDot 2s infinite;
+    }
+  </style>
+</head>
+<body>
+  <div class="phone-frame" id="appFrame">
+    <!-- Dynamic Island / Safe Top Bar -->
+    <header class="sticky top-0 z-30 bg-[#071324]/92 backdrop-blur-md border-b border-slate-800/90 px-4 pt-3 pb-2.5">
+      <div class="flex items-center justify-between gap-2">
+        <button
+          id="btnBack"
+          type="button"
+          class="w-9 h-9 rounded-2xl bg-[#0E223D] border border-slate-700/70 hover:border-teal-400/50 flex items-center justify-center text-slate-200 active:scale-95 transition shrink-0"
+          aria-label="Kembali"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
+          </svg>
+        </button>
+
+        <div class="min-w-0 flex-1 text-center">
+          <div class="flex items-center justify-center gap-1.5">
+            <span class="text-[10px] font-extrabold tracking-[0.14em] uppercase text-teal-300">SOLUTION ALL PEOPLE</span>
+            <span id="auditLockBadge" class="hidden px-1.5 py-0.5 rounded-md text-[9px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/40">
+              TERKUNCI
+            </span>
+          </div>
+          <p id="headerTitle" class="text-[13px] font-bold text-white truncate">Detail Lacak Pesanan</p>
+          <p id="headerSubtitle" class="text-[10px] font-medium text-slate-400 tabular-nums">INV-20261226-01</p>
+        </div>
+
+        <button
+          id="btnShare"
+          type="button"
+          class="w-9 h-9 rounded-2xl bg-[#0E223D] border border-slate-700/70 hover:border-amber-400/50 flex items-center justify-center text-slate-200 active:scale-95 transition shrink-0"
+          aria-label="Bagikan Resi"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z" />
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Scrollable Viewport -->
+    <main class="flex-1 overflow-y-auto scroll-area px-4 pt-3.5 pb-28 space-y-3.5">
+      <!-- TAB 1: TRACKING (Default) -->
+      <section id="view-tracking" class="space-y-3.5">
+        <!-- Status & 8-Stage Stepper Card -->
+        <article class="glass-card rounded-3xl p-4 space-y-3.5 relative overflow-hidden">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <p class="text-[10px] font-bold tracking-wider uppercase text-slate-400">Status Pengiriman</p>
+              <h1 id="currentStageTitle" class="text-lg font-extrabold text-white leading-tight mt-0.5">Gudang Cabang</h1>
+              <p id="currentStageSub" class="text-[11px] text-slate-300 mt-0.5">Tahap 6 dari 8 • Sortir rute pengiriman akhir</p>
+            </div>
+            <span id="statusBadge" class="px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-amber-500/15 text-amber-300 border border-amber-400/40 whitespace-nowrap shrink-0">
+              In Progress
+            </span>
+          </div>
+
+          <!-- Progress Bar -->
+          <div class="space-y-1.5">
+            <div class="h-1.5 w-full rounded-full bg-slate-800/90 overflow-hidden">
+              <div id="stageProgressBar" class="h-full rounded-full bg-gradient-to-r from-teal-400 via-teal-300 to-amber-400 transition-all duration-300" style="width: 75%;"></div>
+            </div>
+            <div class="flex items-center justify-between text-[10px] text-slate-400 tabular-nums">
+              <span>Alur 8 Tahap Berurutan</span>
+              <span id="stagePercentText" class="font-semibold text-teal-300">75%</span>
+            </div>
+          </div>
+
+          <!-- Horizontal 8-Stage Stepper -->
+          <div id="stageStepper" class="flex items-stretch gap-2 overflow-x-auto no-scrollbar pb-1"></div>
+
+          <!-- Stage Simulation Controls -->
+          <div class="grid grid-cols-2 gap-2 pt-1">
+            <button
+              id="btnPrevStage"
+              type="button"
+              class="py-2 px-3 rounded-xl bg-[#071324]/90 border border-slate-700/80 hover:border-slate-500 text-xs font-semibold text-slate-200 active:scale-[0.98] transition"
+            >
+              ← Tahap Sebelumnya
+            </button>
+            <button
+              id="btnNextStage"
+              type="button"
+              class="py-2 px-3 rounded-xl bg-teal-500/15 border border-teal-400/45 hover:bg-teal-500/25 text-xs font-bold text-teal-200 active:scale-[0.98] transition"
+            >
+              Simulasi Tahap →
+            </button>
+          </div>
+        </article>
+
+        <!-- Tabular KPI Strip -->
+        <section class="grid grid-cols-4 gap-2 tabular-nums">
+          <div class="glass-card rounded-2xl p-2.5 text-center">
+            <p class="text-[9px] uppercase tracking-wider text-slate-400 font-semibold">Koli</p>
+            <p id="kpiKoli" class="text-sm font-extrabold text-white mt-0.5">6</p>
+          </div>
+          <div class="glass-card rounded-2xl p-2.5 text-center">
+            <p class="text-[9px] uppercase tracking-wider text-slate-400 font-semibold">Berat</p>
+            <p id="kpiWeight" class="text-sm font-extrabold text-teal-300 mt-0.5">32 kg</p>
+          </div>
+          <div class="glass-card rounded-2xl p-2.5 text-center">
+            <p class="text-[9px] uppercase tracking-wider text-slate-400 font-semibold">Volume</p>
+            <p id="kpiVolume" class="text-sm font-extrabold text-white mt-0.5">0.096</p>
+          </div>
+          <div class="glass-card rounded-2xl p-2.5 text-center">
+            <p class="text-[9px] uppercase tracking-wider text-slate-400 font-semibold">Vol. Kg</p>
+            <p id="kpiVolKg" class="text-sm font-extrabold text-amber-300 mt-0.5">24.0</p>
+          </div>
+        </section>
+
+        <!-- Stage 4 Anomaly Check & Interactive Decision Panel -->
+        <article id="anomalyPanel" class="rounded-2xl p-3.5 border transition space-y-2.5">
+          <div class="flex items-start gap-2.5">
+            <svg id="anomalyIcon" class="w-4 h-4 mt-0.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+            </svg>
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center justify-between gap-2">
+                <p id="anomalyTitle" class="text-xs font-extrabold">Cek Anomali Gudang (Tahap 4)</p>
+                <span id="anomalyDecisionBadge" class="px-2 py-0.5 rounded-full text-[9px] font-bold bg-slate-800 text-slate-300 border border-slate-700 whitespace-nowrap">
+                  Normal
+                </span>
+              </div>
+              <p id="anomalyDesc" class="text-[11px] mt-0.5 leading-relaxed opacity-90">
+                Memeriksa kesesuaian koli, berat aktual, dan dimensi di Gudang Utama Cikupa.
+              </p>
+            </div>
+          </div>
+
+          <!-- Decision Actions when Discrepancy Detected or Stage 4 Active -->
+          <div id="anomalyActions" class="hidden grid grid-cols-3 gap-1.5 pt-1">
+            <button
+              type="button"
+              data-anomaly-action="hold"
+              class="py-1.5 px-2 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/50 text-[10px] font-bold text-rose-200 transition"
+            >
+              Tahan Sementara
+            </button>
+            <button
+              type="button"
+              data-anomaly-action="note"
+              class="py-1.5 px-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/50 text-[10px] font-bold text-amber-200 transition"
+            >
+              Catat Catatan
+            </button>
+            <button
+              type="button"
+              data-anomaly-action="continue"
+              class="py-1.5 px-2 rounded-xl bg-teal-500/20 hover:bg-teal-500/30 border border-teal-400/50 text-[10px] font-bold text-teal-200 transition"
+            >
+              Lanjut Transit
+            </button>
+          </div>
+        </article>
+
+        <!-- Informasi Pengiriman Card -->
+        <article class="glass-card rounded-3xl p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-extrabold text-white">Informasi Pengiriman</h2>
+            <span id="infoDiscrepancyBadge" class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-teal-500/15 text-teal-300 border border-teal-400/35">
+              Sesuai
+            </span>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5 text-xs">
+            <div class="bg-[#071324]/85 rounded-2xl p-2.5 border border-slate-800/90">
+              <p class="text-[10px] text-slate-400 uppercase font-semibold">Pengirim</p>
+              <p class="text-slate-100 font-semibold mt-0.5">Gudang Utama Cikupa</p>
+            </div>
+            <div class="bg-[#071324]/85 rounded-2xl p-2.5 border border-slate-800/90">
+              <p class="text-[10px] text-slate-400 uppercase font-semibold">Tujuan Akhir</p>
+              <p class="text-slate-100 font-semibold mt-0.5">PT Maju Sentosa</p>
+            </div>
+            <div class="bg-[#071324]/85 rounded-2xl p-2.5 border border-slate-800/90">
+              <p class="text-[10px] text-slate-400 uppercase font-semibold">Koli &amp; Berat Aktual</p>
+              <p id="infoKoliWeight" class="text-slate-100 font-semibold mt-0.5 tabular-nums">6 Koli / 32 kg</p>
+            </div>
+            <div class="bg-[#071324]/85 rounded-2xl p-2.5 border border-slate-800/90">
+              <p class="text-[10px] text-slate-400 uppercase font-semibold">Gudang Cabang</p>
+              <p class="text-slate-100 font-semibold mt-0.5">Gudang Cabang Tangerang</p>
+            </div>
+          </div>
+
+          <!-- Volume & Volumetric Summary Box -->
+          <div class="bg-[#071324]/90 rounded-2xl p-3 border border-teal-500/25 space-y-2">
+            <div class="flex items-center justify-between text-xs">
+              <span class="text-slate-400">Dimensi &amp; Volume (CBM)</span>
+              <span id="infoDimensi" class="font-bold text-white tabular-nums">60 × 40 × 40 cm (0.096 m³)</span>
+            </div>
+            <div class="flex items-center justify-between text-xs border-t border-slate-800/80 pt-2">
+              <span class="text-slate-400">Berat Volumetrik (P×L×T/4000)</span>
+              <span id="infoVolWeight" class="font-bold text-amber-300 tabular-nums">24.00 kg</span>
+            </div>
+            <button
+              id="btnOpenKoliModal"
+              type="button"
+              class="w-full py-2.5 px-3 rounded-xl bg-teal-500/15 hover:bg-teal-500/25 border border-teal-400/45 text-teal-200 text-xs font-bold flex items-center justify-center gap-1.5 active:scale-[0.98] transition"
+            >
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
+              </svg>
+              <span>Verifikasi / Input Koli, Kilo &amp; Volume</span>
+            </button>
+          </div>
+
+          <!-- Armada & Supir -->
+          <div class="flex items-center justify-between gap-2 bg-[#071324]/85 rounded-2xl p-2.5 border border-slate-800/90">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <div class="w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-400/35 flex items-center justify-center text-amber-300 shrink-0">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M9 17a2 2 0 11-4 0 2 2 0 014 0zm10 0a2 2 0 11-4 0 2 2 0 014 0zM13 16V6a1 1 0 00-1-1H4a1 1 0 00-1 1v10h10zm0 0h4l3-4v-3h-7v7z" />
+                </svg>
+              </div>
+              <div class="min-w-0">
+                <p class="text-xs font-bold text-white truncate">Truk Box B 9124 KXT</p>
+                <p class="text-[11px] text-slate-400 truncate">Supir: Budi Santoso</p>
+              </div>
+            </div>
+            <button
+              id="btnCallDriver"
+              type="button"
+              class="px-3 py-2 rounded-xl bg-teal-500/20 hover:bg-teal-500/30 border border-teal-400/40 text-teal-200 text-xs font-bold shrink-0 active:scale-95 transition"
+            >
+              Hubungi
+            </button>
+          </div>
+        </article>
+
+        <!-- Foto & Video Barang Card -->
+        <article class="glass-card rounded-3xl p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <div>
+              <h2 class="text-sm font-extrabold text-white">Foto &amp; Video Barang</h2>
+              <p class="text-[11px] text-slate-400">Wajib bukti Pickup (foto &amp; video) + POD akhir</p>
+            </div>
+            <span id="mediaCountBadge" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-800 text-slate-200 border border-slate-700 tabular-nums">
+              3 File
+            </span>
+          </div>
+
+          <div id="goodsMediaGrid" class="grid grid-cols-3 gap-2"></div>
+
+          <label class="w-full py-2.5 px-3 rounded-xl bg-[#071324]/90 hover:bg-[#0B1C33] border border-dashed border-teal-400/50 text-teal-200 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer active:scale-[0.98] transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+            </svg>
+            <span>+ Tambah Foto / Video</span>
+            <input id="goodsMediaInput" type="file" accept="image/*,video/*" class="hidden" />
+          </label>
+        </article>
+
+        <!-- Riwayat Status Pengiriman Card -->
+        <article class="glass-card rounded-3xl p-4 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="text-sm font-extrabold text-white">Riwayat Status</h2>
+            <div class="flex items-center gap-1">
+              <button type="button" data-timeline-filter="all" class="timeline-filter-btn px-2 py-1 rounded-lg text-[10px] font-bold bg-teal-500/20 text-teal-200 border border-teal-400/40">Semua</button>
+              <button type="button" data-timeline-filter="done" class="timeline-filter-btn px-2 py-1 rounded-lg text-[10px] font-semibold bg-slate-800/80 text-slate-400 border border-slate-700">Selesai</button>
+              <button type="button" data-timeline-filter="media" class="timeline-filter-btn px-2 py-1 rounded-lg text-[10px] font-semibold bg-slate-800/80 text-slate-400 border border-slate-700">Bukti</button>
+            </div>
+          </div>
+          <div id="timelineList" class="space-y-2.5"></div>
+        </article>
+
+        <!-- Primary POD CTA -->
+        <button
+          id="btnOpenPodModal"
+          type="button"
+          class="w-full py-3.5 px-4 rounded-2xl bg-gradient-to-r from-amber-500 to-amber-400 hover:from-amber-400 hover:to-amber-300 text-slate-950 font-extrabold text-sm shadow-lg shadow-amber-500/20 flex items-center justify-center gap-2 active:scale-[0.98] transition"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
+          </svg>
+          <span id="podCtaText">Unggah Foto / Konfirmasi POD</span>
+        </button>
+      </section>
+
+      <!-- TAB 2: BERANDA -->
+      <section id="view-beranda" class="hidden space-y-3.5">
+        <article class="glass-card rounded-3xl p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <div>
+              <p class="text-[10px] font-bold uppercase tracking-wider text-teal-300">Ringkasan Operasional</p>
+              <h2 class="text-base font-extrabold text-white mt-0.5">SOLUTION ALL PEOPLE</h2>
+            </div>
+            <span class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-teal-500/15 text-teal-300 border border-teal-400/35">
+              Pasar Kemis
+            </span>
+          </div>
+          <p class="text-xs text-slate-300 leading-relaxed">
+            Pantau pengiriman aktif, verifikasi koli/kilo/volume saat serah terima, dan pastikan bukti foto/video Pickup serta POD tersimpan rapi.
+          </p>
+          <div class="grid grid-cols-2 gap-2.5 tabular-nums">
+            <div class="bg-[#071324]/85 rounded-2xl p-3 border border-slate-800">
+              <p class="text-[10px] text-slate-400">Resi Aktif</p>
+              <p class="text-lg font-extrabold text-white mt-0.5">1</p>
+            </div>
+            <div class="bg-[#071324]/85 rounded-2xl p-3 border border-slate-800">
+              <p class="text-[10px] text-slate-400">Media Bukti</p>
+              <p id="homeMediaCount" class="text-lg font-extrabold text-teal-300 mt-0.5">3</p>
+            </div>
+          </div>
+          <button
+            type="button"
+            data-switch-tab="tracking"
+            class="w-full py-3 rounded-2xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs transition"
+          >
+            Buka Tracking INV-20261226-01
+          </button>
+        </article>
+      </section>
+
+      <!-- TAB 3: PESANAN -->
+      <section id="view-pesanan" class="hidden space-y-3">
+        <article class="glass-card rounded-3xl p-4 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-extrabold text-white tabular-nums">INV-20261226-01</span>
+            <span id="orderStatusChip" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-300 border border-amber-400/40">
+              Tahap 6/8
+            </span>
+          </div>
+          <p class="text-xs text-slate-300">Gudang Utama Cikupa → Gudang Cabang Tangerang → PT Maju Sentosa</p>
+          <p id="orderMetricsLine" class="text-[11px] text-teal-300 font-semibold tabular-nums">6 Koli • 32 kg • 0.096 m³</p>
+          <button
+            type="button"
+            data-switch-tab="tracking"
+            class="w-full py-2.5 rounded-xl bg-teal-500/20 border border-teal-400/45 text-teal-200 text-xs font-bold"
+          >
+            Kelola Detail &amp; POD
+          </button>
+        </article>
+      </section>
+
+      <!-- TAB 4: HISTORY -->
+      <section id="view-history" class="hidden space-y-3">
+        <article class="glass-card rounded-3xl p-4 space-y-2.5">
+          <h2 class="text-sm font-extrabold text-white">Audit Log &amp; Riwayat</h2>
+          <div id="historyAuditList" class="space-y-2 text-xs"></div>
+        </article>
+      </section>
+    </main>
+
+    <!-- Bottom 4-Tab Navigation -->
+    <nav class="absolute bottom-0 inset-x-0 z-30 bg-[#071324]/95 backdrop-blur-md border-t border-slate-800 px-2 pt-2 pb-4 grid grid-cols-4 gap-1">
+      <button type="button" data-tab="beranda" class="nav-btn flex flex-col items-center gap-1 py-1 rounded-xl text-slate-400 hover:text-slate-200 transition">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
+        </svg>
+        <span class="text-[10px] font-semibold">Beranda</span>
+      </button>
+      <button type="button" data-tab="pesanan" class="nav-btn flex flex-col items-center gap-1 py-1 rounded-xl text-slate-400 hover:text-slate-200 transition">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+        </svg>
+        <span class="text-[10px] font-semibold">Pesanan</span>
+      </button>
+      <button type="button" data-tab="tracking" class="nav-btn flex flex-col items-center gap-1 py-1 rounded-xl text-teal-300 bg-teal-500/10 transition">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M9 17a2 2 0 11-4 0 2 2 0 014 0zm10 0a2 2 0 11-4 0 2 2 0 014 0zM13 16V6a1 1 0 00-1-1H4a1 1 0 00-1 1v10h10zm0 0h4l3-4v-3h-7v7z" />
+        </svg>
+        <span class="text-[10px] font-bold">Tracking</span>
+      </button>
+      <button type="button" data-tab="history" class="nav-btn flex flex-col items-center gap-1 py-1 rounded-xl text-slate-400 hover:text-slate-200 transition">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+        </svg>
+        <span class="text-[10px] font-semibold">History</span>
+      </button>
+    </nav>
+
+    <!-- Toast Notification -->
+    <div id="toastBox" class="hidden absolute top-16 inset-x-4 z-50 pointer-events-none">
+      <div class="toast-enter bg-[#0E223D]/95 border border-teal-400/50 text-white text-xs font-semibold px-3.5 py-2.5 rounded-2xl shadow-2xl flex items-center gap-2">
+        <span class="w-2 h-2 rounded-full bg-teal-400 shrink-0"></span>
+        <span id="toastText"></span>
+      </div>
+    </div>
+
+    <!-- Modal: Verifikasi Koli, Kilo & Volume -->
+    <div id="koliModal" class="hidden absolute inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-end">
+      <div class="w-full bg-[#0E223D] border-t border-slate-700 rounded-t-3xl p-5 space-y-3.5 max-h-[90%] overflow-y-auto toast-enter">
+        <div class="flex items-center justify-between">
+          <div>
+            <h3 class="text-base font-extrabold text-white">Verifikasi Koli, Kilo &amp; Volume</h3>
+            <p class="text-[11px] text-teal-300">Tahap 3: Di Terima • Cek otomatis ke Tahap 4 (Gudang)</p>
+          </div>
+          <button id="btnCloseKoliModal" type="button" class="w-8 h-8 rounded-full bg-[#071324] text-slate-300 hover:text-white flex items-center justify-center">✕</button>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-300 mb-1">Jumlah Koli</label>
+            <input id="inputKoli" type="number" min="1" step="1" class="w-full px-3 py-2.5 rounded-xl bg-[#071324] border border-slate-700 text-xs text-white tabular-nums focus:outline-none focus:border-teal-400" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-300 mb-1">Berat Aktual (kg)</label>
+            <input id="inputWeightKg" type="number" min="0.1" step="0.1" class="w-full px-3 py-2.5 rounded-xl bg-[#071324] border border-slate-700 text-xs text-white tabular-nums focus:outline-none focus:border-teal-400" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-[11px] font-semibold text-slate-300 mb-1">Dimensi (P × L × T cm)</label>
+          <div class="grid grid-cols-3 gap-2">
+            <input id="inputLengthCm" type="number" min="1" placeholder="P" class="w-full px-3 py-2.5 rounded-xl bg-[#071324] border border-slate-700 text-xs text-white tabular-nums focus:outline-none focus:border-teal-400" />
+            <input id="inputWidthCm" type="number" min="1" placeholder="L" class="w-full px-3 py-2.5 rounded-xl bg-[#071324] border border-slate-700 text-xs text-white tabular-nums focus:outline-none focus:border-teal-400" />
+            <input id="inputHeightCm" type="number" min="1" placeholder="T" class="w-full px-3 py-2.5 rounded-xl bg-[#071324] border border-slate-700 text-xs text-white tabular-nums focus:outline-none focus:border-teal-400" />
+          </div>
+        </div>
+
+        <div class="bg-[#071324] border border-slate-700/80 rounded-2xl p-3 space-y-1.5 text-xs tabular-nums">
+          <div class="flex justify-between">
+            <span class="text-slate-400">Volume (CBM / m³):</span>
+            <span id="calcVolumeM3" class="font-bold text-teal-300">0.096 m³</span>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-slate-400">Berat Volumetrik (P×L×T/4000):</span>
+            <span id="calcVolWeightKg" class="font-bold text-amber-300">24.00 kg</span>
+          </div>
+          <p id="calcDiscrepancyNote" class="text-[10px] pt-1 border-t border-slate-800 text-teal-300">Status: Sesuai data Pickup awal.</p>
+        </div>
+
+        <button id="btnSaveKoli" type="button" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-teal-500 to-teal-400 text-slate-950 font-extrabold text-sm">
+          Simpan Verifikasi &amp; Update Tahap 3
+        </button>
+      </div>
+    </div>
+
+    <!-- Modal: POD Confirmation -->
+    <div id="podModal" class="hidden absolute inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-end">
+      <div class="w-full bg-[#0E223D] border-t border-slate-700 rounded-t-3xl p-5 space-y-3.5 max-h-[90%] overflow-y-auto toast-enter">
+        <div class="flex items-center justify-between">
+          <div>
+            <h3 class="text-base font-extrabold text-white">Konfirmasi POD</h3>
+            <p class="text-[11px] text-amber-300">Tahap 8: Barang Di Terima Cust</p>
+          </div>
+          <button id="btnClosePodModal" type="button" class="w-8 h-8 rounded-full bg-[#071324] text-slate-300 hover:text-white flex items-center justify-center">✕</button>
+        </div>
+
+        <div class="rounded-2xl overflow-hidden border border-slate-700 bg-[#071324]">
+          <img id="podPreviewImg" src="" alt="Preview POD" class="w-full h-40 object-cover" />
+        </div>
+
+        <label class="w-full py-2.5 px-3 rounded-xl bg-[#071324] border border-dashed border-amber-400/50 text-amber-200 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer">
+          <span>Pilih / Ambil Foto POD</span>
+          <input id="podFileInput" type="file" accept="image/*" class="hidden" />
+        </label>
+
+        <input id="podReceiverName" type="text" placeholder="Nama penerima di PT Maju Sentosa" class="w-full px-3 py-2.5 rounded-xl bg-[#071324] border border-slate-700 text-xs text-white focus:outline-none focus:border-amber-400" />
+        <input id="podNote" type="text" placeholder="Catatan serah terima (opsional)" class="w-full px-3 py-2.5 rounded-xl bg-[#071324] border border-slate-700 text-xs text-white focus:outline-none focus:border-amber-400" />
+
+        <div class="flex items-center justify-between text-[11px] text-slate-400 bg-[#071324] px-3 py-2 rounded-xl border border-slate-800">
+          <span>Timestamp otomatis:</span>
+          <span id="podTimestampLabel" class="font-bold text-teal-300 tabular-nums">-</span>
+        </div>
+
+        <button id="btnConfirmPod" type="button" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-amber-500 to-amber-400 text-slate-950 font-extrabold text-sm">
+          Konfirmasi Selesai &amp; Kunci Audit Log
+        </button>
+      </div>
+    </div>
+
+    <!-- Lightbox Modal (Photo & Video) -->
+    <div id="lightboxModal" class="hidden absolute inset-0 z-50 bg-black/90 backdrop-blur-sm flex flex-col justify-center p-4">
+      <div class="bg-[#0E223D] border border-slate-700 rounded-3xl overflow-hidden space-y-3">
+        <div class="flex items-center justify-between px-4 pt-3.5">
+          <div>
+            <p id="lightboxTitle" class="text-sm font-extrabold text-white"></p>
+            <p id="lightboxMeta" class="text-[11px] text-teal-300"></p>
+          </div>
+          <button id="btnCloseLightbox" type="button" class="w-8 h-8 rounded-full bg-[#071324] text-slate-200 flex items-center justify-center">✕</button>
+        </div>
+        <div id="lightboxBody" class="px-4"></div>
+        <p id="lightboxNote" class="px-4 pb-4 text-xs text-slate-300"></p>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STAGES = [
+      { name: 'Pickup', desc: 'Armada ditugaskan & dokumentasi foto + video pickup dimulai.', time: '08:15', hasMedia: true },
+      { name: 'Barang', desc: 'Verifikasi fisik muatan, label resi, dan kondisi kemasan.', time: '09:05', hasMedia: true },
+      { name: 'Di Terima', desc: 'Serah terima tercatat: 6 Koli, 32 kg, 60×40×40 cm (0.096 m³).', time: '09:40', hasMedia: false },
+      { name: 'Gudang', desc: 'Check-in Gudang Utama Cikupa & pemeriksaan selisih koli/berat.', time: '10:30', hasMedia: true },
+      { name: 'Perjalanan', desc: 'Transit antar-gudang menggunakan Truk Box B 9124 KXT.', time: '12:10', hasMedia: false },
+      { name: 'Gudang Cabang', desc: 'Check-in Gudang Cabang Tangerang & sortir rute akhir.', time: '14:20', hasMedia: false },
+      { name: 'Perjalanan', desc: 'Pengantaran menuju alamat PT Maju Sentosa.', time: '15:00', hasMedia: false },
+      { name: 'Barang Di Terima Cust', desc: 'Menunggu konfirmasi POD & tanda terima pelanggan.', time: 'Pending', hasMedia: true }
+    ];
+
+    function makePlaceholderSvg(label, sub, color, isVideo) {
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="480" height="320" viewBox="0 0 480 320">
+        <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#0B1D34"/><stop offset="100%" stop-color="#13335A"/></linearGradient></defs>
+        <rect width="480" height="320" fill="url(#g)"/>
+        <rect x="24" y="24" width="432" height="272" rx="20" fill="none" stroke="${color}" stroke-opacity="0.55" stroke-width="3" stroke-dasharray="${isVideo ? '10 8' : '0'}"/>
+        <circle cx="240" cy="128" r="34" fill="${color}" fill-opacity="0.2"/>
+        <text x="240" y="138" text-anchor="middle" fill="${color}" font-family="Inter,sans-serif" font-size="24" font-weight="800">${isVideo ? '▶' : '📷'}</text>
+        <text x="240" y="204" text-anchor="middle" fill="#FFFFFF" font-family="Inter,sans-serif" font-size="22" font-weight="800">${label}</text>
+        <text x="240" y="236" text-anchor="middle" fill="#CBD5E1" font-family="Inter,sans-serif" font-size="15">${sub}</text>
+      </svg>`;
+      return 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(svg);
+    }
+
+    const state = {
+      activeTab: 'tracking',
+      currentStageIndex: 5,
+      timelineFilter: 'all',
+      anomalyDecision: null, // 'hold' | 'note' | 'continue' | null
+      anomalyNoteText: '',
+      podLocked: false,
+      podData: null,
+      podPreviewUrl: makePlaceholderSvg('BUKTI POD', 'PT Maju Sentosa', '#14B8A6', false),
+      metrics: {
+        baselineKoli: 6,
+        baselineWeight: 32,
+        koli: 6,
+        weight: 32,
+        length: 60,
+        width: 40,
+        height: 40,
+        updatedAt: null
+      },
+      media: [
+        {
+          id: 'm1',
+          type: 'image',
+          stage: 'Pickup',
+          label: 'Foto Pickup',
+          time: '08:16',
+          src: makePlaceholderSvg('FOTO PICKUP', '6 Koli Awal', '#14B8A6', false),
+          note: 'Kondisi kemasan utuh saat penjemputan.'
+        },
+        {
+          id: 'm2',
+          type: 'video',
+          stage: 'Pickup',
+          label: 'Video Pickup',
+          duration: '00:15',
+          time: '08:18',
+          src: makePlaceholderSvg('VIDEO PICKUP', 'Durasi 00:15', '#F59E0B', true),
+          note: 'Rekaman keliling muatan sebelum berangkat.'
+        },
+        {
+          id: 'm3',
+          type: 'image',
+          stage: 'Gudang',
+          label: 'Foto Gudang',
+          time: '10:35',
+          src: makePlaceholderSvg('FOTO GUDANG', 'Gudang Utama Cikupa', '#38BDF8', false),
+          note: 'Penempatan di zona verifikasi.'
+        }
+      ],
+      auditLogs: [
+        { time: '08:15', text: 'Tahap 1 (Pickup) tercatat dengan foto & video.' },
+        { time: '10:30', text: 'Tahap 4 (Gudang) check-in di Gudang Utama Cikupa.' },
+        { time: '14:20', text: 'Tahap 6 (Gudang Cabang) tiba di Tangerang.' }
+      ]
+    };
+
+    function nowWib() {
+      return new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', hour12: false });
+    }
+
+    function showToast(msg) {
+      const box = document.getElementById('toastBox');
+      const txt = document.getElementById('toastText');
+      txt.textContent = msg;
+      box.classList.remove('hidden');
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => box.classList.add('hidden'), 2600);
+    }
+
+    function pushAudit(text) {
+      state.auditLogs.unshift({ time: nowWib(), text });
+    }
+
+    function computeMetrics() {
+      const m = state.metrics;
+      const cbm = (m.length * m.width * m.height) / 1000000;
+      const volKg = (m.length * m.width * m.height) / 4000;
+      const hasDiscrepancy = m.koli !== m.baselineKoli || m.weight !== m.baselineWeight;
+      return { cbm, volKg, hasDiscrepancy };
+    }
+
+    function renderHeaderAndStage() {
+      const idx = state.currentStageIndex;
+      const stage = STAGES[idx];
+      const pct = Math.round(((idx + 1) / STAGES.length) * 100);
+
+      document.getElementById('currentStageTitle').textContent = stage.name;
+      document.getElementById('currentStageSub').textContent = `Tahap ${idx + 1} dari ${STAGES.length} • ${stage.desc}`;
+      document.getElementById('stageProgressBar').style.width = `${pct}%`;
+      document.getElementById('stagePercentText').textContent = `${pct}%`;
+
+      const badge = document.getElementById('statusBadge');
+      const lockBadge = document.getElementById('auditLockBadge');
+      const podCtaText = document.getElementById('podCtaText');
+
+      if (state.podLocked) {
+        badge.textContent = 'Selesai & Terkunci';
+        badge.className = 'px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-emerald-500/20 text-emerald-300 border border-emerald-400/50 whitespace-nowrap shrink-0';
+        lockBadge.classList.remove('hidden');
+        podCtaText.textContent = 'POD Terkunci — Lihat / Perbarui Bukti';
+      } else {
+        badge.textContent = state.anomalyDecision === 'hold' ? 'Ditahan Gudang' : 'In Progress';
+        badge.className = state.anomalyDecision === 'hold'
+          ? 'px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-rose-500/20 text-rose-300 border border-rose-400/50 whitespace-nowrap shrink-0'
+          : 'px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-amber-500/15 text-amber-300 border border-amber-400/40 whitespace-nowrap shrink-0';
+        lockBadge.classList.add('hidden');
+        podCtaText.textContent = 'Unggah Foto / Konfirmasi POD';
+      }
+
+      const stepper = document.getElementById('stageStepper');
+      stepper.innerHTML = '';
+      STAGES.forEach((s, i) => {
+        const done = i < idx || state.podLocked;
+        const active = i === idx && !state.podLocked;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.dataset.stageIdx = i;
+        btn.className = `shrink-0 min-w-[96px] rounded-2xl p-2.5 border text-left transition ${
+          active
+            ? 'bg-amber-500/15 border-amber-400 text-white active-pulse'
+            : done
+              ? 'bg-teal-500/12 border-teal-400/40 text-teal-100'
+              : 'bg-[#071324]/80 border-slate-800 text-slate-400'
+        }`;
+        btn.innerHTML = `
+          <div class="flex items-center justify-between text-[10px] font-bold tabular-nums">
+            <span>0${i + 1}</span>
+            <span>${active ? 'AKTIF' : done ? '✓' : '•'}</span>
+          </div>
+          <p class="text-[11px] font-bold mt-1 leading-tight truncate">${s.name}</p>
+        `;
+        btn.addEventListener('click', () => {
+          if (state.podLocked) {
+            showToast('Audit Log sudah terkunci setelah POD.');
+            return;
+          }
+          state.currentStageIndex = i;
+          renderAll();
+        });
+        stepper.appendChild(btn);
+      });
+
+      const activeEl = stepper.querySelector(`[data-stage-idx="${idx}"]`);
+      if (activeEl) activeEl.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+
+      document.getElementById('orderStatusChip').textContent = state.podLocked ? 'Selesai' : `Tahap ${idx + 1}/8`;
+    }
+
+    function renderMetricsAndAnomaly() {
+      const m = state.metrics;
+      const { cbm, volKg, hasDiscrepancy } = computeMetrics();
+
+      document.getElementById('kpiKoli').textContent = m.koli;
+      document.getElementById('kpiWeight').textContent = `${m.weight} kg`;
+      document.getElementById('kpiVolume').textContent = cbm.toFixed(3);
+      document.getElementById('kpiVolKg').textContent = volKg.toFixed(1);
+
+      document.getElementById('infoKoliWeight').textContent = `${m.koli} Koli / ${m.weight} kg`;
+      document.getElementById('infoDimensi').textContent = `${m.length} × ${m.width} × ${m.height} cm (${cbm.toFixed(3)} m³)`;
+      document.getElementById('infoVolWeight').textContent = `${volKg.toFixed(2)} kg`;
+      document.getElementById('orderMetricsLine').textContent = `${m.koli} Koli • ${m.weight} kg • ${cbm.toFixed(3)} m³`;
+
+      const infoBadge = document.getElementById('infoDiscrepancyBadge');
+      infoBadge.textContent = hasDiscrepancy ? 'Selisih!' : 'Sesuai';
+      infoBadge.className = hasDiscrepancy
+        ? 'px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/20 text-rose-300 border border-rose-400/50'
+        : 'px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-teal-500/15 text-teal-300 border border-teal-400/35';
+
+      STAGES[2].desc = `Serah terima: ${m.koli} Koli, ${m.weight} kg, ${m.length}×${m.width}×${m.height} cm (${cbm.toFixed(3)} m³ / Vol. ${volKg.toFixed(2)} kg).`;
+      if (m.updatedAt) STAGES[2].time = m.updatedAt;
+
+      const panel = document.getElementById('anomalyPanel');
+      const title = document.getElementById('anomalyTitle');
+      const desc = document.getElementById('anomalyDesc');
+      const badge = document.getElementById('anomalyDecisionBadge');
+      const actions = document.getElementById('anomalyActions');
+
+      if (hasDiscrepancy) {
+        panel.className = 'rounded-2xl p-3.5 border transition space-y-2.5 bg-rose-500/12 border-rose-400/55 text-rose-100';
+        title.textContent = 'Selisih Koli / Berat Terdeteksi (Gudang)';
+        desc.textContent = `Awal ${m.baselineKoli} Koli / ${m.baselineWeight} kg → Aktual ${m.koli} Koli / ${m.weight} kg.${state.anomalyNoteText ? ' Catatan: ' + state.anomalyNoteText : ''}`;
+        actions.classList.remove('hidden');
+      } else if (state.currentStageIndex === 3) {
+        panel.className = 'rounded-2xl p-3.5 border transition space-y-2.5 bg-amber-500/12 border-amber-400/50 text-amber-100';
+        title.textContent = 'Cek Anomali Gudang (Tahap 4)';
+        desc.textContent = 'Pastikan jumlah koli, berat aktual, dan dimensi sesuai sebelum lanjut transit.';
+        actions.classList.remove('hidden');
+      } else {
+        panel.className = 'rounded-2xl p-3.5 border transition space-y-2.5 bg-teal-500/10 border-teal-400/35 text-teal-100';
+        title.textContent = 'Pemeriksaan Gudang (Tahap 4)';
+        desc.textContent = `Tidak ada selisih koli/berat (${m.koli} Koli / ${m.weight} kg).`;
+        actions.classList.add('hidden');
+      }
+
+      const decisionLabels = {
+        hold: 'Ditahan Sementara',
+        note: 'Catatan Tercatat',
+        continue: 'Lanjut Transit'
+      };
+      badge.textContent = state.anomalyDecision ? decisionLabels[state.anomalyDecision] : 'Normal';
+    }
+
+    function openLightbox(item) {
+      document.getElementById('lightboxTitle').textContent = item.label;
+      document.getElementById('lightboxMeta').textContent = `${item.stage} • ${item.time}${item.duration ? ' • ' + item.duration : ''}`;
+      document.getElementById('lightboxNote').textContent = item.note || '';
+      const body = document.getElementById('lightboxBody');
+      if (item.type === 'video' && item.videoObjectUrl) {
+        body.innerHTML = `<video src="${item.videoObjectUrl}" controls autoplay class="w-full max-h-64 rounded-2xl bg-black"></video>`;
+      } else {
+        body.innerHTML = `<img src="${item.src}" alt="${item.label}" class="w-full max-h-64 object-cover rounded-2xl" />`;
+      }
+      document.getElementById('lightboxModal').classList.remove('hidden');
+    }
+
+    function renderMedia() {
+      const grid = document.getElementById('goodsMediaGrid');
+      grid.innerHTML = '';
+      state.media.forEach((item) => {
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.className = 'group relative aspect-[4/3] rounded-2xl overflow-hidden border border-slate-700/80 bg-[#071324] text-left active:scale-95 transition';
+        card.innerHTML = `
+          <img src="${item.src}" alt="${item.label}" class="w-full h-full object-cover" />
+          <div class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/40 to-transparent p-1.5">
+            <p class="text-[9px] font-bold text-white truncate">${item.label}</p>
+            <p class="text-[8px] text-teal-300 truncate">${item.stage}${item.duration ? ' • ' + item.duration : ''}</p>
+          </div>
+          ${item.type === 'video' ? '<span class="absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded-md bg-amber-500 text-slate-950 text-[8px] font-extrabold">▶ VID</span>' : ''}
+        `;
+        card.addEventListener('click', () => openLightbox(item));
+        grid.appendChild(card);
+      });
+
+      const countText = `${state.media.length} File`;
+      document.getElementById('mediaCountBadge').textContent = countText;
+      document.getElementById('homeMediaCount').textContent = state.media.length;
+    }
+
+    function renderTimeline() {
+      const list = document.getElementById('timelineList');
+      list.innerHTML = '';
+      const filtered = STAGES.map((s, i) => ({ ...s, idx: i })).filter((s) => {
+        if (state.timelineFilter === 'done') return s.idx < state.currentStageIndex || state.podLocked;
+        if (state.timelineFilter === 'media') return s.hasMedia || (s.idx === 7 && state.podLocked);
+        return true;
+      });
+
+      if (!filtered.length) {
+        list.innerHTML = '<p class="text-xs text-slate-400 py-3 text-center">Tidak ada riwayat untuk filter ini.</p>';
+        return;
+      }
+
+      filtered.forEach((s) => {
+        const isDone = s.idx < state.currentStageIndex || state.podLocked;
+        const isActive = s.idx === state.currentStageIndex && !state.podLocked;
+        const row = document.createElement('div');
+        row.className = 'flex items-start gap-2.5 bg-[#071324]/75 border border-slate-800/90 rounded-2xl p-2.5';
+        row.innerHTML = `
+          <span class="w-2.5 h-2.5 rounded-full mt-1 shrink-0 ${isActive ? 'bg-amber-400' : isDone ? 'bg-teal-400' : 'bg-slate-600'}"></span>
+          <div class="min-w-0 flex-1">
+            <div class="flex items-center justify-between gap-2">
+              <p class="text-xs font-bold text-white truncate">${s.idx + 1}. ${s.name}</p>
+              <span class="text-[10px] text-slate-400 tabular-nums shrink-0">${s.time}</span>
+            </div>
+            <p class="text-[11px] text-slate-300 mt-0.5 leading-snug">${s.desc}</p>
+          </div>
+        `;
+        list.appendChild(row);
+      });
+    }
+
+    function renderAuditLogs() {
+      const wrap = document.getElementById('historyAuditList');
+      wrap.innerHTML = state.auditLogs
+        .map((l) => `<div class="bg-[#071324]/85 border border-slate-800 rounded-2xl p-2.5 flex items-start justify-between gap-2"><span class="text-slate-200">${l.text}</span><span class="text-[10px] text-teal-300 tabular-nums shrink-0">${l.time}</span></div>`)
+        .join('');
+    }
+
+    function renderAll() {
+      renderHeaderAndStage();
+      renderMetricsAndAnomaly();
+      renderMedia();
+      renderTimeline();
+      renderAuditLogs();
+    }
+
+    // Tabs
+    function switchTab(tab) {
+      state.activeTab = tab;
+      ['tracking', 'beranda', 'pesanan', 'history'].forEach((t) => {
+        document.getElementById(`view-${t}`).classList.toggle('hidden', t !== tab);
+      });
+      document.querySelectorAll('.nav-btn').forEach((btn) => {
+        const active = btn.dataset.tab === tab;
+        btn.className = `nav-btn flex flex-col items-center gap-1 py-1 rounded-xl transition ${active ? 'text-teal-300 bg-teal-500/10' : 'text-slate-400 hover:text-slate-200'}`;
+      });
+      const titles = {
+        tracking: 'Detail Lacak Pesanan',
+        beranda: 'Beranda Operasional',
+        pesanan: 'Daftar Pesanan',
+        history: 'Audit Log & Riwayat'
+      };
+      document.getElementById('headerTitle').textContent = titles[tab];
+    }
+
+    document.querySelectorAll('.nav-btn').forEach((b) => b.addEventListener('click', () => switchTab(b.dataset.tab)));
+    document.querySelectorAll('[data-switch-tab]').forEach((b) => b.addEventListener('click', () => switchTab(b.dataset.switch-tab)));
+
+    // Timeline Filters
+    document.querySelectorAll('.timeline-filter-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.timelineFilter = btn.dataset.timelineFilter;
+        document.querySelectorAll('.timeline-filter-btn').forEach((b) => {
+          const active = b === btn;
+          b.className = `timeline-filter-btn px-2 py-1 rounded-lg text-[10px] border ${active ? 'font-bold bg-teal-500/20 text-teal-200 border-teal-400/40' : 'font-semibold bg-slate-800/80 text-slate-400 border-slate-700'}`;
+        });
+        renderTimeline();
+      });
+    });
+
+    // Stage Controls
+    document.getElementById('btnPrevStage').addEventListener('click', () => {
+      if (state.podLocked) return showToast('Audit Log sudah terkunci.');
+      state.currentStageIndex = Math.max(0, state.currentStageIndex - 1);
+      renderAll();
+    });
+    document.getElementById('btnNextStage').addEventListener('click', () => {
+      if (state.podLocked) return showToast('Audit Log sudah terkunci.');
+      if (state.currentStageIndex < STAGES.length - 1) {
+        state.currentStageIndex += 1;
+        pushAudit(`Status maju ke Tahap ${state.currentStageIndex + 1} (${STAGES[state.currentStageIndex].name}).`);
+        renderAll();
+      } else {
+        document.getElementById('btnOpenPodModal').click();
+      }
+    });
+
+    // Anomaly Decision Actions
+    document.querySelectorAll('[data-anomaly-action]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const action = btn.dataset.anomalyAction;
+        state.anomalyDecision = action;
+        if (action === 'note') {
+          state.anomalyNoteText = 'Operator Gudang mencatat selisih timbang/kemasan.';
+        }
+        pushAudit(`Keputusan Gudang: ${action.toUpperCase()}.`);
+        renderAll();
+        showToast(`Keputusan Gudang diperbarui: ${action.toUpperCase()}`);
+      });
+    });
+
+    // Koli Modal
+    const inputKoli = document.getElementById('inputKoli');
+    const inputWeight = document.getElementById('inputWeightKg');
+    const inputL = document.getElementById('inputLengthCm');
+    const inputW = document.getElementById('inputWidthCm');
+    const inputH = document.getElementById('inputHeightCm');
+
+    function updateKoliCalc() {
+      const k = Math.max(1, parseInt(inputKoli.value, 10) || 1);
+      const w = Math.max(0.1, parseFloat(inputWeight.value) || 0.1);
+      const p = Math.max(1, parseFloat(inputL.value) || 1);
+      const l = Math.max(1, parseFloat(inputW.value) || 1);
+      const t = Math.max(1, parseFloat(inputH.value) || 1);
+      const cbm = (p * l * t) / 1000000;
+      const volKg = (p * l * t) / 4000;
+      document.getElementById('calcVolumeM3').textContent = `${cbm.toFixed(3)} m³`;
+      document.getElementById('calcVolWeightKg').textContent = `${volKg.toFixed(2)} kg`;
+      const diff = k !== state.metrics.baselineKoli || w !== state.metrics.baselineWeight;
+      const note = document.getElementById('calcDiscrepancyNote');
+      note.textContent = diff
+        ? `⚠️ Selisih dari data awal (${state.metrics.baselineKoli} Koli / ${state.metrics.baselineWeight} kg) — akan ditandai di Gudang.`
+        : 'Status: Sesuai data Pickup awal.';
+      note.className = `text-[10px] pt-1 border-t border-slate-800 ${diff ? 'text-rose-300 font-bold' : 'text-teal-300'}`;
+    }
+
+    document.getElementById('btnOpenKoliModal').addEventListener('click', () => {
+      const m = state.metrics;
+      inputKoli.value = m.koli;
+      inputWeight.value = m.weight;
+      inputL.value = m.length;
+      inputW.value = m.width;
+      inputH.value = m.height;
+      updateKoliCalc();
+      document.getElementById('koliModal').classList.remove('hidden');
+    });
+    document.getElementById('btnCloseKoliModal').addEventListener('click', () => document.getElementById('koliModal').classList.add('hidden'));
+    [inputKoli, inputWeight, inputL, inputW, inputH].forEach((el) => el.addEventListener('input', updateKoliCalc));
+
+    document.getElementById('btnSaveKoli').addEventListener('click', () => {
+      state.metrics.koli = Math.max(1, parseInt(inputKoli.value, 10) || 1);
+      state.metrics.weight = Math.max(0.1, parseFloat(inputWeight.value) || 0.1);
+      state.metrics.length = Math.max(1, parseFloat(inputL.value) || 1);
+      state.metrics.width = Math.max(1, parseFloat(inputW.value) || 1);
+      state.metrics.height = Math.max(1, parseFloat(inputH.value) || 1);
+      state.metrics.updatedAt = nowWib();
+      document.getElementById('koliModal').classList.add('hidden');
+      pushAudit(`Verifikasi Tahap 3: ${state.metrics.koli} Koli, ${state.metrics.weight} kg.`);
+      renderAll();
+      showToast('Verifikasi Koli, Kilo & Volume tersimpan.');
+    });
+
+    // Media Upload
+    document.getElementById('goodsMediaInput').addEventListener('change', (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const isVideo = file.type.startsWith('video/');
+      const stageName = STAGES[state.currentStageIndex].name;
+      const time = nowWib();
+      if (isVideo) {
+        const url = URL.createObjectURL(file);
+        state.media.push({
+          id: 'm_' + Date.now(),
+          type: 'video',
+          stage: stageName,
+          label: `Video ${stageName}`,
+          duration: 'Baru',
+          time,
+          src: makePlaceholderSvg('VIDEO ' + stageName.toUpperCase(), file.name.slice(0, 18), '#F59E0B', true),
+          videoObjectUrl: url,
+          note: `Diunggah pada tahap ${stageName}.`
+        });
+      } else {
+        const reader = new FileReader();
+        reader.onload = () => {
+          state.media.push({
+            id: 'm_' + Date.now(),
+            type: 'image',
+            stage: stageName,
+            label: `Foto ${stageName}`,
+            time,
+            src: reader.result,
+            note: `Diunggah pada tahap ${stageName}.`
+          });
+          pushAudit(`Unggah foto pada tahap ${stageName}.`);
+          renderMedia();
+          renderAuditLogs();
+          showToast(`Foto ditambahkan ke tahap ${stageName}.`);
+        };
+        reader.readAsDataURL(file);
+        return;
+      }
+      pushAudit(`Unggah video pada tahap ${stageName}.`);
+      renderAll();
+      showToast(`Video ditambahkan ke tahap ${stageName}.`);
+    });
+
+    // POD Modal
+    document.getElementById('btnOpenPodModal').addEventListener('click', () => {
+      document.getElementById('podPreviewImg').src = state.podPreviewUrl;
+      document.getElementById('podTimestampLabel').textContent = `${nowWib()} WIB`;
+      document.getElementById('podModal').classList.remove('hidden');
+    });
+    document.getElementById('btnClosePodModal').addEventListener('click', () => document.getElementById('podModal').classList.add('hidden'));
+
+    document.getElementById('podFileInput').addEventListener('change', (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        state.podPreviewUrl = reader.result;
+        document.getElementById('podPreviewImg').src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+
+    document.getElementById('btnConfirmPod').addEventListener('click', () => {
+      const receiver = document.getElementById('podReceiverName').value.trim() || 'Penerima Terverifikasi';
+      const note = document.getElementById('podNote').value.trim() || 'POD terkonfirmasi.';
+      const time = nowWib();
+      state.podLocked = true;
+      state.currentStageIndex = STAGES.length - 1;
+      STAGES[7].time = time;
+      STAGES[7].desc = `Diterima oleh ${receiver} • ${note}`;
+      state.media.push({
+        id: 'pod_' + Date.now(),
+        type: 'image',
+        stage: 'Barang Di Terima Cust',
+        label: 'Bukti POD',
+        time,
+        src: state.podPreviewUrl,
+        note: `Penerima: ${receiver}. ${note}`
+      });
+      pushAudit(`POD dikonfirmasi oleh ${receiver} & Audit Log terkunci.`);
+      document.getElementById('podModal').classList.add('hidden');
+      renderAll();
+      showToast('POD dikonfirmasi! Status selesai & Audit Log terkunci.');
+    });
+
+    // Lightbox & Utility Buttons
+    document.getElementById('btnCloseLightbox').addEventListener('click', () => document.getElementById('lightboxModal').classList.add('hidden'));
+    document.getElementById('btnCallDriver').addEventListener('click', () => showToast('Menghubungi Budi Santoso (Truk Box B 9124 KXT)...'));
+    document.getElementById('btnShare').addEventListener('click', () => showToast('Resi INV-20261226-01 siap dibagikan.'));
+    document.getElementById('btnBack').addEventListener('click', () => switchTab('pesanan'));
+
+    renderAll();
+  </script>
+</body>
+</html>

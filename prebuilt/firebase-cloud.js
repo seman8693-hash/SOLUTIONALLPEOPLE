@@ -122,10 +122,32 @@ function sanitizePublicPayload(item, isPublicCreate, extra = {}) {
       src.invoiceId = "";
     }
   }
+  const priorityKeys = [
+    "id", "noIssued", "status", "trackingStatus", "stageIndex", "podLocked",
+    "moda", "tipeMuatan", "pengirim", "hp", "email", "penerima", "hpPenerima",
+    "asal", "tujuan", "alamatPickup", "jenisBarang", "koli", "beratKg",
+    "panjangCm", "lebarCm", "tinggiCm", "divisorVolumetrik", "volumeM3",
+    "beratVolumetrik", "beratChargeable", "tarifPerKg", "ongkirBorongan",
+    "biayaPacking", "asuransi", "diskonNominal", "totalTagihan", "estimasiBiaya",
+    "packingRequired", "packingRequirementLabel", "packingCategory", "packingType",
+    "packingLabel", "packingRecommendation", "packingRateTier", "packingAvgCm",
+    "packingEstMin", "packingEstMax", "packingStatus", "packingNote",
+    "packingUpdatedAt", "promoLabel", "promoFtlLabel", "armadaId", "armadaNama",
+    "armadaFtlId", "armadaFtlNama", "kabupaten", "multiDropCount", "multiDropFee",
+    "milestones", "auditLogs", "mediaItems", "sumber", "createdAt", "updatedAt"
+  ];
   const out = {};
-  for (const [k, v] of Object.entries(src).slice(0, 56)) {
-    if (k === "__proto__" || k === "constructor" || k === "prototype") continue;
+  const addEntry = (k, v) => {
+    if (Object.keys(out).length >= 59) return;
+    if (k === "__proto__" || k === "constructor" || k === "prototype") return;
+    if (v === undefined) return;
     out[k] = v;
+  };
+  for (const pk of priorityKeys) {
+    if (pk in src) addEntry(pk, src[pk]);
+  }
+  for (const [k, v] of Object.entries(src)) {
+    if (!(k in out)) addEntry(k, v);
   }
   return out;
 }
@@ -215,6 +237,8 @@ function mapBookingDoc(item, isPublicCreate = false) {
       : moda === "laut"
       ? "Dihitung dari keberangkatan kapal"
       : "Dihitung dari pickup";
+  const rawHp = trunc(item?.hp || "", 40);
+  const safeHp = rawHp.length >= 5 ? rawHp : "00000";
   return {
     id,
     data: {
@@ -223,7 +247,7 @@ function mapBookingDoc(item, isPublicCreate = false) {
       status: isPublicCreate ? "pending" : normBookingStatus(item?.status),
       moda,
       pengirim: trunc(item?.pengirim || "Pelanggan", 120) || "Pelanggan",
-      hp: trunc(item?.hp || "00000", 40) || "00000",
+      hp: safeHp,
       asal: trunc(item?.asal || "Tangerang Raya", 120) || "Tangerang Raya",
       tujuan: trunc(item?.tujuan || "Indonesia", 120) || "Indonesia",
       jenisBarang: trunc(item?.jenisBarang || "Barang Cargo", 160),
@@ -1100,6 +1124,7 @@ async function pullFtlConfig() {
 
 
 async function notifyBookingCreated(booking) {
+  await initPromise;
   if (!booking || !db) return;
   try {
     const isAdm = getState().isAdmin;
