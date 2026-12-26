@@ -17,6 +17,7 @@ import {
   writeBatch,
   query,
   limit,
+  onSnapshot,
   serverTimestamp,
 } from "https://www.gstatic.com/firebasejs/11.4.0/firebase-firestore.js";
 
@@ -1848,6 +1849,111 @@ window.__SOLAP_CLOUD = {
   pullFtlConfig,
   savePublicTracking,
   getPublicTracking,
+  async watchPublicPromos(onUpdate) {
+    await initPromise;
+    if (!db || typeof onUpdate !== "function") return () => {};
+    let active = true;
+    const unsubs = [];
+    try {
+      const unsubBanner = onSnapshot(
+        doc(db, "settings", "promo_banner"),
+        (snap) => {
+          if (!active || !snap.exists()) return;
+          const pb = sanitizePromoBanner(snap.data());
+          try {
+            localStorage.setItem("sap_promo_banner_v1", JSON.stringify(pb));
+            window.dispatchEvent(new CustomEvent("solap-promo-updated", { detail: pb }));
+          } catch {}
+          try {
+            onUpdate({ source: "promo_banner", promoBanner: pb });
+          } catch {}
+        },
+        (err) => {
+          console.warn("watchPublicPromos(promo_banner) error:", err?.message || err);
+        }
+      );
+      unsubs.push(unsubBanner);
+    } catch {}
+    try {
+      const unsubFtl = onSnapshot(
+        doc(db, "settings", "ftl_config"),
+        (snap) => {
+          if (!active || !snap.exists()) return;
+          const fc = sanitizeFtlConfig(snap.data());
+          try {
+            localStorage.setItem("sap_ftl_config_v1", JSON.stringify(fc));
+            window.dispatchEvent(new CustomEvent("solap-ftl-updated", { detail: fc }));
+          } catch {}
+          try {
+            onUpdate({ source: "ftl_config", ftlConfig: fc });
+          } catch {}
+        },
+        (err) => {
+          console.warn("watchPublicPromos(ftl_config) error:", err?.message || err);
+        }
+      );
+      unsubs.push(unsubFtl);
+    } catch {}
+    return () => {
+      active = false;
+      unsubs.forEach((u) => {
+        try {
+          u();
+        } catch {}
+      });
+    };
+  },
+  async watchPublicTrackingCodes(codes, onUpdate) {
+    await initPromise;
+    if (!db || typeof onUpdate !== "function") return () => {};
+    const codeList = Array.from(
+      new Set(
+        (Array.isArray(codes) ? codes : [codes])
+          .map((c) => safeId(String(c || "").toUpperCase(), "").slice(0, 120))
+          .filter((c) => c.length >= 2)
+      )
+    ).slice(0, 5);
+    let active = true;
+    const unsubs = codeList.map((code) => {
+      try {
+        return onSnapshot(
+          doc(db, "tracking_public", code),
+          (snap) => {
+            if (!active || !snap.exists()) return;
+            const d = snap.data();
+            try {
+              onUpdate({
+                code: d.code || code,
+                tracking: {
+                  code: d.code || code,
+                  status: d.status || "",
+                  originCity: d.originCity || "",
+                  destCity: d.destCity || "",
+                  moda: d.moda || "",
+                  koli: Number(d.koli) || 0,
+                  weightKg: Number(d.weightKg) || 0,
+                  milestones: sanitizeTrackingMilestones(d.milestones),
+                },
+              });
+            } catch {}
+          },
+          (err) => {
+            console.warn("watchPublicTrackingCodes(" + code + ") error:", err?.message || err);
+          }
+        );
+      } catch {
+        return () => {};
+      }
+    });
+    return () => {
+      active = false;
+      unsubs.forEach((u) => {
+        try {
+          u();
+        } catch {}
+      });
+    };
+  },
   notifyStoreSaved(patch) {
     if (patch && typeof patch === "object") {
       scheduleAutoPush(patch);

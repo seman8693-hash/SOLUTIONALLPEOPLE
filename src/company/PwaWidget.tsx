@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from "react";
-import { Download, Smartphone, WifiOff, X, Share } from "lucide-react";
+import { Bell, Download, Smartphone, WifiOff, X, Share } from "lucide-react";
+import { getUnreadNotificationCount } from "./push-notifications";
+import { openNotificationCenterModal } from "./NotificationCenterModal";
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -87,6 +89,13 @@ export const PwaWidget: React.FC = () => {
     }
   });
   const [showIOSGuide, setShowIOSGuide] = useState(false);
+  const [unreadNotifs, setUnreadNotifs] = useState<number>(() => getUnreadNotificationCount());
+
+  useEffect(() => {
+    const sync = () => setUnreadNotifs(getUnreadNotificationCount());
+    window.addEventListener("solap-notifications-changed", sync);
+    return () => window.removeEventListener("solap-notifications-changed", sync);
+  }, []);
 
   function handleDismiss() {
     setDismissed(true);
@@ -136,6 +145,26 @@ export const PwaWidget: React.FC = () => {
           </button>
         </div>
       )}
+
+      {isInstalled &&
+        typeof document !== "undefined" &&
+        !document.documentElement.classList.contains("solap-mobile-shell-on") && (
+          <div className="fixed bottom-4 right-4 z-[9995]">
+            <button
+              type="button"
+              onClick={() => openNotificationCenterModal()}
+              className="flex items-center gap-2 rounded-full bg-[#094a7a] hover:bg-[#0b5d94] text-white px-3.5 py-2 text-xs font-black shadow-xl border border-sky-300/40 cursor-pointer"
+            >
+              <Bell size={14} className="text-amber-300" />
+              <span>Notifikasi</span>
+              {unreadNotifs > 0 && (
+                <span className="px-1.5 py-0.5 rounded-full bg-rose-500 text-[10px] leading-none text-white">
+                  {unreadNotifs}
+                </span>
+              )}
+            </button>
+          </div>
+        )}
 
       {showIOSGuide && (
         <div

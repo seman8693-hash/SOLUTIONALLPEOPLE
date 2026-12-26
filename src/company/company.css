@@ -1315,3 +1315,73 @@ html.solap-mobile-shell-on body {
   background: linear-gradient(135deg, rgba(245, 158, 11, 0.16) 0%, rgba(20, 184, 166, 0.15) 100%);
   border: 1px solid rgba(245, 158, 11, 0.45);
 }
+
+/* Company Profile Modal & Split-Screen View Polishing */
+.solap-compro-modal-box {
+  width: 100%;
+  max-width: 1540px;
+  max-height: 94vh;
+  background: #ffffff;
+  border-radius: 18px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-shadow: 0 25px 70px rgba(7, 41, 71, 0.45), 0 0 0 1px rgba(255, 255, 255, 0.2);
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  transition: max-width 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.solap-split-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  height: 75vh;
+  min-height: 580px;
+}
+
+@media (max-width: 1024px) {
+  .solap-split-grid {
+    grid-template-columns: 1fr;
+    height: auto;
+    min-height: 0;
+  }
+  .solap-split-grid > div {
+    min-height: 480px;
+  }
+}
+
+.solap-tab-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #072947;
+  transition: all 0.15s ease;
+  white-space: nowrap;
+}
+
+.solap-tab-btn:hover {
+  background: #f1f5f9;
+  border-color: #94a3b8;
+}
+
+.solap-tab-btn.active {
+  background: #072947;
+  color: #ffffff;
+  border-color: #072947;
+  box-shadow: 0 2px 8px rgba(7, 41, 71, 0.25);
+}
+
+.solap-tab-btn.active-accent {
+  background: linear-gradient(180deg, #0284c7 0%, #0369a1 100%);
+  color: #ffffff;
+  border-color: #0284c7;
+  box-shadow: 0 2px 8px rgba(2, 132, 199, 0.35);
+}
+

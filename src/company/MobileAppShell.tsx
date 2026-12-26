@@ -2,7 +2,9 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
   ArrowLeft,
+  Bell,
   Box,
+  Building2,
   Calculator,
   Camera,
   CheckCircle2,
@@ -39,6 +41,9 @@ import {
   type PackingStatus,
   type PackingType,
 } from "../../server/packing-engine";
+import { openCompanyProfileModal } from "./CompanyProfileModal";
+import { addWatchedTrackingCode, getUnreadNotificationCount } from "./push-notifications";
+import { openNotificationCenterModal } from "./NotificationCenterModal";
 
 type AppTab = "beranda" | "pesanan" | "tracking" | "history";
 type CalcMode = "ltl" | "ftl";
@@ -555,7 +560,8 @@ export const MobileAppShell: React.FC = () => {
   const [rates, setRates] = useState<any[]>(() => readJson("sap_shipping_rates_v2", []));
   const [ftlCfg, setFtlCfg] = useState<FtlConfig>(() => readFtlConfig());
   const [promoCfg, setPromoCfg] = useState<PromoBannerCfg>(() => readPromoConfig());
-  const [promoFilter, setPromoFilter] = useState<"semua" | "ltl" | "bundling" | "ftl">("semua");
+  const [promoFilter, setPromoFilter] = useState<"semua" | "ltl" | "ftl">("semua");
+  const [unreadNotifs, setUnreadNotifs] = useState<number>(() => getUnreadNotificationCount());
 
   // Selected tracking order + search
   const [selectedCode, setSelectedCode] = useState<string>("");
@@ -816,7 +822,38 @@ export const MobileAppShell: React.FC = () => {
         }
       }, 250);
     }
+    const onNotifsChanged = () => setUnreadNotifs(getUnreadNotificationCount());
+    const onNotifTarget = (ev: Event) => {
+      const d = (ev as CustomEvent).detail || {};
+      if (d?.code) {
+        handleLookupTracking(String(d.code));
+        return;
+      }
+      if (d?.kind === "promo") {
+        setActiveTab("beranda");
+        setPromoFilter("semua");
+        window.setTimeout(() => {
+          document.getElementById("solap-mob-promo-card")?.scrollIntoView({ behavior: "smooth", block: "start" });
+        }, 120);
+      }
+    };
+    window.addEventListener("solap-notifications-changed", onNotifsChanged);
+    window.addEventListener("solap-open-notification-target", onNotifTarget);
+
+    try {
+      const q = new URLSearchParams(window.location.search);
+      const qTrack = q.get("track");
+      const qTab = q.get("tab");
+      if (qTrack) {
+        window.setTimeout(() => handleLookupTracking(qTrack), 200);
+      } else if (qTab === "promo") {
+        setActiveTab("beranda");
+      }
+    } catch {}
+
     return () => {
+      window.removeEventListener("solap-notifications-changed", onNotifsChanged);
+      window.removeEventListener("solap-open-notification-target", onNotifTarget);
       window.removeEventListener("solap-cloud-auth-changed", onEv);
       window.removeEventListener("solap-cloud-hydrated", onData);
       window.removeEventListener("solap-ftl-updated", onData);
@@ -1092,7 +1129,7 @@ export const MobileAppShell: React.FC = () => {
         : null;
 
     const customItems: PromoCardItem[] = (Array.isArray(promoCfg.items) ? promoCfg.items : [])
-      .filter((it) => it && it.active !== false)
+      .filter((it) => it && it.active !== false && String(it.tipe || "").toLowerCase() !== "bundling")
       .map((it: any, idx: number) => ({
         id: String(it.id || `PRM-${idx + 1}`),
         badge: String(it.badge || "PROMO").toUpperCase(),
@@ -1359,6 +1396,7 @@ export const MobileAppShell: React.FC = () => {
       return;
     }
     setTrackSearchInput(code);
+    addWatchedTrackingCode(code);
     setTrackLookupLoading(true);
     setTrackLookupError("");
 
@@ -1670,6 +1708,7 @@ export const MobileAppShell: React.FC = () => {
       const nextBookings = [record, ...readJson<any[]>("sap_bookings_v2", []).filter((x) => x?.id !== record.id)];
       localStorage.setItem("sap_bookings_v2", JSON.stringify(nextBookings));
       setBookings(nextBookings);
+      addWatchedTrackingCode(issuedId || record.id);
 
       const cl = (window as any).__SOLAP_CLOUD;
       if (cl?.notifyBookingCreated) await cl.notifyBookingCreated(record);
@@ -2224,14 +2263,48 @@ export const MobileAppShell: React.FC = () => {
             </p>
           </div>
 
-          <button
-            type="button"
-            className="solap-mob-iconbtn"
-            aria-label="Bagikan Resi"
-            onClick={handleShareActive}
-          >
-            <Share2 size={15} />
-          </button>
+          <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+            <button
+              type="button"
+              className="solap-mob-iconbtn"
+              style={{ position: "relative" }}
+              aria-label="Pusat Notifikasi Promo & Kiriman"
+              onClick={() => openNotificationCenterModal()}
+            >
+              <Bell size={15} />
+              {unreadNotifs > 0 && (
+                <span
+                  style={{
+                    position: "absolute",
+                    top: -4,
+                    right: -4,
+                    minWidth: 16,
+                    height: 16,
+                    padding: "0 4px",
+                    borderRadius: 9999,
+                    background: "#ef4444",
+                    color: "#ffffff",
+                    fontSize: 9.5,
+                    fontWeight: 900,
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    border: "1.5px solid #071324",
+                  }}
+                >
+                  {unreadNotifs > 9 ? "9+" : unreadNotifs}
+                </span>
+              )}
+            </button>
+            <button
+              type="button"
+              className="solap-mob-iconbtn"
+              aria-label="Bagikan Resi"
+              onClick={handleShareActive}
+            >
+              <Share2 size={15} />
+            </button>
+          </div>
         </div>
       </header>
 
@@ -2352,14 +2425,74 @@ export const MobileAppShell: React.FC = () => {
               </button>
             </div>
 
-            {/* PROMO & BUNDLING AKTIF (LTL, BUNDLING & FTL PROMO) */}
-            <article className="solap-mob-glass">
+            {/* COMPANY PROFILE & VIDEO DEMO RESMI BAR */}
+            <div
+              style={{
+                background: "linear-gradient(135deg, rgba(7, 41, 71, 0.85) 0%, rgba(11, 93, 148, 0.7) 100%)",
+                border: "1px solid rgba(120, 188, 232, 0.4)",
+                borderRadius: 16,
+                padding: "11px 14px",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: 10,
+                boxShadow: "0 6px 18px rgba(0, 0, 0, 0.25)",
+              }}
+            >
+              <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
+                <div
+                  style={{
+                    width: 38,
+                    height: 38,
+                    borderRadius: 10,
+                    background: "#ffffff",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    flexShrink: 0,
+                    boxShadow: "0 2px 6px rgba(0,0,0,0.2)",
+                  }}
+                >
+                  <Building2 size={20} color="#072947" />
+                </div>
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ fontSize: 12.5, fontWeight: 800, color: "#ffffff" }}>
+                    Company Profile &amp; Video Demo
+                  </div>
+                  <div style={{ fontSize: 10.5, color: "#cbd5e1" }}>
+                    Dokumen A4 8 Hal + Video Demo Berdampingan
+                  </div>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => openCompanyProfileModal()}
+                style={{
+                  background: "linear-gradient(180deg, #f59e0b 0%, #d97706 100%)",
+                  color: "#071e36",
+                  border: 0,
+                  borderRadius: 8,
+                  padding: "7px 12px",
+                  fontSize: 11.5,
+                  fontWeight: 900,
+                  cursor: "pointer",
+                  whiteSpace: "nowrap",
+                  flexShrink: 0,
+                  boxShadow: "0 2px 8px rgba(245, 158, 11, 0.35)",
+                }}
+              >
+                Buka Dokumen
+              </button>
+            </div>
+
+            {/* PROMO AKTIF (LTL & FTL PROMO) */}
+            <article id="solap-mob-promo-card" className="solap-mob-glass">
               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
                 <div style={{ minWidth: 0, flex: 1 }}>
                   <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
                     <Tag size={15} color="#fcd34d" style={{ flexShrink: 0 }} />
                     <h2 style={{ margin: 0, fontSize: 13.5, fontWeight: 800, color: "#ffffff", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                      {promoCfg.title || "Promo & Bundling SOLAP"}
+                      {promoCfg.title || "Promo SOLAP Cargo"}
                     </h2>
                   </div>
                   {promoCfg.subtitle && (
@@ -2405,9 +2538,8 @@ export const MobileAppShell: React.FC = () => {
                   [
                     ["semua", "Semua"],
                     ["ltl", "Promo LTL"],
-                    ["bundling", "Bundling"],
                     ["ftl", "Promo FTL"],
-                  ] as ["semua" | "ltl" | "bundling" | "ftl", string][]
+                  ] as ["semua" | "ltl" | "ftl", string][]
                 ).map(([k, lbl]) => (
                   <button
                     key={k}
@@ -2423,8 +2555,7 @@ export const MobileAppShell: React.FC = () => {
               <div className="solap-mob-promo-scroll">
                 {promoShowcase.cards
                   .filter((pc) => {
-                    if (promoFilter === "ltl") return !pc.isFtl && pc.tipe !== "bundling";
-                    if (promoFilter === "bundling") return pc.tipe === "bundling";
+                    if (promoFilter === "ltl") return !pc.isFtl;
                     if (promoFilter === "ftl") return Boolean(pc.isFtl);
                     return true;
                   })
@@ -4030,6 +4161,14 @@ export const MobileAppShell: React.FC = () => {
                   <button
                     type="button"
                     className="solap-mob-btn solap-mob-btn-teal"
+                    onClick={() => openCompanyProfileModal()}
+                  >
+                    <Building2 size={14} />
+                    <span>Company Profile Resmi (Download PDF)</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="solap-mob-btn solap-mob-btn-teal"
                     onClick={async () => {
                       await syncFromServerAndCloud({ force: true, pullAdminAll: true });
                       flashToast("Data Hub, Promo & Packing tersinkron!");
@@ -4072,6 +4211,14 @@ export const MobileAppShell: React.FC = () => {
                 <button
                   type="button"
                   className="solap-mob-btn solap-mob-btn-teal"
+                  onClick={() => openCompanyProfileModal()}
+                >
+                  <Building2 size={14} />
+                  <span>Company Profile &amp; Video Demo Resmi (PDF)</span>
+                </button>
+                <button
+                  type="button"
+                  className="solap-mob-btn"
                   onClick={() => jumpToFullWebsiteSection()}
                 >
                   <ExternalLink size={14} />
@@ -4879,11 +5026,11 @@ export const MobileAppShell: React.FC = () => {
               </button>
             </div>
 
-            {/* TAMBAH / EDIT KARTU PROMO / BUNDLING */}
+            {/* TAMBAH / EDIT KARTU PROMO */}
             <form className="solap-mob-subcard" style={{ display: "grid", gap: 7 }} onSubmit={handleSavePromoItemForm}>
               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
                 <span style={{ fontSize: 11.5, fontWeight: 800, color: "#5eead4" }}>
-                  {paEditId ? `Edit Kartu Promo (${paEditId})` : "Tambah Kartu Promo / Bundling"}
+                  {paEditId ? `Edit Kartu Promo (${paEditId})` : "Tambah Kartu Promo"}
                 </span>
                 {paEditId && (
                   <button
@@ -4903,7 +5050,7 @@ export const MobileAppShell: React.FC = () => {
 
               <div className="solap-mob-btn-row">
                 <input
-                  placeholder="Badge (PROMO / BUNDLING)"
+                  placeholder="Badge (PROMO / HEMAT)"
                   className="solap-mob-input"
                   value={paBadge}
                   onChange={(e) => setPaBadge(e.target.value)}
@@ -4920,11 +5067,7 @@ export const MobileAppShell: React.FC = () => {
                 </select>
               </div>
 
-              <div className="solap-mob-btn-row">
-                <select className="solap-mob-input" value={paTipe} onChange={(e) => setPaTipe(e.target.value as "promo" | "bundling")}>
-                  <option value="promo">Tipe: Promo Tarif</option>
-                  <option value="bundling">Tipe: Bundling Paket</option>
-                </select>
+              <div>
                 <select className="solap-mob-input" value={paModa} onChange={(e) => setPaModa(e.target.value as "darat" | "laut" | "udara")}>
                   <option value="darat">Moda: DARAT</option>
                   <option value="laut">Moda: LAUT</option>
@@ -4973,7 +5116,7 @@ export const MobileAppShell: React.FC = () => {
                   onChange={(e) => setPaEstimasi(e.target.value)}
                 />
                 <input
-                  placeholder="Detail Bundling (opsional)"
+                  placeholder="Keterangan Promo (opsional)"
                   className="solap-mob-input"
                   value={paPaketDetail}
                   onChange={(e) => setPaPaketDetail(e.target.value)}
@@ -4993,7 +5136,7 @@ export const MobileAppShell: React.FC = () => {
               </button>
             </form>
 
-            {/* DAFTAR KARTU PROMO LTL / BUNDLING */}
+            {/* DAFTAR KARTU PROMO LTL */}
             <div className="solap-mob-subcard" style={{ display: "grid", gap: 7 }}>
               <div style={{ fontSize: 11.5, fontWeight: 800, color: "#ffffff" }}>
                 Daftar Kartu Promo ({paItems.length})

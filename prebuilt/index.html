@@ -3,6 +3,50 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
+    <script>
+      (function () {
+        if (typeof window !== "undefined") {
+          if (window.ResizeObserver) {
+            var NativeResizeObserver = window.ResizeObserver;
+            window.ResizeObserver = class ResizeObserver extends NativeResizeObserver {
+              constructor(callback) {
+                super(function (entries, observer) {
+                  window.requestAnimationFrame(function () {
+                    try {
+                      callback(entries, observer);
+                    } catch (err) {}
+                  });
+                });
+              }
+            };
+          }
+          window.addEventListener(
+            "error",
+            function (e) {
+              var msg = (e && (e.message || (e.error && e.error.message))) || "";
+              if (
+                typeof msg === "string" &&
+                (msg.indexOf("ResizeObserver loop") !== -1 ||
+                  (msg.indexOf("ResizeObserver") !== -1 && msg.indexOf("undelivered notifications") !== -1))
+              ) {
+                if (e.stopImmediatePropagation) e.stopImmediatePropagation();
+                if (e.stopPropagation) e.stopPropagation();
+                if (e.preventDefault) e.preventDefault();
+                return true;
+              }
+            },
+            true
+          );
+          window.addEventListener("unhandledrejection", function (e) {
+            var reason = (e && (e.reason && (e.reason.message || e.reason))) || "";
+            if (typeof reason === "string" && reason.indexOf("ResizeObserver") !== -1) {
+              if (e.preventDefault) e.preventDefault();
+              return true;
+            }
+          });
+        }
+      })();
+    </script>
     <title>SOLAP Cargo – Pengiriman Darat, Udara, Laut &amp; FTL</title>
     <meta
       name="description"

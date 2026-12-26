@@ -31,6 +31,16 @@ import {
   buildMovingSummary,
   normalizeMovingRecord,
 } from "./server/moving-engine.js";
+import {
+  buildPublicPushFeed,
+  detectAndDispatchAutoPush,
+  dispatchWebPush,
+  getPushSubscriberStats,
+  initWebPush,
+  removePushSubscription,
+  updateSubscriptionWatchlist,
+  upsertPushSubscription,
+} from "./server/push-engine.js";
 import type {
   ApprovalCategory,
   AuditLogRecord,
@@ -621,6 +631,7 @@ app.post("/api/store-data", verifySameOrigin, requireCeoAuth, (req, res) => {
   ensureErpDbContainers(newDb);
   syncEcosystemConnections(newDb);
   writeDb(newDb);
+  detectAndDispatchAutoPush(currentDb, newDb);
   res.json({ success: true, db: sanitizeDbForResponse(newDb, true) });
 });
 
@@ -710,6 +721,83 @@ app.get("/api/shipments/track/:code", trackLimiter, (req, res) => {
         }
       : null,
   });
+});
+
+// ================= WEB PUSH NOTIFICATIONS & AUTO FEED =================
+app.get("/api/push/vapid-public-key", (req, res) => {
+  res.setHeader("Cache-Control", "no-store");
+  const publicKey = initWebPush();
+  return res.json({ enabled: Boolean(publicKey), publicKey });
+});
+
+app.post("/api/push/subscribe", submitLimiter, (req, res) => {
+  const result = upsertPushSubscription(req.body || {});
+  if (!result.ok) {
+    return res.status(400).json({ error: result.error || "Gagal menyimpan langganan notifikasi." });
+  }
+  return res.json({ success: true, totalSubscribers: result.count || 0 });
+});
+
+app.post("/api/push/unsubscribe", (req, res) => {
+  removePushSubscription(req.body?.endpoint);
+  return res.json({ success: true });
+});
+
+app.post("/api/push/watchlist", trackLimiter, (req, res) => {
+  const ok = updateSubscriptionWatchlist(
+    req.body?.endpoint,
+    req.body?.watchedCodes,
+    req.body?.topics
+  );
+  return res.json({ success: true, updated: ok });
+});
+
+app.get("/api/push/feed", trackLimiter, (req, res) => {
+  res.setHeader("Cache-Control", "no-store");
+  const rawCodes = String(req.query.codes || "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const db = readDb();
+  return res.json(buildPublicPushFeed(db, rawCodes));
+});
+
+app.get("/api/company/push/stats", requireCeoAuth, (req, res) => {
+  res.setHeader("Cache-Control", "no-store");
+  return res.json(getPushSubscriberStats());
+});
+
+app.post("/api/company/push/broadcast", verifySameOrigin, requireCeoAuth, async (req, res) => {
+  const title = stripCtrl(req.body?.title || "Info Resmi SOLAP Cargo", 100);
+  const body = stripCtrl(req.body?.body || "", 260);
+  const kind = req.body?.kind === "promo" ? "promo" : "broadcast";
+  if (!body) {
+    return res.status(400).json({ error: "Isi pesan notifikasi wajib diisi." });
+  }
+  const db = readDb();
+  const list = Array.isArray(db.pushAnnouncements) ? db.pushAnnouncements : [];
+  const item = {
+    id: `NTF-${Date.now()}`,
+    kind,
+    title,
+    body,
+    createdAt: new Date().toISOString(),
+  };
+  db.pushAnnouncements = [item, ...list].slice(0, 15);
+  db.updatedAt = item.createdAt;
+  writeDb(db);
+
+  const stats = await dispatchWebPush(
+    (s) => (kind === "promo" ? s.topics?.promo !== false : true),
+    {
+      kind,
+      title,
+      body,
+      url: kind === "promo" ? "/?tab=promo" : "/",
+      tag: `solap-broadcast-${item.id}`,
+    }
+  );
+  return res.json({ success: true, item, ...stats });
 });
 
 // ================= SOLAP AI COMPANY ROUTES (CEO AUTH REQUIRED) =================
@@ -2148,7 +2236,12 @@ app.patch("/api/company/packing/:source/:id", verifySameOrigin, requireCeoAuth, 
   }
 
   list[idx] = updated;
-  db[source] = list;
+  const nextList = [...list];
+  const prevDbSnapshot = {
+    ...db,
+    [source]: list.map((it: any, i: number) => (i === idx ? existing : it)),
+  };
+  db[source] = nextList;
   ensureErpDbContainers(db);
   syncEcosystemConnections(db);
 
@@ -2164,6 +2257,7 @@ app.patch("/api/company/packing/:source/:id", verifySameOrigin, requireCeoAuth, 
   });
   db.updatedAt = nowIso;
   writeDb(db);
+  detectAndDispatchAutoPush(prevDbSnapshot, db);
   return res.json({
     success: true,
     record: updated,

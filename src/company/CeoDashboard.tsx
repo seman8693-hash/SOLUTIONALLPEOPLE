@@ -2,6 +2,7 @@ import React from "react";
 import {
   AlertTriangle,
   Bot,
+  Building2,
   CheckCircle2,
   Download,
   FileBarChart,
@@ -33,6 +34,7 @@ import {
   triggerEcosystemSync,
   type CompanyDbSlice,
 } from "./api";
+import { openCompanyProfileModal } from "./CompanyProfileModal";
 
 interface Props {
   db: CompanyDbSlice;
@@ -150,6 +152,14 @@ export function CeoDashboard({
           >
             <Bot size={15} />
             7 AI Executives
+          </button>
+          <button
+            type="button"
+            className="solap-cmp-btn solap-cmp-btn-green"
+            onClick={() => openCompanyProfileModal(db.company)}
+          >
+            <Building2 size={15} />
+            Company Profile (PDF)
           </button>
         </div>
       </div>
@@ -579,6 +589,14 @@ export function CeoDashboard({
           </button>
           <button type="button" className="solap-cmp-btn" onClick={() => onNavigate("reports")}>
             Laporan AI CEO &amp; Backup JSON
+          </button>
+          <button
+            type="button"
+            className="solap-cmp-btn solap-cmp-btn-primary"
+            onClick={() => openCompanyProfileModal(db.company)}
+          >
+            <Building2 size={14} />
+            Company Profile Resmi (Download PDF)
           </button>
         </div>
         {syncMsg ? (

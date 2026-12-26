@@ -1,6 +1,7 @@
 import React, { useMemo, useRef, useState } from "react";
 import {
   ArrowRightLeft,
+  Building2,
   CheckCircle2,
   ClipboardCheck,
   Download,
@@ -35,6 +36,7 @@ import type { MovingSummarySnapshot } from "../../server/moving-engine";
 import { PackingAutomationPanel } from "./PackingAutomationPanel";
 import { MovingManagementPanel } from "./MovingManagementPanel";
 import { openPrintCenter } from "./PrintCenterModal";
+import { openCompanyProfileModal } from "./CompanyProfileModal";
 import { fromOrder } from "./print-engine";
 import {
   convertQuotationToOrder,
@@ -2668,6 +2670,14 @@ export function BusinessModules({
             <FileBarChart size={14} />
             Laporan Mingguan AI CEO
           </button>
+          <button
+            type="button"
+            className="solap-cmp-btn solap-cmp-btn-green"
+            onClick={() => openCompanyProfileModal(db.company)}
+          >
+            <Building2 size={14} />
+            Company Profile (PDF)
+          </button>
         </div>
       </div>
 
@@ -2719,6 +2729,14 @@ export function BusinessModules({
           >
             <Upload size={15} />
             Pulihkan dari File Backup JSON
+          </button>
+          <button
+            type="button"
+            className="solap-cmp-btn solap-cmp-btn-green"
+            onClick={() => openCompanyProfileModal(db.company)}
+          >
+            <Building2 size={15} />
+            Buka &amp; Download Company Profile (PDF)
           </button>
         </div>
       </div>

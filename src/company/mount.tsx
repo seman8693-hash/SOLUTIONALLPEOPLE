@@ -2,6 +2,49 @@ import React, { useCallback, useEffect, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { ShieldAlert, LogIn, RefreshCw } from "lucide-react";
 import "./company.css";
+
+// Prevent benign ResizeObserver loop notification exceptions from surfacing
+if (typeof window !== "undefined") {
+  try {
+    if (window.ResizeObserver) {
+      const NativeResizeObserver = window.ResizeObserver;
+      window.ResizeObserver = class ResizeObserver extends NativeResizeObserver {
+        constructor(callback: ResizeObserverCallback) {
+          super((entries, observer) => {
+            window.requestAnimationFrame(() => {
+              try {
+                callback(entries, observer);
+              } catch {}
+            });
+          });
+        }
+      };
+    }
+    window.addEventListener(
+      "error",
+      (e: ErrorEvent) => {
+        const msg = e?.message || (e as any)?.error?.message || "";
+        if (
+          typeof msg === "string" &&
+          (msg.includes("ResizeObserver loop") ||
+            (msg.includes("ResizeObserver") && msg.includes("undelivered notifications")))
+        ) {
+          e.stopImmediatePropagation?.();
+          e.stopPropagation?.();
+          e.preventDefault?.();
+          return true;
+        }
+      },
+      true
+    );
+    window.addEventListener("unhandledrejection", (e: PromiseRejectionEvent) => {
+      const reason = e?.reason?.message || String(e?.reason || "");
+      if (typeof reason === "string" && reason.includes("ResizeObserver")) {
+        e.preventDefault?.();
+      }
+    });
+  } catch {}
+}
 import { fetchCompanyState, type CompanyStateResponse } from "./api";
 import { CeoDashboard } from "./CeoDashboard";
 import { ExecutiveCenter } from "./ExecutiveCenter";
@@ -10,6 +53,8 @@ import { BusinessModules } from "./BusinessModules";
 import { MiniErpWorkspace } from "./MiniErpWorkspace";
 import { GlobalPrintCenterHost } from "./PrintCenterModal";
 import { GlobalProofModalHost } from "./TrackingProofModal";
+import { GlobalCompanyProfileHost } from "./CompanyProfileModal";
+import { GlobalNotificationHost } from "./NotificationCenterModal";
 import { PwaWidget } from "./PwaWidget";
 import { MobileAppShell } from "./MobileAppShell";
 
@@ -216,6 +261,8 @@ function ensureGlobalPrintHost() {
       <MobileAppShell />
       <GlobalPrintCenterHost />
       <GlobalProofModalHost />
+      <GlobalCompanyProfileHost />
+      <GlobalNotificationHost />
       <PwaWidget />
     </>
   );

@@ -1,4 +1,4 @@
-const CACHE_NAME = "solap-pwa-v1";
+const CACHE_NAME = "solap-pwa-v2";
 const PRECACHE_URLS = [
   "/manifest.webmanifest",
   "/pwa-192x192.png",
@@ -120,4 +120,102 @@ self.addEventListener("fetch", (event) => {
   }
 
   event.respondWith(networkFirst(request, false));
+});
+
+function buildNotificationOptions(payload) {
+  const kind = String(payload?.kind || "info");
+  const code = String(payload?.code || "").trim();
+  const targetUrl = String(payload?.url || (code ? `/?track=${encodeURIComponent(code)}` : "/"));
+  return {
+    body: String(payload?.body || "Ada informasi promo & kiriman terbaru dari SOLAP Cargo."),
+    icon: "/pwa-192x192.png",
+    badge: "/pwa-192x192.png",
+    tag: String(payload?.tag || `solap-${kind}-${code || "general"}`),
+    renotify: true,
+    vibrate: [180, 70, 180],
+    requireInteraction: kind === "shipment" || Boolean(payload?.requireInteraction),
+    data: {
+      url: targetUrl,
+      kind,
+      code,
+      ts: Date.now(),
+    },
+    actions: [
+      {
+        action: "open",
+        title: kind === "promo" ? "Lihat Promo" : code ? "Lacak Kiriman" : "Buka Aplikasi",
+      },
+    ],
+  };
+}
+
+self.addEventListener("push", (event) => {
+  let payload = {
+    title: "SOLAP Cargo",
+    body: "Ada pembaruan promo & kiriman terbaru untuk Anda.",
+    kind: "info",
+  };
+  try {
+    if (event.data) {
+      const text = event.data.text();
+      try {
+        const parsed = JSON.parse(text);
+        if (parsed && typeof parsed === "object") {
+          payload = { ...payload, ...parsed };
+        }
+      } catch {
+        if (text) payload.body = text;
+      }
+    }
+  } catch {}
+
+  const title = String(payload.title || "SOLAP Cargo");
+  event.waitUntil(self.registration.showNotification(title, buildNotificationOptions(payload)));
+});
+
+self.addEventListener("message", (event) => {
+  const msg = event.data;
+  if (!msg || typeof msg !== "object") return;
+  if (msg.type === "SKIP_WAITING") {
+    self.skipWaiting();
+    return;
+  }
+  if (msg.type === "SOLAP_SHOW_NOTIFICATION" && msg.payload) {
+    const payload = msg.payload;
+    const title = String(payload.title || "SOLAP Cargo");
+    event.waitUntil(
+      self.registration.showNotification(title, buildNotificationOptions(payload)).catch(() => {})
+    );
+  }
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const data = event.notification.data || {};
+  const targetUrl = String(data.url || "/");
+  event.waitUntil(
+    self.clients
+      .matchAll({ type: "window", includeUncontrolled: true })
+      .then((clientList) => {
+        for (const client of clientList) {
+          if ("focus" in client) {
+            client.focus();
+            try {
+              client.postMessage({
+                type: "SOLAP_NOTIFICATION_CLICK",
+                kind: data.kind || "info",
+                code: data.code || "",
+                url: targetUrl,
+              });
+            } catch {}
+            return client;
+          }
+        }
+        if (self.clients.openWindow) {
+          return self.clients.openWindow(targetUrl);
+        }
+        return undefined;
+      })
+      .catch(() => {})
+  );
 });
