@@ -54,6 +54,7 @@ import { MiniErpWorkspace } from "./MiniErpWorkspace";
 import { GlobalPrintCenterHost } from "./PrintCenterModal";
 import { GlobalProofModalHost } from "./TrackingProofModal";
 import { GlobalCompanyProfileHost } from "./CompanyProfileModal";
+import { PublicComproDock } from "./PublicComproDock";
 import { GlobalNotificationHost } from "./NotificationCenterModal";
 import { PwaWidget } from "./PwaWidget";
 import { MobileAppShell } from "./MobileAppShell";
@@ -262,6 +263,7 @@ function ensureGlobalPrintHost() {
       <GlobalPrintCenterHost />
       <GlobalProofModalHost />
       <GlobalCompanyProfileHost />
+      <PublicComproDock />
       <GlobalNotificationHost />
       <PwaWidget />
     </>

@@ -1385,3 +1385,23 @@ html.solap-mobile-shell-on body {
   box-shadow: 0 2px 8px rgba(2, 132, 199, 0.35);
 }
 
+.solap-split-grid > div {
+  min-width: 0;
+  min-height: 0;
+}
+
+@media print {
+  .solap-compro-viewonly > * {
+    display: none !important;
+  }
+  .solap-compro-viewonly::before {
+    content: "Akses cetak Company Profile hanya tersedia untuk Admin / CEO atau dengan izin resmi Admin.";
+    display: block !important;
+    font-family: system-ui, -apple-system, sans-serif;
+    font-size: 16px;
+    font-weight: 800;
+    color: #072947;
+    text-align: center;
+    padding: 48px 20px;
+  }
+}

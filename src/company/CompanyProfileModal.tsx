@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { Building2, CheckCircle2, Columns, Download, Edit3, Eye, Play, Printer, Save, X } from "lucide-react";
+import { Building2, CheckCircle2, Columns, Download, Edit3, Eye, Lock, Play, Printer, Save, X } from "lucide-react";
 import {
   buildCompanyProfileHtml,
   downloadCompanyProfilePdf,
@@ -9,6 +9,7 @@ import {
 } from "./company-profile-pdf";
 import { triggerIframePrint } from "./print-engine";
 import { SolapVideoDemoPlayer } from "./CompanyVideoDemo";
+import { CompanyProfilePreview } from "./CompanyProfilePreview";
 
 declare global {
   interface Window {
@@ -22,9 +23,18 @@ export function openCompanyProfileModal(dbCompany?: Record<string, any>) {
   }
 }
 
+function readCloudIsAdmin(): boolean {
+  try {
+    return Boolean((window as any).__SOLAP_CLOUD?.getState?.()?.isAdmin);
+  } catch {
+    return false;
+  }
+}
+
 export function GlobalCompanyProfileHost() {
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState<"split" | "preview" | "demo" | "edit">("split");
+  const [isAdmin, setIsAdmin] = useState<boolean>(() => readCloudIsAdmin());
   const [profile, setProfile] = useState<CompanyProfileData>(() => loadCompanyProfileData());
   const [misiText, setMisiText] = useState("");
   const [keunggulanText, setKeunggulanText] = useState("");
@@ -34,8 +44,27 @@ export function GlobalCompanyProfileHost() {
   const [statusMsg, setStatusMsg] = useState<{ type: "ok" | "err"; text: string } | null>(null);
 
   useEffect(() => {
+    const syncAuth = () => {
+      const adm = readCloudIsAdmin();
+      setIsAdmin(adm);
+      if (!adm) {
+        setTab((prev) => (prev === "edit" ? "split" : prev));
+      }
+    };
+    const syncPerm = () => {
+      const loaded = loadCompanyProfileData();
+      setProfile((prev) => ({
+        ...prev,
+        allowCustomerExport: loaded.allowCustomerExport,
+      }));
+    };
+    window.addEventListener("solap-cloud-auth-changed", syncAuth);
+    window.addEventListener("solap-compro-perm-changed", syncPerm);
+    window.addEventListener("solap-cloud-hydrated", syncPerm);
     window.__SOLAP_OPEN_COMPANY_PROFILE = (dbCompany?: Record<string, any>) => {
       const loaded = loadCompanyProfileData(dbCompany);
+      const adm = readCloudIsAdmin();
+      setIsAdmin(adm);
       setProfile(loaded);
       setMisiText(loaded.misi.join("\n"));
       setKeunggulanText(loaded.keunggulan.join("\n"));
@@ -59,6 +88,9 @@ export function GlobalCompanyProfileHost() {
       } catch {}
     };
     return () => {
+      window.removeEventListener("solap-cloud-auth-changed", syncAuth);
+      window.removeEventListener("solap-compro-perm-changed", syncPerm);
+      window.removeEventListener("solap-cloud-hydrated", syncPerm);
       delete window.__SOLAP_OPEN_COMPANY_PROFILE;
     };
   }, []);
@@ -78,14 +110,45 @@ export function GlobalCompanyProfileHost() {
     [profile, misiText, keunggulanText]
   );
 
-  const previewHtml = useMemo(() => {
-    if (!open || (tab !== "preview" && tab !== "split")) return "";
-    return buildCompanyProfileHtml(currentProfile);
-  }, [open, tab, currentProfile, liveSyncTick]);
+  const canExport = isAdmin || Boolean(currentProfile.allowCustomerExport);
+
+  useEffect(() => {
+    if (!open || canExport) return;
+    const blockKeys = (e: KeyboardEvent) => {
+      const k = (e.key || "").toLowerCase();
+      if ((e.ctrlKey || e.metaKey) && (k === "p" || k === "s")) {
+        e.preventDefault();
+        setStatusMsg({
+          type: "err",
+          text: "Cetak & unduh Company Profile hanya tersedia untuk Admin / CEO atau dengan izin Admin.",
+        });
+      }
+    };
+    window.addEventListener("keydown", blockKeys, true);
+    return () => window.removeEventListener("keydown", blockKeys, true);
+  }, [open, canExport]);
 
   if (!open) return null;
 
+  function handlePrint() {
+    if (!canExport) {
+      setStatusMsg({
+        type: "err",
+        text: "Akses cetak dikunci. Hanya Admin / CEO atau pelanggan dengan izin Admin yang dapat mencetak.",
+      });
+      return;
+    }
+    triggerIframePrint(buildCompanyProfileHtml(currentProfile, { viewOnly: false }));
+  }
+
   async function handleDownloadPdf() {
+    if (!canExport) {
+      setStatusMsg({
+        type: "err",
+        text: "Akses unduh dikunci. Hanya Admin / CEO atau pelanggan dengan izin Admin yang dapat mengunduh PDF.",
+      });
+      return;
+    }
     setDownloading(true);
     setStatusMsg(null);
     try {
@@ -106,6 +169,14 @@ export function GlobalCompanyProfileHost() {
 
   async function handleSaveProfile(e: React.FormEvent) {
     e.preventDefault();
+    if (!isAdmin || !readCloudIsAdmin()) {
+      setStatusMsg({
+        type: "err",
+        text: "Hanya Admin / CEO resmi yang dapat mengubah Company Profile.",
+      });
+      setTab("split");
+      return;
+    }
     setSaving(true);
     setStatusMsg(null);
     try {
@@ -186,7 +257,7 @@ export function GlobalCompanyProfileHost() {
             <div style={{ minWidth: 0 }}>
               <div style={{ fontSize: 15, fontWeight: 800 }}>Company Profile Resmi SOLAP (PDF)</div>
               <div style={{ fontSize: 11.5, color: "#cbd5e1", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                {currentProfile.nama} • Siap dibagikan ke Klien &amp; Tender Perusahaan
+                {currentProfile.nama} · {isAdmin ? "Mode Admin (Edit, Cetak & Unduh)" : canExport ? "Mode Izin Admin (Lihat, Cetak & Unduh)" : "Mode Lihat Saja · Cetak & Unduh Dikunci"}
               </div>
             </div>
           </div>
@@ -250,60 +321,82 @@ export function GlobalCompanyProfileHost() {
               <Play size={14} />
               Video Demo Interaktif
             </button>
-            <button
-              type="button"
-              onClick={() => setTab("edit")}
-              className={`solap-tab-btn ${tab === "edit" ? "active" : ""}`}
-            >
-              <Edit3 size={14} />
-              Edit Data Profil &amp; Legalitas
-            </button>
+            {isAdmin && (
+              <button
+                type="button"
+                onClick={() => setTab("edit")}
+                className={`solap-tab-btn ${tab === "edit" ? "active" : ""}`}
+              >
+                <Edit3 size={14} />
+                Edit Data Profil &amp; Legalitas
+              </button>
+            )}
           </div>
 
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            <button
-              type="button"
-              onClick={() => triggerIframePrint(buildCompanyProfileHtml(currentProfile))}
+          {canExport ? (
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              <button
+                type="button"
+                onClick={handlePrint}
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 6,
+                  padding: "8px 14px",
+                  borderRadius: 9,
+                  fontSize: 12,
+                  fontWeight: 700,
+                  cursor: "pointer",
+                  border: "1px solid #cbd5e1",
+                  background: "#ffffff",
+                  color: "#072947",
+                }}
+              >
+                <Printer size={14} />
+                Cetak A4
+              </button>
+              <button
+                type="button"
+                disabled={downloading}
+                onClick={handleDownloadPdf}
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 6,
+                  padding: "8px 16px",
+                  borderRadius: 9,
+                  fontSize: 12.5,
+                  fontWeight: 800,
+                  cursor: downloading ? "wait" : "pointer",
+                  border: 0,
+                  background: "linear-gradient(180deg, #f59e0b 0%, #d97706 100%)",
+                  color: "#ffffff",
+                  boxShadow: "0 4px 12px rgba(217, 119, 6, 0.28)",
+                }}
+              >
+                <Download size={15} />
+                {downloading ? "Membuat PDF..." : "Unduh Company Profile (.PDF)"}
+              </button>
+            </div>
+          ) : (
+            <div
               style={{
                 display: "inline-flex",
                 alignItems: "center",
                 gap: 6,
-                padding: "8px 14px",
-                borderRadius: 9,
-                fontSize: 12,
+                padding: "6px 12px",
+                borderRadius: 8,
+                fontSize: 11.5,
                 fontWeight: 700,
-                cursor: "pointer",
+                background: "#f1f5f9",
                 border: "1px solid #cbd5e1",
-                background: "#ffffff",
-                color: "#072947",
+                color: "#475569",
               }}
             >
-              <Printer size={14} />
-              Cetak A4
-            </button>
-            <button
-              type="button"
-              disabled={downloading}
-              onClick={handleDownloadPdf}
-              style={{
-                display: "inline-flex",
-                alignItems: "center",
-                gap: 6,
-                padding: "8px 16px",
-                borderRadius: 9,
-                fontSize: 12.5,
-                fontWeight: 800,
-                cursor: downloading ? "wait" : "pointer",
-                border: 0,
-                background: "linear-gradient(180deg, #f59e0b 0%, #d97706 100%)",
-                color: "#ffffff",
-                boxShadow: "0 4px 12px rgba(217, 119, 6, 0.28)",
-              }}
-            >
-              <Download size={15} />
-              {downloading ? "Membuat PDF..." : "Unduh Company Profile (.PDF)"}
-            </button>
-          </div>
+              <Lock size={13} />
+              Lihat Saja · Cetak &amp; Unduh Khusus Admin
+            </div>
+          )}
         </div>
 
         {statusMsg && (
@@ -342,6 +435,8 @@ export function GlobalCompanyProfileHost() {
                   border: "1px solid #cbd5e1",
                   boxShadow: "0 4px 14px rgba(0,0,0,0.06)",
                   height: "100%",
+                  minHeight: 0,
+                  minWidth: 0,
                 }}
               >
                 <div
@@ -352,44 +447,40 @@ export function GlobalCompanyProfileHost() {
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "space-between",
+                    gap: 8,
                     fontSize: 12,
                     fontWeight: 700,
                     color: "#0f172a",
+                    flexShrink: 0,
                   }}
                 >
                   <span style={{ display: "flex", alignItems: "center", gap: 7 }}>
                     <Eye size={14} color="#0b5d94" />
                     Dokumen A4 Company Profile Resmi
                   </span>
-                  <span style={{ fontSize: 11, color: "#64748b", fontWeight: 600 }}>
-                    8 Halaman A4 • Multi-Moda
+                  <span style={{ fontSize: 11, color: "#64748b", fontWeight: 600, whiteSpace: "nowrap" }}>
+                    5 Halaman A4 · {canExport ? "Admin" : "Lihat Saja"}
                   </span>
                 </div>
-                <iframe
-                  title="Preview Company Profile SOLAP"
-                  srcDoc={previewHtml}
-                  style={{ width: "100%", flex: 1, border: 0, display: "block" }}
-                />
+                <div style={{ flex: 1, minHeight: 0, overflow: "hidden" }}>
+                  <CompanyProfilePreview profile={currentProfile} viewOnly={!canExport} />
+                </div>
               </div>
 
               {/* Right Column: Interactive Video Demo Walkthrough Player */}
-              <div style={{ height: "100%", overflow: "hidden", borderRadius: 14 }}>
+              <div style={{ height: "100%", minHeight: 0, minWidth: 0, overflow: "hidden", borderRadius: 14 }}>
                 <SolapVideoDemoPlayer compact={true} onOpenPdf={() => setTab("preview")} />
               </div>
             </div>
           ) : tab === "preview" ? (
             <div style={{ background: "#ffffff", borderRadius: 14, overflow: "hidden", border: "1px solid #cbd5e1", height: "74vh", boxShadow: "0 6px 18px rgba(7, 41, 71, 0.08)" }}>
-              <iframe
-                title="Preview Company Profile SOLAP"
-                srcDoc={previewHtml}
-                style={{ width: "100%", height: "100%", border: 0, display: "block" }}
-              />
+              <CompanyProfilePreview profile={currentProfile} viewOnly={!canExport} />
             </div>
           ) : tab === "demo" ? (
             <div style={{ height: "74vh", borderRadius: 14, overflow: "hidden", boxShadow: "0 6px 18px rgba(7, 41, 71, 0.12)" }}>
               <SolapVideoDemoPlayer compact={false} onOpenPdf={() => setTab("preview")} />
             </div>
-          ) : (
+          ) : tab === "edit" && isAdmin ? (
             <form
               onSubmit={handleSaveProfile}
               style={{
@@ -554,6 +645,36 @@ export function GlobalCompanyProfileHost() {
                 </div>
               </div>
 
+              <label
+                style={{
+                  display: "flex",
+                  alignItems: "flex-start",
+                  gap: 10,
+                  padding: "10px 12px",
+                  borderRadius: 10,
+                  border: "1px solid #cbd5e1",
+                  background: "#f8fafc",
+                  cursor: "pointer",
+                }}
+              >
+                <input
+                  type="checkbox"
+                  checked={Boolean(profile.allowCustomerExport)}
+                  onChange={(e) =>
+                    setProfile({ ...profile, allowCustomerExport: e.target.checked })
+                  }
+                  style={{ marginTop: 2, width: 16, height: 16 }}
+                />
+                <span>
+                  <span style={{ display: "block", fontSize: 12.5, fontWeight: 800, color: "#0f172a" }}>
+                    Izinkan Pelanggan Cetak &amp; Unduh PDF
+                  </span>
+                  <span style={{ display: "block", fontSize: 11, color: "#64748b", marginTop: 2 }}>
+                    Default nonaktif. Jika mati, tombol Cetak dan Unduh disembunyikan untuk pelanggan dan hanya Admin/CEO yang memiliki akses.
+                  </span>
+                </span>
+              </label>
+
               <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
                 <button
                   type="submit"
@@ -577,7 +698,7 @@ export function GlobalCompanyProfileHost() {
                 </button>
               </div>
             </form>
-          )}
+          ) : null}
         </div>
       </div>
     </div>

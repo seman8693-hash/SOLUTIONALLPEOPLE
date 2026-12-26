@@ -18,6 +18,7 @@ export interface CompanyProfileData {
   misi: string[];
   keunggulan: string[];
   pimpinan: string;
+  allowCustomerExport?: boolean;
 }
 
 export interface ProfileFleetRow {
@@ -120,6 +121,12 @@ export function loadCompanyProfileData(dbCompany?: Record<string, any>): Company
       Array.isArray(savedProf.keunggulan) && savedProf.keunggulan.length > 0
         ? savedProf.keunggulan.filter(Boolean)
         : DEFAULT_COMPANY_PROFILE.keunggulan,
+    allowCustomerExport:
+      typeof dbCompany?.allowCustomerExport === "boolean"
+        ? dbCompany.allowCustomerExport
+        : typeof savedProf.allowCustomerExport === "boolean"
+          ? savedProf.allowCustomerExport
+          : Boolean(co.allowCustomerExport),
   };
 }
 
@@ -214,12 +221,14 @@ export async function saveCompanyProfileSynced(profile: CompanyProfileData): Pro
     wa: profile.wa.slice(0, 40),
     email: profile.email.slice(0, 120),
     bank: profile.bank.slice(0, 200),
+    allowCustomerExport: Boolean(profile.allowCustomerExport),
   };
 
   try {
     const prev = readLocalJson<Record<string, any>>("sap_company_v2", {});
     localStorage.setItem("sap_company_v2", JSON.stringify({ ...prev, ...companySlice }));
     window.dispatchEvent(new CustomEvent("solap-cloud-hydrated"));
+    window.dispatchEvent(new CustomEvent("solap-compro-perm-changed"));
   } catch {}
 
   let serverSynced = false;
@@ -394,8 +403,19 @@ export async function generateCompanyProfilePdf(profile: CompanyProfileData): Pr
   const pageH = 297;
   const margin = 15;
   const contentW = pageW - margin * 2;
-  const totalPages = 8;
+  const totalPages = 5;
   const todayStr = new Date().toLocaleDateString("id-ID", { day: "2-digit", month: "long", year: "numeric" });
+
+  const drawSectionBanner = (img: string | null, bxPos: number, byPos: number, bw: number, bh: number) => {
+    doc.setFillColor(226, 236, 245);
+    doc.roundedRect(bxPos, byPos, bw, bh, 3, 3, "F");
+    if (img) {
+      doc.addImage(img, "JPEG", bxPos, byPos, bw, bh);
+    }
+    doc.setDrawColor(203, 213, 225);
+    doc.setLineWidth(0.3);
+    doc.roundedRect(bxPos, byPos, bw, bh, 3, 3, "S");
+  };
 
   const drawFooter = (pageNum: number) => {
     doc.setDrawColor(215, 228, 240);
@@ -679,7 +699,9 @@ export async function generateCompanyProfilePdf(profile: CompanyProfileData): Pr
   /* ================= HALAMAN 2: TENTANG, VISI & MISI, IDENTITAS ================= */
   doc.addPage();
   drawSubHeader(profile.nama, "Tentang Perusahaan, Visi Misi & Identitas Resmi");
-  let y = 34;
+  let y = 30;
+  drawSectionBanner(aboutImgData, margin, y, contentW, 44);
+  y += 50;
 
   // Section 1: Ringkasan Eksekutif / Tentang Kami
   doc.setFont("helvetica", "bold");
@@ -805,7 +827,9 @@ export async function generateCompanyProfilePdf(profile: CompanyProfileData): Pr
   /* ================= HALAMAN 3: LAYANAN, ARMADA FTL & PACKING ================= */
   doc.addPage();
   drawSubHeader(profile.nama, "Layanan Bisnis, Spesifikasi Armada FTL & Standar Packing");
-  y = 33;
+  y = 30;
+  drawSectionBanner(fleetImgData, margin, y, contentW, 40);
+  y += 46;
 
   doc.setFont("helvetica", "bold");
   doc.setFontSize(11);
@@ -920,8 +944,10 @@ export async function generateCompanyProfilePdf(profile: CompanyProfileData): Pr
 
   /* ================= HALAMAN 4: ALUR TRACKING, RUTE & KONTAK RESMI ================= */
   doc.addPage();
-  drawSubHeader(profile.nama, "Sistem Tracking 8-Tahap, Jangkauan Rute & Kontak Resmi");
-  y = 33;
+  drawSubHeader(profile.nama, "Sistem Tracking 8-Tahap, Jangkauan Rute & Keunggulan");
+  y = 30;
+  drawSectionBanner(routesImgData, margin, y, contentW, 42);
+  y += 48;
 
   doc.setFont("helvetica", "bold");
   doc.setFontSize(11);
@@ -1031,22 +1057,46 @@ export async function generateCompanyProfilePdf(profile: CompanyProfileData): Pr
     }
   }
 
-  // Official Contact & Signature Card at bottom of Page 4
-  const sigY = Math.max(y + 4, 214);
-  doc.setFillColor(244, 248, 252);
-  doc.setDrawColor(11, 93, 148);
-  doc.setLineWidth(0.5);
-  doc.roundedRect(margin, sigY, contentW, 56, 3, 3, "FD");
+  drawFooter(4);
+
+  /* ================= HALAMAN 5: KEMITRAAN, APRESIASI & PENUTUP ================= */
+  doc.addPage();
+  drawSubHeader(profile.nama, "Kemitraan, Apresiasi & Kontak Resmi");
+  y = 31;
+  drawSectionBanner(thanksImgData, margin, y, contentW, 92);
+  y += 100;
 
   doc.setFont("helvetica", "bold");
-  doc.setFontSize(10);
+  doc.setFontSize(16);
   doc.setTextColor(7, 41, 71);
-  doc.text("HUBUNGI KAMI UNTUK PENAWARAN & KERJA SAMA", margin + 5, sigY + 8);
+  doc.text("Terima Kasih Atas Kepercayaan Anda", pageW / 2, y, { align: "center" });
+  y += 7;
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(9.8);
+  doc.setTextColor(51, 65, 85);
+  const thanksText = doc.splitTextToSize(
+    `Kami berkomitmen menjadi mitra pengiriman logistik cargo darat, kapal laut, udara, charter truk FTL, pindahan, packing standar industri, dan pengadaan perlengkapan K3 terbaik bagi bisnis, UMKM, korporasi, serta perorangan di seluruh Indonesia.`,
+    contentW - 14
+  );
+  doc.text(thanksText, pageW / 2, y, { align: "center" });
+  y += thanksText.length * 5 + 8;
+
+  // Contact & Signature Card
+  const p5SigY = Math.max(y, 170);
+  doc.setFillColor(7, 41, 71);
+  doc.roundedRect(margin, p5SigY, contentW, 74, 4, 4, "F");
+  doc.setFillColor(245, 158, 11);
+  doc.rect(margin, p5SigY, contentW, 2, "F");
+
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(10.5);
+  doc.setTextColor(253, 230, 138);
+  doc.text("HUBUNGI KAMI UNTUK PENAWARAN & KERJA SAMA", margin + 6, p5SigY + 11);
 
   doc.setFont("helvetica", "normal");
   doc.setFontSize(8.8);
-  doc.setTextColor(30, 41, 59);
-  const contactLines = doc.splitTextToSize(
+  doc.setTextColor(241, 245, 249);
+  const p5Contact = doc.splitTextToSize(
     `Perusahaan : ${profile.nama}\n` +
       `Alamat     : ${profile.alamat}\n` +
       `Hub Ops    : ${profile.hubOperasional}\n` +
@@ -1056,26 +1106,25 @@ export async function generateCompanyProfilePdf(profile: CompanyProfileData): Pr
       `Rekening   : ${profile.bank}`,
     112
   );
-  doc.text(contactLines, margin + 5, sigY + 15);
+  doc.text(p5Contact, margin + 6, p5SigY + 20);
 
-  // Signature box right
-  const sigBoxX = margin + 122;
+  const p5SigX = margin + 122;
   doc.setFont("helvetica", "normal");
   doc.setFontSize(8.2);
-  doc.setTextColor(82, 106, 130);
-  doc.text(`Diterbitkan: ${todayStr}`, sigBoxX, sigY + 15);
+  doc.setTextColor(203, 213, 225);
+  doc.text(`Diterbitkan: ${todayStr}`, p5SigX, p5SigY + 20);
   doc.setDrawColor(148, 163, 184);
-  doc.line(sigBoxX, sigY + 39, margin + contentW - 6, sigY + 39);
+  doc.line(p5SigX, p5SigY + 48, margin + contentW - 6, p5SigY + 48);
   doc.setFont("helvetica", "bold");
-  doc.setFontSize(8.8);
-  doc.setTextColor(7, 41, 71);
-  doc.text(profile.pimpinan || "CEO Solution All People", sigBoxX, sigY + 44);
+  doc.setFontSize(9);
+  doc.setTextColor(253, 230, 138);
+  doc.text(profile.pimpinan || "CEO Solution All People", p5SigX, p5SigY + 54);
   doc.setFont("helvetica", "normal");
   doc.setFontSize(7.8);
-  doc.setTextColor(82, 106, 130);
-  doc.text(profile.nama, sigBoxX, sigY + 49);
+  doc.setTextColor(226, 232, 240);
+  doc.text(profile.nama, p5SigX, p5SigY + 59);
 
-  drawFooter(4);
+  drawFooter(5);
   return doc;
 }
 
@@ -1099,11 +1148,68 @@ function esc(v: unknown): string {
     .replace(/"/g, "&quot;");
 }
 
-export function buildCompanyProfileHtml(profile: CompanyProfileData): string {
+export function buildCompanyProfileHtml(
+  profile: CompanyProfileData,
+  options?: { viewOnly?: boolean }
+): string {
+  const viewOnly = Boolean(options?.viewOnly);
   const fleets = collectFleetRows();
   const rates = collectRouteRateRows();
   const showcase = collectShowcaseLists();
   const todayStr = new Date().toLocaleDateString("id-ID", { day: "2-digit", month: "long", year: "numeric" });
+
+  const viewOnlyCss = viewOnly
+    ? `
+  body { user-select: none; -webkit-user-select: none; -moz-user-select: none; }
+  img { pointer-events: none; -webkit-user-drag: none; }
+  .solap-viewonly-wm {
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    pointer-events: none;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .solap-viewonly-wm span {
+    transform: rotate(-28deg);
+    font-size: 28px;
+    font-weight: 900;
+    letter-spacing: .12em;
+    color: rgba(7, 41, 71, 0.06);
+    text-align: center;
+    white-space: nowrap;
+  }
+  @media print {
+    body > * { display: none !important; }
+    body::before {
+      content: "Akses cetak Company Profile hanya untuk Admin / CEO atau dengan izin resmi Admin.";
+      display: block !important;
+      font-family: "Segoe UI", Arial, sans-serif;
+      font-size: 16px;
+      font-weight: 800;
+      color: #072947;
+      text-align: center;
+      padding: 80px 24px;
+    }
+  }`
+    : "";
+
+  const viewOnlyScript = viewOnly
+    ? `<script>
+  document.addEventListener('contextmenu', function(e){ e.preventDefault(); });
+  document.addEventListener('copy', function(e){ e.preventDefault(); });
+  document.addEventListener('cut', function(e){ e.preventDefault(); });
+  document.addEventListener('dragstart', function(e){ e.preventDefault(); });
+  document.addEventListener('keydown', function(e){
+    var k = (e.key || '').toLowerCase();
+    if ((e.ctrlKey || e.metaKey) && (k === 'p' || k === 's' || k === 'c' || k === 'u')) {
+      e.preventDefault();
+    }
+  });
+</script>`
+    : "";
 
   return `<!doctype html><html lang="id"><head><meta charset="utf-8">
 <title>Company Profile - ${esc(profile.nama)}</title>
@@ -1120,6 +1226,7 @@ export function buildCompanyProfileHtml(profile: CompanyProfileData): string {
     print-color-adjust: exact;
     -webkit-print-color-adjust: exact;
   }
+  ${viewOnlyCss}
   .cover-page {
     position: relative;
     overflow: hidden;
@@ -1357,8 +1464,17 @@ export function buildCompanyProfileHtml(profile: CompanyProfileData): string {
     box-shadow: 0 3px 0 #9a3412;
     letter-spacing: .05em;
   }
+  .a4-page {
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-radius: 14px;
+    padding: 16px;
+    margin-bottom: 16px;
+    box-shadow: 0 6px 18px rgba(7, 41, 71, 0.06);
+  }
   @media print {
-    .cover-page { page-break-after: always; }
+    .cover-page, .a4-page { page-break-after: always; border: 0; box-shadow: none; padding: 0; margin-bottom: 0; }
+    .a4-page:last-child { page-break-after: auto; }
   }
   .sec-title { font-size: 13px; font-weight: 900; color: #072947; border-bottom: 2px solid #0b5d94; padding-bottom: 3px; margin: 16px 0 8px; text-transform: uppercase; }
   .grid4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 10px 0 14px; }
@@ -1522,6 +1638,18 @@ export function buildCompanyProfileHtml(profile: CompanyProfileData): string {
       ${showcase.partners.length ? `<div style="margin-top:6px"><strong>Mitra Pengiriman:</strong> ${esc(showcase.partners.join(", "))}</div>` : ""}
       ${showcase.clients.length ? `<div style="margin-top:3px"><strong>Klien:</strong> ${esc(showcase.clients.join(", "))}</div>` : ""}
     </div>
+  </div>
+
+  <div class="a4-page">
+    <div style="border-radius:14px;overflow:hidden;margin-bottom:14px;box-shadow:0 8px 20px rgba(2,22,44,0.22)">
+      <img src="/assets/solap_page8_thanks_1798285320809.jpg" alt="Kemitraan dan Apresiasi Solution All People (SOLAP)" style="width:100%;height:190px;object-fit:cover;display:block" referrerpolicy="no-referrer" />
+    </div>
+    <div style="text-align:center;margin-bottom:14px">
+      <div style="font-size:19px;font-weight:900;color:#072947;margin-bottom:4px">Terima Kasih Atas Kepercayaan Anda</div>
+      <p style="margin:0 auto;max-width:560px;color:#475569;font-size:11.5px">
+        Solution All People (SOLAP) siap menjadi mitra pengiriman logistik cargo darat, kapal laut, udara, charter armada FTL, packing standar industri, dan pengadaan perlengkapan K3 untuk bisnis maupun perorangan di seluruh Indonesia.
+      </p>
+    </div>
 
     <div class="contact-card">
       <div style="font-size:10.5px;line-height:1.55">
@@ -1540,5 +1668,7 @@ export function buildCompanyProfileHtml(profile: CompanyProfileData): string {
       </div>
     </div>
   </div>
+  ${viewOnly ? `<div class="solap-viewonly-wm" aria-hidden="true"><span>LIHAT SAJA • KHUSUS ADMIN / CEO</span></div>` : ""}
+  ${viewOnlyScript}
 </body></html>`;
 }

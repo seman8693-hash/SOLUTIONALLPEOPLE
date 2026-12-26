@@ -1,8 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
 import {
-  Award,
-  Box,
-  CheckCircle2,
   ChevronLeft,
   ChevronRight,
   Maximize2,
@@ -10,9 +7,7 @@ import {
   Pause,
   Play,
   RotateCcw,
-  ShieldCheck,
   Subtitles,
-  Truck,
   Volume2,
   VolumeX,
 } from "lucide-react";
@@ -113,14 +108,47 @@ export function SolapVideoDemoPlayer({
 }) {
   const [activeIdx, setActiveIdx] = useState(0);
   const [isPlaying, setIsPlaying] = useState(true);
-  const [isMuted, setIsMuted] = useState(false);
+  const [isMuted, setIsMuted] = useState(true);
   const [showCaptions, setShowCaptions] = useState(true);
   const [progressRatio, setProgressRatio] = useState(0);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [imgError, setImgError] = useState(false);
   const playerRef = useRef<HTMLDivElement>(null);
 
   const curScene = DEMO_SCENES[activeIdx] || DEMO_SCENES[0];
   const totalDurationSec = DEMO_SCENES.reduce((acc, s) => acc + s.durationSec, 0);
+
+  // Reset image fallback state when scene changes
+  useEffect(() => {
+    setImgError(false);
+  }, [curScene.image]);
+
+  // Optional Indonesian narration via Web Speech API
+  useEffect(() => {
+    if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
+    const synth = window.speechSynthesis;
+    try {
+      synth.cancel();
+      if (isPlaying && !isMuted) {
+        const utter = new SpeechSynthesisUtterance(curScene.narration);
+        utter.lang = "id-ID";
+        utter.rate = 1.02;
+        const voices = synth.getVoices();
+        const idVoice = voices.find((v) => v.lang.toLowerCase().startsWith("id"));
+        if (idVoice) utter.voice = idVoice;
+        synth.speak(utter);
+      }
+    } catch {
+      // Ignore synthesis errors in restricted iframe/browser environments
+    }
+    return () => {
+      try {
+        synth.cancel();
+      } catch {
+        // ignore
+      }
+    };
+  }, [isPlaying, isMuted, curScene.id, curScene.narration]);
 
   // Time ticker
   useEffect(() => {
@@ -191,6 +219,8 @@ export function SolapVideoDemoPlayer({
         minHeight: compact ? 420 : 520,
         position: "relative",
         fontFamily: 'system-ui, -apple-system, "Segoe UI", sans-serif',
+        letterSpacing: "normal",
+        wordSpacing: "normal",
       }}
     >
       {/* Top Header Bar */}
@@ -205,9 +235,10 @@ export function SolapVideoDemoPlayer({
           backdropFilter: "blur(6px)",
           gap: 10,
           zIndex: 10,
+          flexShrink: 0,
         }}
       >
-        <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0, flex: 1 }}>
           <span
             style={{
               background: "linear-gradient(180deg, #f59e0b 0%, #d97706 100%)",
@@ -216,13 +247,14 @@ export function SolapVideoDemoPlayer({
               fontSize: 9.5,
               padding: "2px 8px",
               borderRadius: 99,
-              letterSpacing: ".05em",
+              letterSpacing: "0.04em",
               flexShrink: 0,
+              whiteSpace: "nowrap",
             }}
           >
             HD 1080P DEMO
           </span>
-          <div style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+          <div style={{ minWidth: 0, flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
             <span style={{ fontSize: 12.5, fontWeight: 800 }}>SOLAP System Walkthrough</span>
             <span style={{ fontSize: 11, color: "#94a3b8", marginLeft: 6 }}>
               • {curScene.chapter}: {curScene.title}
@@ -230,7 +262,7 @@ export function SolapVideoDemoPlayer({
           </div>
         </div>
 
-        <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
           {onOpenPdf && (
             <button
               type="button"
@@ -244,9 +276,10 @@ export function SolapVideoDemoPlayer({
                 fontSize: 11,
                 fontWeight: 700,
                 cursor: "pointer",
+                whiteSpace: "nowrap",
               }}
             >
-              Lihat PDF
+              Lihat Profil
             </button>
           )}
           <button
@@ -281,23 +314,35 @@ export function SolapVideoDemoPlayer({
           minHeight: 280,
         }}
       >
-        {/* Background photo */}
-        <img
-          key={curScene.image}
-          src={curScene.image}
-          alt={curScene.title}
-          referrerPolicy="no-referrer"
-          style={{
-            position: "absolute",
-            inset: 0,
-            width: "100%",
-            height: "100%",
-            objectFit: "cover",
-            opacity: 0.88,
-            transition: "opacity 0.5s ease-in-out, transform 8s ease-out",
-            transform: isPlaying ? "scale(1.04)" : "scale(1.0)",
-          }}
-        />
+        {/* Background photo or clean gradient fallback */}
+        {imgError ? (
+          <div
+            style={{
+              position: "absolute",
+              inset: 0,
+              background:
+                "linear-gradient(135deg, #062544 0%, #0e4a7c 50%, #04182b 100%)",
+            }}
+          />
+        ) : (
+          <img
+            key={curScene.image}
+            src={curScene.image}
+            alt={curScene.title}
+            referrerPolicy="no-referrer"
+            onError={() => setImgError(true)}
+            style={{
+              position: "absolute",
+              inset: 0,
+              width: "100%",
+              height: "100%",
+              objectFit: "cover",
+              opacity: 0.88,
+              transition: "opacity 0.5s ease-in-out, transform 8s ease-out",
+              transform: isPlaying ? "scale(1.04)" : "scale(1.0)",
+            }}
+          />
+        )}
 
         {/* Cinematic dark gradients for legibility */}
         <div

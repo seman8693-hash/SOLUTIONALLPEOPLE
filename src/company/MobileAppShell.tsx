@@ -577,6 +577,7 @@ export const MobileAppShell: React.FC = () => {
   >("semua");
   const [customerOrderSub, setCustomerOrderSub] = useState<"ltl" | "ftl" | "promo" | "packing" | "pesanan">("ltl");
   const [orderSearch, setOrderSearch] = useState<string>("");
+  const [historyFilter, setHistoryFilter] = useState<"semua" | "selesai" | "booking">("semua");
 
   // Quick Kalkulator (Beranda): LTL vs FTL + Packing Estimator
   const [calcMode, setCalcMode] = useState<CalcMode>("ltl");
@@ -1117,6 +1118,14 @@ export const MobileAppShell: React.FC = () => {
     });
     return rows.slice(0, 24);
   }, [activeTrackItem, queueItems]);
+
+  const customerCompletedHistory = useMemo(() => {
+    return queueItems.filter((it) => it.podLocked || it.stageIndex >= 7);
+  }, [queueItems]);
+
+  const customerBookingHistory = useMemo(() => {
+    return queueItems.filter((it) => !it.podLocked && it.stageIndex < 7);
+  }, [queueItems]);
 
   const promoShowcase = useMemo(() => {
     const today = new Date().toISOString().slice(0, 10);
@@ -2175,7 +2184,7 @@ export const MobileAppShell: React.FC = () => {
     beranda: "Beranda Operasional",
     pesanan: isAdmin ? "Daftar Pesanan LTL & FTL" : "Tarif LTL & Armada FTL",
     tracking: "Detail Lacak Pesanan",
-    history: isAdmin ? "Audit Log & Akun CEO" : "Riwayat, Lacak & Bantuan",
+    history: isAdmin ? "Audit Log & Akun CEO" : "Riwayat Pengiriman & Booking",
   };
 
   const trackDiscrepancy = Boolean(
@@ -2460,7 +2469,7 @@ export const MobileAppShell: React.FC = () => {
                     Company Profile &amp; Video Demo
                   </div>
                   <div style={{ fontSize: 10.5, color: "#cbd5e1" }}>
-                    Dokumen A4 8 Hal + Video Demo Berdampingan
+                    Dokumen A4 5 Hal · {isAdmin ? "Edit, Cetak & Video" : "Lihat Saja & Video"}
                   </div>
                 </div>
               </div>
@@ -4086,159 +4095,315 @@ export const MobileAppShell: React.FC = () => {
           </>
         )}
 
-        {/* ================= TAB 4: HISTORY & AKUN ================= */}
+        {/* ================= TAB 4: HISTORY ================= */}
         {activeTab === "history" && (
           <>
-            <article className="solap-mob-glass">
-              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-                <h2 style={{ margin: 0, fontSize: 14, fontWeight: 800 }}>Audit Log &amp; Riwayat</h2>
-                <span className="solap-mob-badge solap-mob-badge-teal">{allAuditEntries.length} Catatan</span>
-              </div>
-              {allAuditEntries.length === 0 ? (
-                <div style={{ fontSize: 11.5, color: "#94a3b8" }}>
-                  Belum ada catatan audit. Setiap perubahan tahap, timbang ulang, atau konfirmasi POD otomatis tercatat di sini.
-                </div>
-              ) : (
-                <div style={{ display: "grid", gap: 7 }}>
-                  {allAuditEntries.map((log, idx) => (
+            {isAdmin ? (
+              <>
+                <article className="solap-mob-glass">
+                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+                    <h2 style={{ margin: 0, fontSize: 14, fontWeight: 800 }}>Audit Log &amp; Riwayat</h2>
+                    <span className="solap-mob-badge solap-mob-badge-teal">{allAuditEntries.length} Catatan</span>
+                  </div>
+                  {allAuditEntries.length === 0 ? (
+                    <div style={{ fontSize: 11.5, color: "#94a3b8" }}>
+                      Belum ada catatan audit. Setiap perubahan tahap, timbang ulang, atau konfirmasi POD otomatis tercatat di sini.
+                    </div>
+                  ) : (
+                    <div style={{ display: "grid", gap: 7 }}>
+                      {allAuditEntries.map((log, idx) => (
+                        <div
+                          key={idx}
+                          className="solap-mob-subcard"
+                          style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 8 }}
+                        >
+                          <div style={{ fontSize: 11.5, color: "#e2e8f0", lineHeight: 1.4 }}>
+                            <strong style={{ color: "#5eead4" }}>[{log.code}]</strong> {log.text}
+                          </div>
+                          <span className="solap-mob-tabular" style={{ fontSize: 10, color: "#94a3b8", flexShrink: 0 }}>
+                            {log.time}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </article>
+
+                <article className="solap-mob-glass">
+                  <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
                     <div
-                      key={idx}
-                      className="solap-mob-subcard"
-                      style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 8 }}
+                      style={{
+                        width: 38,
+                        height: 38,
+                        borderRadius: 12,
+                        background: "rgba(16, 185, 129, 0.18)",
+                        border: "1px solid rgba(16, 185, 129, 0.45)",
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                      }}
                     >
-                      <div style={{ fontSize: 11.5, color: "#e2e8f0", lineHeight: 1.4 }}>
-                        <strong style={{ color: "#5eead4" }}>[{log.code}]</strong> {log.text}
+                      <ShieldCheck size={20} color="#6ee7b7" />
+                    </div>
+                    <div>
+                      <div style={{ fontSize: 13, fontWeight: 800 }}>Akun CEO Aktif</div>
+                      <div style={{ fontSize: 11, color: "#94a3b8" }}>{cloudState.email}</div>
+                    </div>
+                  </div>
+
+                  <div style={{ display: "grid", gap: 8 }}>
+                    <button
+                      type="button"
+                      className="solap-mob-btn solap-mob-btn-amber-solid"
+                      onClick={() => jumpToFullWebsiteSection(undefined, true)}
+                    >
+                      <LayoutDashboard size={15} />
+                      <span>Buka Dashboard CEO &amp; ERP Lengkap</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="solap-mob-btn solap-mob-btn-amber"
+                      onClick={openPromoAdminModal}
+                    >
+                      <Sliders size={14} />
+                      <span>Pengaturan Dashboard Promo (Sync Website)</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="solap-mob-btn solap-mob-btn-teal"
+                      onClick={() => openCompanyProfileModal()}
+                    >
+                      <Building2 size={14} />
+                      <span>Company Profile Resmi (Download PDF)</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="solap-mob-btn solap-mob-btn-teal"
+                      onClick={async () => {
+                        await syncFromServerAndCloud({ force: true, pullAdminAll: true });
+                        flashToast("Data Hub, Promo & Packing tersinkron!");
+                      }}
+                    >
+                      <RefreshCw size={14} />
+                      <span>Sinkron Data Cloud Sekarang</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="solap-mob-btn"
+                      onClick={() => jumpToFullWebsiteSection()}
+                    >
+                      <ExternalLink size={14} />
+                      <span>Lihat Mode Website Lengkap</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="solap-mob-btn solap-mob-btn-rose"
+                      onClick={handleCeoLogout}
+                    >
+                      <LogOut size={14} />
+                      <span>Keluar Mode CEO</span>
+                    </button>
+                  </div>
+                </article>
+              </>
+            ) : (
+              <>
+                <article className="solap-mob-glass">
+                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+                    <div>
+                      <h2 style={{ margin: 0, fontSize: 14, fontWeight: 800 }}>Riwayat Saya</h2>
+                      <div style={{ fontSize: 11, color: "#94a3b8", marginTop: 2 }}>
+                        Perjalanan selesai &amp; daftar booking Anda
                       </div>
-                      <span className="solap-mob-tabular" style={{ fontSize: 10, color: "#94a3b8", flexShrink: 0 }}>
-                        {log.time}
+                    </div>
+                    <span className="solap-mob-badge solap-mob-badge-teal solap-mob-tabular">
+                      {queueItems.length} Total
+                    </span>
+                  </div>
+
+                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+                    <div className="solap-mob-subcard" style={{ textAlign: "center", padding: "10px 8px" }}>
+                      <div className="solap-mob-tabular" style={{ fontSize: 18, fontWeight: 900, color: "#6ee7b7" }}>
+                        {customerCompletedHistory.length}
+                      </div>
+                      <div style={{ fontSize: 10.5, color: "#cbd5e1", fontWeight: 600 }}>Perjalanan Selesai</div>
+                    </div>
+                    <div className="solap-mob-subcard" style={{ textAlign: "center", padding: "10px 8px" }}>
+                      <div className="solap-mob-tabular" style={{ fontSize: 18, fontWeight: 900, color: "#fcd34d" }}>
+                        {customerBookingHistory.length}
+                      </div>
+                      <div style={{ fontSize: 10.5, color: "#cbd5e1", fontWeight: 600 }}>Booking Aktif</div>
+                    </div>
+                  </div>
+
+                  <div className="solap-mob-chip-row">
+                    {(
+                      [
+                        ["semua", `Semua (${queueItems.length})`],
+                        ["selesai", `Selesai (${customerCompletedHistory.length})`],
+                        ["booking", `Booking (${customerBookingHistory.length})`],
+                      ] as ["semua" | "selesai" | "booking", string][]
+                    ).map(([key, label]) => (
+                      <button
+                        key={key}
+                        type="button"
+                        className={`solap-mob-chip ${historyFilter === key ? "active" : ""}`}
+                        onClick={() => setHistoryFilter(key)}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </article>
+
+                {(historyFilter === "semua" || historyFilter === "selesai") && (
+                  <article className="solap-mob-glass">
+                    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+                      <h3 style={{ margin: 0, fontSize: 13, fontWeight: 800 }}>Perjalanan yang Sudah Selesai</h3>
+                      <span className="solap-mob-badge solap-mob-badge-emerald solap-mob-tabular">
+                        {customerCompletedHistory.length} Selesai
                       </span>
                     </div>
-                  ))}
-                </div>
-              )}
-            </article>
+                    {customerCompletedHistory.length === 0 ? (
+                      <div style={{ fontSize: 11.5, color: "#94a3b8" }}>
+                        Belum ada perjalanan pengiriman yang selesai.
+                      </div>
+                    ) : (
+                      <div style={{ display: "grid", gap: 8 }}>
+                        {customerCompletedHistory.map((it) => (
+                          <div key={it.code} className="solap-mob-order-card" style={{ padding: 12 }}>
+                            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+                              <span className="solap-mob-tabular" style={{ fontSize: 13, fontWeight: 800 }}>
+                                {it.code}
+                              </span>
+                              <span className="solap-mob-badge solap-mob-badge-emerald">Selesai POD</span>
+                            </div>
+                            <div style={{ fontSize: 11.5, color: "#e2e8f0" }}>
+                              {it.asal} → <strong>{it.tujuan}</strong> ({it.tipeMuatan.toUpperCase()})
+                            </div>
+                            <div style={{ fontSize: 10.5, color: "#94a3b8" }}>
+                              {it.jenisBarang} • {it.koli} koli • {it.weightKg} kg
+                            </div>
+                            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+                              <span style={{ fontSize: 10.5, color: "#5eead4" }}>
+                                {it.packingLabel}
+                              </span>
+                              {it.estimasiBiaya > 0 && (
+                                <span className="solap-mob-tabular" style={{ fontSize: 11.5, fontWeight: 800, color: "#fcd34d" }}>
+                                  {formatRp(it.estimasiBiaya)}
+                                </span>
+                              )}
+                            </div>
+                            <button
+                              type="button"
+                              className="solap-mob-btn solap-mob-btn-teal"
+                              onClick={() => {
+                                setRemoteTrackedItem(null);
+                                setSelectedCode(it.code);
+                                setActiveTab("tracking");
+                              }}
+                            >
+                              Lihat Detail &amp; Bukti POD
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </article>
+                )}
 
-            {isAdmin ? (
-              <article className="solap-mob-glass">
-                <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                  <div
-                    style={{
-                      width: 38,
-                      height: 38,
-                      borderRadius: 12,
-                      background: "rgba(16, 185, 129, 0.18)",
-                      border: "1px solid rgba(16, 185, 129, 0.45)",
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                    }}
-                  >
-                    <ShieldCheck size={20} color="#6ee7b7" />
-                  </div>
-                  <div>
-                    <div style={{ fontSize: 13, fontWeight: 800 }}>Akun CEO Aktif</div>
-                    <div style={{ fontSize: 11, color: "#94a3b8" }}>{cloudState.email}</div>
-                  </div>
-                </div>
+                {(historyFilter === "semua" || historyFilter === "booking") && (
+                  <article className="solap-mob-glass">
+                    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+                      <h3 style={{ margin: 0, fontSize: 13, fontWeight: 800 }}>Riwayat Booking</h3>
+                      <span className="solap-mob-badge solap-mob-badge-amber solap-mob-tabular">
+                        {customerBookingHistory.length} Booking
+                      </span>
+                    </div>
+                    {customerBookingHistory.length === 0 ? (
+                      <div style={{ fontSize: 11.5, color: "#94a3b8" }}>
+                        Belum ada booking aktif. Buat booking pengiriman baru dari menu Beranda atau Pesanan.
+                      </div>
+                    ) : (
+                      <div style={{ display: "grid", gap: 8 }}>
+                        {customerBookingHistory.map((it) => (
+                          <div key={it.code} className="solap-mob-order-card" style={{ padding: 12 }}>
+                            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+                              <span className="solap-mob-tabular" style={{ fontSize: 13, fontWeight: 800 }}>
+                                {it.code}
+                              </span>
+                              <span className="solap-mob-badge solap-mob-badge-amber">
+                                {it.stageIndex > 0 ? `Tahap ${it.stageIndex + 1}/8` : "Booking"}
+                              </span>
+                            </div>
+                            <div style={{ fontSize: 11.5, color: "#e2e8f0" }}>
+                              {it.asal} → <strong>{it.tujuan}</strong> ({it.tipeMuatan.toUpperCase()})
+                            </div>
+                            <div style={{ fontSize: 10.5, color: "#94a3b8" }}>
+                              {it.jenisBarang} • {it.koli} koli • {it.weightKg} kg
+                            </div>
+                            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+                              <span style={{ fontSize: 10.5, color: "#5eead4" }}>
+                                {it.packingLabel} • {PACKING_STATUS_LABELS[it.packingStatus as PackingStatus] || "Konfirmasi"}
+                              </span>
+                              {it.estimasiBiaya > 0 && (
+                                <span className="solap-mob-tabular" style={{ fontSize: 11.5, fontWeight: 800, color: "#fcd34d" }}>
+                                  {formatRp(it.estimasiBiaya)}
+                                </span>
+                              )}
+                            </div>
+                            <button
+                              type="button"
+                              className="solap-mob-btn solap-mob-btn-teal"
+                              onClick={() => {
+                                setRemoteTrackedItem(null);
+                                setSelectedCode(it.code);
+                                setActiveTab("tracking");
+                              }}
+                            >
+                              Lacak Perjalanan
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </article>
+                )}
 
-                <div style={{ display: "grid", gap: 8 }}>
-                  <button
-                    type="button"
+                <article className="solap-mob-glass">
+                  <div style={{ fontSize: 12.5, fontWeight: 800 }}>Bantuan Pelanggan</div>
+                  <a
+                    href="https://wa.me/6285694310979"
+                    target="_blank"
+                    rel="noreferrer"
                     className="solap-mob-btn solap-mob-btn-amber-solid"
-                    onClick={() => jumpToFullWebsiteSection(undefined, true)}
+                    style={{ textDecoration: "none", padding: "11px 14px" }}
                   >
-                    <LayoutDashboard size={15} />
-                    <span>Buka Dashboard CEO &amp; ERP Lengkap</span>
-                  </button>
-                  <button
-                    type="button"
-                    className="solap-mob-btn solap-mob-btn-amber"
-                    onClick={openPromoAdminModal}
-                  >
-                    <Sliders size={14} />
-                    <span>Pengaturan Dashboard Promo (Sync Website)</span>
-                  </button>
+                    <MessageCircle size={15} />
+                    <span>Chat WhatsApp CS (0856-9431-0979)</span>
+                  </a>
                   <button
                     type="button"
                     className="solap-mob-btn solap-mob-btn-teal"
                     onClick={() => openCompanyProfileModal()}
                   >
                     <Building2 size={14} />
-                    <span>Company Profile Resmi (Download PDF)</span>
+                    <span>Company Profile &amp; Video Demo (Lihat Saja)</span>
                   </button>
-                  <button
-                    type="button"
-                    className="solap-mob-btn solap-mob-btn-teal"
-                    onClick={async () => {
-                      await syncFromServerAndCloud({ force: true, pullAdminAll: true });
-                      flashToast("Data Hub, Promo & Packing tersinkron!");
+                  <div
+                    style={{
+                      marginTop: 2,
+                      paddingTop: 10,
+                      borderTop: "1px solid rgba(51, 65, 85, 0.7)",
+                      textAlign: "center",
+                      fontSize: 10.5,
+                      color: "#94a3b8",
                     }}
                   >
-                    <RefreshCw size={14} />
-                    <span>Sinkron Data Cloud Sekarang</span>
-                  </button>
-                  <button
-                    type="button"
-                    className="solap-mob-btn"
-                    onClick={() => jumpToFullWebsiteSection()}
-                  >
-                    <ExternalLink size={14} />
-                    <span>Lihat Mode Website Lengkap</span>
-                  </button>
-                  <button
-                    type="button"
-                    className="solap-mob-btn solap-mob-btn-rose"
-                    onClick={handleCeoLogout}
-                  >
-                    <LogOut size={14} />
-                    <span>Keluar Mode CEO</span>
-                  </button>
-                </div>
-              </article>
-            ) : (
-              <article className="solap-mob-glass">
-                <h2 style={{ margin: 0, fontSize: 14, fontWeight: 800 }}>Bantuan &amp; Layanan Resmi</h2>
-                <a
-                  href="https://wa.me/6285694310979"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="solap-mob-btn solap-mob-btn-amber-solid"
-                  style={{ textDecoration: "none", padding: "11px 14px" }}
-                >
-                  <MessageCircle size={15} />
-                  <span>Chat WhatsApp CS (0856-9431-0979)</span>
-                </a>
-                <button
-                  type="button"
-                  className="solap-mob-btn solap-mob-btn-teal"
-                  onClick={() => openCompanyProfileModal()}
-                >
-                  <Building2 size={14} />
-                  <span>Company Profile &amp; Video Demo Resmi (PDF)</span>
-                </button>
-                <button
-                  type="button"
-                  className="solap-mob-btn"
-                  onClick={() => jumpToFullWebsiteSection()}
-                >
-                  <ExternalLink size={14} />
-                  <span>Buka Katalog, Pindahan &amp; Website Lengkap</span>
-                </button>
-                <div
-                  onClick={handleSecretBrandTap}
-                  style={{
-                    marginTop: 4,
-                    paddingTop: 10,
-                    borderTop: "1px solid rgba(51, 65, 85, 0.7)",
-                    textAlign: "center",
-                    fontSize: 10.5,
-                    color: "#94a3b8",
-                    userSelect: "none",
-                  }}
-                >
-                  © 2026 Solution All People (SOLAP Cargo)
-                </div>
-              </article>
+                    © 2026 Solution All People (SOLAP Cargo)
+                  </div>
+                </article>
+              </>
             )}
           </>
         )}
