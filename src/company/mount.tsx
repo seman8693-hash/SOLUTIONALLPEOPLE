@@ -55,6 +55,8 @@ import { GlobalPrintCenterHost } from "./PrintCenterModal";
 import { GlobalProofModalHost } from "./TrackingProofModal";
 import { GlobalCompanyProfileHost } from "./CompanyProfileModal";
 import { PublicComproDock } from "./PublicComproDock";
+import { SolapFooter } from "./SolapFooter";
+import { FloatingPromo } from "./FloatingPromo";
 import { GlobalNotificationHost } from "./NotificationCenterModal";
 import { PwaWidget } from "./PwaWidget";
 import { MobileAppShell } from "./MobileAppShell";
@@ -264,6 +266,8 @@ function ensureGlobalPrintHost() {
       <GlobalProofModalHost />
       <GlobalCompanyProfileHost />
       <PublicComproDock />
+      <SolapFooter />
+      <FloatingPromo />
       <GlobalNotificationHost />
       <PwaWidget />
     </>

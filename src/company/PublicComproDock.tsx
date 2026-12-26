@@ -353,10 +353,6 @@ export function PublicComproDock() {
       <div
         className="solap-compro-floating-dock"
         style={{
-          position: "fixed",
-          bottom: 18,
-          left: 18,
-          zIndex: 9994,
           display: "flex",
           alignItems: "center",
           gap: 6,

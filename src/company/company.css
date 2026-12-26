@@ -1405,3 +1405,381 @@ html.solap-mobile-shell-on body {
     padding: 48px 20px;
   }
 }
+
+.solap-compro-floating-dock {
+  position: fixed;
+  bottom: 24px;
+  left: 204px;
+  z-index: 9994;
+}
+
+.solap-float-promo-pill {
+  position: fixed;
+  bottom: 86px;
+  left: 24px;
+  z-index: 900;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: min(460px, calc(100vw - 48px));
+  background: linear-gradient(180deg, #fbbf24 0%, #f59e0b 100%);
+  color: #0f172a;
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  border-radius: 999px;
+  padding: 9px 12px 9px 14px;
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.25);
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.solap-float-promo-text {
+  background: none;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  text-align: left;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0;
+}
+
+.solap-float-promo-close {
+  flex-shrink: 0;
+  background: rgba(15, 23, 42, 0.14);
+  border: 0;
+  color: #0f172a;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.solap-float-promo-close:hover {
+  background: rgba(15, 23, 42, 0.24);
+}
+
+@keyframes solapPromoHighlight {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(245, 158, 11, 0);
+  }
+  20%, 60% {
+    box-shadow: 0 0 0 6px rgba(245, 158, 11, 0.72), 0 14px 32px rgba(245, 158, 11, 0.35);
+  }
+}
+
+.solap-promo-highlight {
+  animation: solapPromoHighlight 2.6s ease-out;
+  border-radius: 16px;
+}
+
+@media (max-width: 1023px) {
+  .solap-compro-floating-dock {
+    bottom: 84px;
+    left: 20px;
+  }
+  .solap-float-promo-pill {
+    bottom: 142px;
+    left: 20px;
+  }
+}
+
+@media (max-width: 767px) {
+  .solap-compro-floating-dock,
+  .solap-float-promo-pill {
+    display: none !important;
+  }
+}
+
+/* ==================== PUBLIC SOLAP FOOTER ==================== */
+.solap-pub-footer {
+  position: relative;
+  z-index: 15;
+  background: #ffffff;
+  color: #1e293b;
+  border-top: 1px solid #e2e8f0;
+  padding: 44px 20px 28px;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  letter-spacing: normal;
+  word-spacing: normal;
+}
+
+.solap-pub-footer-inner {
+  max-width: 1360px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: 1.35fr 1fr 0.85fr 1.15fr 1.45fr;
+  gap: 28px;
+  align-items: start;
+}
+
+.solap-footer-brand-col {
+  min-width: 0;
+}
+
+.solap-footer-socials {
+  display: grid;
+  grid-template-columns: repeat(4, 34px);
+  gap: 8px;
+}
+
+.solap-footer-social-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  color: #334155;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.solap-footer-social-btn:hover {
+  border-color: #0b5d94;
+  color: #0b5d94;
+  background: #eff6ff;
+}
+
+.solap-footer-heading {
+  margin: 0 0 12px;
+  font-size: 13.5px;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.solap-footer-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 9px;
+}
+
+.solap-footer-link {
+  background: none;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  color: #475569;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.35;
+  text-align: left;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: color 0.15s ease;
+}
+
+.solap-footer-link:hover {
+  color: #0b5d94;
+}
+
+.solap-footer-soon {
+  font-size: 9.5px;
+  font-weight: 800;
+  color: #92400e;
+  background: #fef3c7;
+  border: 1px solid #fcd34d;
+  border-radius: 999px;
+  padding: 1px 6px;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+/* Hide original orange chat FAB button so the 3D male CS mascot replaces it cleanly */
+#root button.solap-fab-3d {
+  display: none !important;
+}
+
+.solap-floating-cs-wrap {
+  position: fixed;
+  bottom: 20px;
+  right: 20px;
+  z-index: 9993;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+.solap-footer-cs-btn {
+  position: relative;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  transition: transform 0.2s ease;
+}
+
+.solap-footer-cs-btn:hover {
+  transform: translateY(-3px) scale(1.03);
+}
+
+.solap-footer-cs-img-wrap {
+  width: 82px;
+  height: 82px;
+  border-radius: 50%;
+  overflow: hidden;
+  border: 3px solid #f59e0b;
+  box-shadow: 0 10px 26px rgba(7, 41, 71, 0.28);
+  background: #e6eef6;
+  position: relative;
+}
+
+.solap-footer-cs-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 24%;
+  transform: scale(1.38);
+  display: block;
+}
+
+.solap-footer-cs-dot {
+  position: absolute;
+  top: 2px;
+  right: 6px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #ef4444;
+  border: 2px solid #ffffff;
+  z-index: 3;
+}
+
+.solap-footer-cs-bubble {
+  margin-top: -12px;
+  position: relative;
+  z-index: 2;
+  background: #ffffff;
+  color: #072947;
+  border: 1.5px solid #f59e0b;
+  border-radius: 12px;
+  padding: 4px 10px;
+  font-size: 10.5px;
+  font-weight: 800;
+  line-height: 1.25;
+  text-align: center;
+  box-shadow: 0 6px 16px rgba(245, 158, 11, 0.26);
+  white-space: nowrap;
+}
+
+.solap-footer-cs-popover {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  right: 0;
+  width: 256px;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 14px;
+  padding: 12px;
+  box-shadow: 0 18px 40px rgba(7, 41, 71, 0.22);
+  z-index: 100;
+}
+
+.solap-footer-popover-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 9px 11px;
+  border-radius: 9px;
+  border: 1px solid #cbd5e1;
+  background: #f8fafc;
+  color: #072947;
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+  box-sizing: border-box;
+  text-align: left;
+}
+
+.solap-footer-popover-action:hover {
+  background: #eff6ff;
+  border-color: #0b5d94;
+}
+
+.solap-footer-popover-action.primary {
+  background: linear-gradient(180deg, #f59e0b 0%, #d97706 100%);
+  border-color: #d97706;
+  color: #071e36;
+  font-weight: 800;
+}
+
+.solap-pub-footer-bottom {
+  max-width: 1360px;
+  margin: 30px auto 0;
+  padding: 16px 0 62px;
+  border-top: 1px solid #e2e8f0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 12px;
+  color: #64748b;
+}
+
+@media (max-width: 1200px) {
+  .solap-pub-footer-inner {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 767px) {
+  .solap-pub-footer-inner {
+    grid-template-columns: 1fr;
+  }
+  .solap-floating-cs-wrap {
+    display: none !important;
+  }
+}
+
+/* Move original mid-page dark navy footer to the very bottom without mutating #root DOM */
+#root footer.solap-footer-ocean {
+  display: none !important;
+}
+
+.solap-bottom-ocean-footer {
+  position: relative;
+  z-index: 15;
+  background: linear-gradient(135deg, #063961 0%, #042847 55%, #031d34 100%);
+  color: #ffffff;
+  border-top: 1px solid rgba(56, 189, 248, 0.22);
+  padding: 34px 20px 84px;
+  text-align: center;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+.solap-bottom-ocean-inner {
+  max-width: 1280px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+
+@media (max-width: 767px) {
+  .solap-bottom-ocean-footer {
+    padding: 28px 16px 32px;
+  }
+}
+
+
+
